@@ -60,3 +60,7 @@ app.*.map.json
 /supabase/.temp/
 /supabase/.branches/
 /supabase/.env
+
+# Impeccable design tooling (local working files). PRODUCT.md and DESIGN.md
+# at the repo root are the committed record.
+/.impeccable/
