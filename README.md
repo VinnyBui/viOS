@@ -1,4 +1,4 @@
-# Life
+# viOS
 
 Personal Android app: finance tracker first, then gym, running and other day-to-day modules.
 
@@ -47,7 +47,7 @@ Create new migrations with `supabase migration new <name>`.
 ```bash
 flutter run --dart-define-from-file=env/dev.json
 ```
-VS Code: use the `life_app (dev)` launch config.
+VS Code: use the `viOS (dev)` launch config.
 
 ### 5. Signed release APK
 _To be written._

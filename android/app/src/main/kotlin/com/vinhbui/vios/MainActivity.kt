@@ -1,4 +1,4 @@
-package com.vinhbui.life_app
+package com.vinhbui.vios
 
 import io.flutter.embedding.android.FlutterActivity
 

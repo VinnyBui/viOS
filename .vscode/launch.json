@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "life_app (dev)",
+      "name": "viOS (dev)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",

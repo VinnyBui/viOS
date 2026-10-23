@@ -2,7 +2,7 @@
     <!-- Flutter only adds INTERNET to the debug/profile manifests; release builds need it here. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Life"
+        android:label="viOS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
