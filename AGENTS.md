@@ -1,0 +1,88 @@
+# AGENTS.md
+
+viOS is a personal Android app for one user (the owner). Finance tracker first, then gym, running and other day-to-day modules. Read `README.md` for setup, `PRODUCT.md` for product context and `DESIGN.md` before touching any UI.
+
+## Working with the owner
+
+- Keep answers short and direct. No walls of text.
+- Ask one question at a time.
+- Before designing tables or screens for a module, ask what the owner actually wants to see. Don't guess.
+- Commit only when asked. Branch off `main` first, then fast-forward merge when the owner approves.
+
+## Stack
+
+- Flutter + Supabase (Postgres + Auth), Riverpod 3, go_router.
+- Distributed as a sideloaded release APK. Android only.
+- Email/password auth; sign-ups are disabled in Supabase.
+
+## Layout
+
+```
+lib/
+  main.dart                Supabase init, ProviderScope
+  app.dart                 MaterialApp.router, dark-only theme
+  core/
+    env.dart               compile-time config from env/dev.json
+    router/app_router.dart routes + authRedirect (pure, unit-tested)
+    supabase/              supabaseClientProvider
+    theme/app_theme.dart   AppColors, AppFonts, the whole theme
+    theme/motion.dart      shared curves and durations
+    widgets/               shared widgets (LedgerSeal)
+  features/<module>/
+    domain/                repository interfaces, models
+    data/                  Supabase implementations + providers
+    presentation/          screens and widgets
+dev/                       dev-only entry points (never shipped)
+supabase/migrations/       schema as SQL
+```
+
+Screens depend on the repository interface in `domain/`, never on Supabase directly. Tests override the provider with a fake (see `test/fake_auth_repository.dart`).
+
+## Commands
+
+```bash
+# Emulator (Flutter doesn't list it; call it directly). Add -no-snapshot-load if boot hangs.
+"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd viOS
+
+flutter run --dart-define-from-file=env/dev.json   # or F5 "viOS (dev)" in VS Code
+flutter analyze                                     # must be clean
+flutter test                                        # must pass
+flutter run -t dev/break_ui_login.dart              # login worst-case harness
+```
+
+## Rules
+
+### Security
+- Only the Supabase **publishable** key goes in the app. Never the secret or `service_role` key.
+- `env/*.json` is gitignored. Never commit it or print its contents.
+- Every table gets row-level security, scoped to `auth.uid()`, even though there is one user.
+
+### Database
+- Schema changes go in `supabase/migrations/` as SQL (`supabase migration new <name>`). Never hand-edit the schema in the dashboard.
+
+### UI
+- Follow `DESIGN.md`. In short: #231942 ground everywhere, Shippori Mincho for headings, Zen Kaku Gothic New for everything else, gold only for the one primary action per screen, seal red for errors and over-limit, teal for income and positive change.
+- Use `AppColors`, the `TextTheme` roles and `Motion` tokens. No raw hex, ad-hoc font sizes or one-off durations in screens.
+- Amounts use the bundled fonts' tabular digits; never truncate numbers.
+- Respect reduced motion (`Motion.reduced(context)`): keep fades, drop movement.
+- Error messages say what happened and what to do. Never show raw server or developer text.
+
+### UI changes: required checklist
+Report what each step found before calling the change done.
+
+**Small tweaks** (spacing, colour, copy, one widget on an existing screen):
+1. **Polish with `emil-design-eng`.** Fix what it flags. If motion changed, also run `review-animations`.
+2. **Look at it on the emulator.** Screenshot with `adb exec-out screencap -p > shot.png`, and check 130% system font size with `adb shell settings put system font_scale 1.3` (restore `1.0` after).
+
+**New screens, or any screen that shows data** (amounts, lists, totals, names):
+1. **Design with `impeccable`,** following `DESIGN.md`.
+2. **Polish with `emil-design-eng`** (plus `review-animations` if motion changed).
+3. **Run `impeccable audit`** on the screen and fix what it flags.
+4. **Run `break-ui`:** worst-case data, empty and error states, 320dp width and 200% text. Fix what breaks, and keep the worst-case fixtures or tests.
+5. **Look at it on the emulator,** including 130% system font size.
+
+Also run `impeccable audit` across the app before building a release APK.
+
+### Code style
+- Match the surrounding code: Riverpod providers next to their implementation, small private widgets in the same file, comments only where the why isn't obvious.
+- `dart format` before finishing.
