@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
 /// The ledger's red seal, stamped on a row that is past its limit.
 ///
 /// A slightly rotated ring with a short label, like a hanko pressed by hand.
@@ -24,6 +22,8 @@ class LedgerSeal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The theme's seal red: lighter on indigo, darker on paper.
+    final seal = Theme.of(context).colorScheme.error;
     return Semantics(
       label: semanticLabel,
       excludeSemantics: true,
@@ -35,14 +35,14 @@ class LedgerSeal extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.seal, width: 2),
+            border: Border.all(color: seal, width: 2),
           ),
           child: Text(
             label,
             maxLines: 1,
             textScaler: TextScaler.noScaling,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.seal,
+              color: seal,
               fontWeight: FontWeight.w700,
               fontSize: size * 0.3,
             ),

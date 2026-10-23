@@ -30,10 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     vsync: this,
     duration: Motion.enter + Motion.stagger * (_entranceItems - 1),
   );
-  late final _shake = AnimationController(
-    vsync: this,
-    duration: Motion.shake,
-  );
+  late final _shake = AnimationController(vsync: this, duration: Motion.shake);
 
   bool _loading = false;
   bool _obscure = true;
