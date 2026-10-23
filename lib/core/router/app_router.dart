@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
+import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 
 abstract final class Routes {
@@ -27,6 +28,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _StreamListenable(auth.signedInChanges);
   ref.onDispose(refresh.dispose);
 
+  // Shell screens use the app's indigo theme; ledger screens that hold data
+  // switch to the paper theme.
+  final paper = AppTheme.paper();
+
   final router = GoRouter(
     initialLocation: Routes.finance,
     refreshListenable: refresh,
@@ -43,8 +48,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.finance,
-        pageBuilder: (context, state) =>
-            _fadePage(state, const FinanceHomeScreen(), Motion.medium),
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          Theme(data: paper, child: const FinanceHomeScreen()),
+          Motion.medium,
+        ),
       ),
     ],
   );
