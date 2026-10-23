@@ -19,7 +19,7 @@ Future<void> main() async {
     publishableKey: Env.supabasePublishableKey,
   );
 
-  runApp(const ProviderScope(child: LifeApp()));
+  runApp(const ProviderScope(child: ViosApp()));
 }
 
 class _MissingConfigApp extends StatelessWidget {
