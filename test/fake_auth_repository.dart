@@ -1,0 +1,40 @@
+import 'dart:async';
+
+import 'package:vi_os/features/auth/domain/auth_repository.dart';
+
+class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository({this.signedIn = false});
+
+  bool signedIn;
+  final _changes = StreamController<bool>.broadcast();
+
+  /// Set to make the next [signIn] fail with this message.
+  String? failWith;
+
+  /// Completes [signIn]; replace to hold it in flight.
+  Completer<void>? pending;
+
+  final calls = <(String, String)>[];
+
+  @override
+  bool get isSignedIn => signedIn;
+
+  @override
+  Stream<bool> get signedInChanges => _changes.stream;
+
+  @override
+  Future<void> signIn({required String email, required String password}) async {
+    calls.add((email, password));
+    await pending?.future;
+    if (failWith != null) throw AuthFailure(failWith!);
+    _set(true);
+  }
+
+  @override
+  Future<void> signOut() async => _set(false);
+
+  void _set(bool value) {
+    signedIn = value;
+    _changes.add(value);
+  }
+}

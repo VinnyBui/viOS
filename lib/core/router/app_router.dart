@@ -1,20 +1,92 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/data/supabase_auth_repository.dart';
+import '../../features/auth/presentation/login_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
+import '../theme/motion.dart';
 
 abstract final class Routes {
+  static const login = '/login';
   static const finance = '/finance';
 }
 
+/// Signed out → login. Signed in on login → finance. Otherwise stay.
+String? authRedirect({required bool isSignedIn, required String location}) {
+  final onLogin = location == Routes.login;
+  if (!isSignedIn) return onLogin ? null : Routes.login;
+  if (onLogin) return Routes.finance;
+  return null;
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final auth = ref.watch(authRepositoryProvider);
+  final refresh = _StreamListenable(auth.signedInChanges);
+  ref.onDispose(refresh.dispose);
+
+  final router = GoRouter(
     initialLocation: Routes.finance,
+    refreshListenable: refresh,
+    redirect: (context, state) => authRedirect(
+      isSignedIn: auth.isSignedIn,
+      location: state.matchedLocation,
+    ),
     routes: [
       GoRoute(
+        path: Routes.login,
+        // Signing out should feel quicker than signing in.
+        pageBuilder: (context, state) =>
+            _fadePage(state, const LoginScreen(), Motion.fast),
+      ),
+      GoRoute(
         path: Routes.finance,
-        builder: (context, state) => const FinanceHomeScreen(),
+        pageBuilder: (context, state) =>
+            _fadePage(state, const FinanceHomeScreen(), Motion.medium),
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });
+
+CustomTransitionPage<void> _fadePage(
+  GoRouterState state,
+  Widget child,
+  Duration duration,
+) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: duration,
+    reverseTransitionDuration: Motion.fast,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Motion.easeOut);
+      return FadeTransition(
+        opacity: curved,
+        child: Motion.reduced(context)
+            ? child
+            : ScaleTransition(
+                scale: Tween(begin: 0.98, end: 1.0).animate(curved),
+                child: child,
+              ),
+      );
+    },
+  );
+}
+
+class _StreamListenable extends ChangeNotifier {
+  _StreamListenable(Stream<Object?> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<Object?> _sub;
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
