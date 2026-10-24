@@ -7,6 +7,12 @@
       "type": "dart",
       "program": "lib/main.dart",
       "args": ["--dart-define-from-file=env/dev.json"]
+    },
+    {
+      "name": "Finance home (demo data)",
+      "request": "launch",
+      "type": "dart",
+      "program": "dev/break_ui_finance.dart"
     }
   ]
 }

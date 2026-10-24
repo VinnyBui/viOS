@@ -112,7 +112,7 @@ class _TopBar extends ConsumerWidget {
               child: Text(
                 '${_months[month.month - 1]} ${month.year}',
                 style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -193,7 +193,7 @@ class _MonthBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Recent', style: theme.textTheme.headlineSmall),
+              Text('Recent', style: theme.textTheme.headlineMedium),
               const SizedBox(height: 4),
               Text(
                 'This week · ${formatMoney(-month.outThisWeekCents(today))} out',
@@ -365,7 +365,7 @@ class _Card extends StatelessWidget {
                       : strong
                       ? AppColors.ink
                       : AppColors.inkSoft,
-                  fontWeight: strong ? FontWeight.w700 : null,
+                  fontWeight: strong ? FontWeight.w600 : null,
                 ),
               ),
             if (p != null) ...[

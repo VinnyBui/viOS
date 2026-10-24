@@ -97,11 +97,15 @@ abstract final class NightColors {
 }
 
 abstract final class AppFonts {
-  /// Headings, screen titles, the wordmark.
-  static const serif = 'ShipporiMincho';
+  /// Playfair Display: headings, screen titles, the wordmark.
+  static const serif = 'PlayfairDisplay';
 
-  /// Everything else. Digits are tabular in the bundled files.
-  static const sans = 'ZenKakuGothicNew';
+  /// Geist: everything else, and every number.
+  static const sans = 'Geist';
+
+  /// Geist's digits are proportional by default; amounts need them equal
+  /// width so columns of numbers line up.
+  static const tabular = [FontFeature.tabularFigures()];
 }
 
 /// The colour roles one theme is built from.
@@ -412,42 +416,54 @@ abstract final class AppTheme {
           letterSpacing: tracking,
           color: c.ink,
         );
-    TextStyle? sans(TextStyle? s, FontWeight w, {Color? color}) => s?.copyWith(
+    // Geist is drawn tight; Material's default tracking would loosen it
+    // into the generic Android look, so every role sets its own.
+    TextStyle? sans(
+      TextStyle? s,
+      FontWeight w,
+      double tracking, {
+      Color? color,
+    }) => s?.copyWith(
       fontFamily: AppFonts.sans,
       fontWeight: w,
+      letterSpacing: tracking,
+      fontFeatures: AppFonts.tabular,
       color: color ?? c.ink,
     );
 
     return base.copyWith(
-      // Totals and the wordmark.
+      // Totals.
       displayLarge: sans(
         base.displayLarge,
         FontWeight.w700,
-      )?.copyWith(letterSpacing: -1.5, height: 1.05),
+        -2.5,
+      )?.copyWith(height: 1.05),
       // The "viOS" wordmark only; set large like a cover title.
       displayMedium: serif(
         base.displayMedium,
         FontWeight.w800,
-        -4,
+        -2,
       )?.copyWith(fontSize: 88, height: 0.95),
-      displaySmall: sans(
-        base.displaySmall,
-        FontWeight.w700,
-      )?.copyWith(letterSpacing: -1),
-      // Screen titles and the month.
+      displaySmall: sans(base.displaySmall, FontWeight.w700, -1.2),
+      // Screen titles and section heads.
       headlineLarge: serif(base.headlineLarge, FontWeight.w800, -0.5),
-      headlineMedium: serif(base.headlineMedium, FontWeight.w800, -0.3),
-      headlineSmall: serif(base.headlineSmall, FontWeight.w800),
-      // Section heads in serif; row titles and buttons in sans.
-      titleLarge: serif(base.titleLarge, FontWeight.w600),
-      titleMedium: sans(base.titleMedium, FontWeight.w700),
-      titleSmall: sans(base.titleSmall, FontWeight.w500),
-      bodyLarge: sans(base.bodyLarge, FontWeight.w400),
-      bodyMedium: sans(base.bodyMedium, FontWeight.w400),
-      bodySmall: sans(base.bodySmall, FontWeight.w400, color: c.inkSoft),
-      labelLarge: sans(base.labelLarge, FontWeight.w500),
-      labelMedium: sans(base.labelMedium, FontWeight.w500, color: c.inkSoft),
-      labelSmall: sans(base.labelSmall, FontWeight.w500, color: c.inkSoft),
+      headlineMedium: serif(base.headlineMedium, FontWeight.w700, -0.3),
+      headlineSmall: serif(base.headlineSmall, FontWeight.w700, -0.2),
+      titleLarge: serif(base.titleLarge, FontWeight.w700),
+      // Row titles, card names, amounts and buttons in sans.
+      titleMedium: sans(base.titleMedium, FontWeight.w600, -0.3),
+      titleSmall: sans(base.titleSmall, FontWeight.w500, -0.1),
+      bodyLarge: sans(base.bodyLarge, FontWeight.w400, -0.15),
+      bodyMedium: sans(base.bodyMedium, FontWeight.w400, -0.1),
+      bodySmall: sans(base.bodySmall, FontWeight.w400, 0, color: c.inkSoft),
+      labelLarge: sans(base.labelLarge, FontWeight.w500, 0),
+      labelMedium: sans(
+        base.labelMedium,
+        FontWeight.w500,
+        0.1,
+        color: c.inkSoft,
+      ),
+      labelSmall: sans(base.labelSmall, FontWeight.w500, 0.2, color: c.inkSoft),
     );
   }
 }
