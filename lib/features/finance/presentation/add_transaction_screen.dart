@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +38,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   var _picking = false;
   var _saving = false;
 
+  /// Keys the amount refused (past the cap, a third decimal); each one
+  /// shakes it.
+  var _rejections = 0;
+
   /// What the last save did, shown above the buttons. A snackbar would sit
   /// over them, right where the next tap goes.
   ({String text, bool error})? _status;
@@ -68,14 +73,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return month.expenses.firstOrNull ?? month.categories.firstOrNull;
   }
 
-  void _press(String key) {
-    HapticFeedback.selectionClick();
-    setState(() => _amount = _amount.press(key));
-  }
+  void _press(String key) => _apply(_amount.press(key));
 
-  void _backspace() {
+  void _backspace() => _apply(_amount.backspace());
+
+  /// AmountEntry hands back itself when it refuses a key.
+  void _apply(AmountEntry next) {
+    if (identical(next, _amount)) {
+      HapticFeedback.mediumImpact();
+      setState(() => _rejections++);
+      return;
+    }
     HapticFeedback.selectionClick();
-    setState(() => _amount = _amount.backspace());
+    setState(() => _amount = next);
   }
 
   Future<void> _pickDay() async {
@@ -188,6 +198,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         category: category,
         colors: CategoryColors(month.categories),
         amount: _amount,
+        rejections: _rejections,
         sameMonth:
             _date.year == thisMonth.year && _date.month == thisMonth.month,
         picking: _picking,
@@ -386,6 +397,7 @@ class _EntryBody extends StatelessWidget {
     required this.category,
     required this.colors,
     required this.amount,
+    required this.rejections,
     required this.sameMonth,
     required this.picking,
     required this.onTogglePicker,
@@ -401,6 +413,7 @@ class _EntryBody extends StatelessWidget {
   final Category category;
   final CategoryColors colors;
   final AmountEntry amount;
+  final int rejections;
   final bool sameMonth, picking, saving;
   final VoidCallback onTogglePicker, onBackspace;
   final ValueChanged<Category> onPick;
@@ -418,7 +431,7 @@ class _EntryBody extends StatelessWidget {
       amount.cents,
       sameMonth: sameMonth,
     );
-    final amountLine = _AmountLine(amount: amount);
+    final amountLine = _AmountLine(amount: amount, rejections: rejections);
     final statusLine = _StatusLine(status: status);
 
     final card = _CategoryCard(
@@ -443,6 +456,40 @@ class _EntryBody extends StatelessWidget {
       _SaveButtons(saving: saving, onSave: onSave),
     ];
 
+    // The keypad and the grid cross-fade rather than jump; under reduced
+    // motion only the fade stays.
+    return AnimatedSwitcher(
+      duration: Motion.medium,
+      // The old layout clears first, so two amounts never linger.
+      reverseDuration: Motion.fast,
+      switchInCurve: Motion.easeOut,
+      switchOutCurve: Motion.easeOut,
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) {
+        final faded = FadeTransition(opacity: animation, child: child);
+        if (Motion.reduced(context)) return faded;
+        return SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.02),
+            end: Offset.zero,
+          ).animate(animation),
+          child: faded,
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey(picking),
+        child: _layout(context, amountLine, card, footer),
+      ),
+    );
+  }
+
+  Widget _layout(
+    BuildContext context,
+    Widget amountLine,
+    Widget card,
+    List<Widget> footer,
+  ) {
     // Picking: the amount steps back and the grid scrolls on its own.
     if (picking) {
       return Column(
@@ -522,45 +569,143 @@ class _EntryBody extends StatelessWidget {
 }
 
 /// The amount being typed, big and centred, with a small raised dollar.
-class _AmountLine extends StatelessWidget {
-  const _AmountLine({required this.amount});
+/// The newest digit rises into place; a key that can't be taken shakes it.
+class _AmountLine extends StatefulWidget {
+  const _AmountLine({required this.amount, required this.rejections});
 
   final AmountEntry amount;
+
+  /// Goes up by one each time a key is refused.
+  final int rejections;
+
+  @override
+  State<_AmountLine> createState() => _AmountLineState();
+}
+
+class _AmountLineState extends State<_AmountLine>
+    with SingleTickerProviderStateMixin {
+  late final _shake = AnimationController(vsync: this, duration: Motion.shake);
+  var _grew = false;
+
+  @override
+  void didUpdateWidget(_AmountLine old) {
+    super.didUpdateWidget(old);
+    _grew = widget.amount.text.length > old.amount.text.length;
+    // Reduced motion: the haptic alone says no.
+    if (widget.rejections != old.rejections && !Motion.reduced(context)) {
+      _shake.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final amount = widget.amount;
     final color = amount.isEmpty ? AppColors.inkMuted : Colors.white;
+    final digits = theme.textTheme.displayLarge?.copyWith(
+      fontSize: AppFonts.entrySize,
+      letterSpacing: AppFonts.entryTracking,
+      color: color,
+    );
+    final display = amount.display;
+    final head = display.substring(0, display.length - 1);
+    final tail = display.substring(display.length - 1);
+
     return Semantics(
       label: 'Amount',
       value: formatMoney(amount.cents),
       liveRegion: true,
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        // Never cut an amount: shrink it to fit instead.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 6, right: 2),
-                child: Text(
-                  '\$',
-                  softWrap: false,
-                  style: theme.textTheme.displaySmall?.copyWith(color: color),
+      child: AnimatedBuilder(
+        animation: _shake,
+        // A damped side-to-side: three swings, each smaller than the last.
+        builder: (context, child) => Transform.translate(
+          offset: Offset(
+            math.sin(_shake.value * math.pi * 6) * 10 * (1 - _shake.value),
+            0,
+          ),
+          child: child,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          // Never cut an amount: shrink it to fit instead.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, right: 2),
+                  child: Text(
+                    '\$',
+                    softWrap: false,
+                    style: theme.textTheme.displaySmall?.copyWith(color: color),
+                  ),
                 ),
-              ),
-              Text(
-                amount.display,
-                softWrap: false,
-                style: theme.textTheme.displayLarge?.copyWith(color: color),
-              ),
-            ],
+                if (head.isNotEmpty) Text(head, softWrap: false, style: digits),
+                _RisingChar(
+                  // A new key only when a digit was added, so deleting
+                  // and refused keys don't replay the entrance.
+                  key: _grew ? ValueKey(amount.text) : const ValueKey('still'),
+                  animate: _grew,
+                  child: Text(tail, softWrap: false, style: digits),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The digit just typed: fades in while rising a few pixels. Small,
+/// because it plays on every key; unhurried, to match Family's feel.
+class _RisingChar extends StatefulWidget {
+  const _RisingChar({super.key, required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_RisingChar> createState() => _RisingCharState();
+}
+
+class _RisingCharState extends State<_RisingChar>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.medium,
+    value: widget.animate ? 0 : 1,
+  )..forward();
+  late final _curve = CurvedAnimation(
+    parent: _controller,
+    curve: Motion.easeOut,
+  );
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final faded = FadeTransition(opacity: _curve, child: widget.child);
+    if (Motion.reduced(context)) return faded;
+    return SlideTransition(
+      position: Tween(
+        begin: const Offset(0, 0.08),
+        end: Offset.zero,
+      ).animate(_curve),
+      child: faded,
     );
   }
 }

@@ -84,6 +84,10 @@ Future<void> _type(WidgetTester tester, String keys) async {
   }
 }
 
+/// The amount as a screen reader hears it; the digits render one by one.
+String? _amount(WidgetTester tester) =>
+    tester.getSemantics(find.bySemanticsLabel('Amount')).value;
+
 Finder get _save => find.widgetWithText(FilledButton, 'Save');
 Finder get _card => find.bySemanticsLabel(RegExp('^Category, '));
 
@@ -111,7 +115,7 @@ void main() {
 
     await _pick(tester, 'Eat Out');
     await _type(tester, '18.4');
-    expect(find.text('18.4'), findsOneWidget);
+    expect(_amount(tester), r'$18.40');
     expect(find.text(r'$281.60 left after this'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Add a note'));
@@ -217,6 +221,14 @@ void main() {
     expect(find.text('New entry'), findsNothing);
   });
 
+  testWidgets('keys past two decimals are refused', (tester) async {
+    await _pump(tester);
+    await _type(tester, '1.234');
+    await tester.pumpAndSettle();
+    expect(_amount(tester), r'$1.23');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a failed save says so and keeps the entry', (tester) async {
     await _pump(tester, saveFailsWith: "Couldn't save it. Try again.");
     await _type(tester, '5');
@@ -225,10 +237,7 @@ void main() {
 
     expect(find.text("Couldn't save it. Try again."), findsOneWidget);
     expect(find.text('New entry'), findsOneWidget);
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Amount')).value,
-      r'$5.00',
-    );
+    expect(_amount(tester), r'$5.00');
     expect(_enabled(tester, _save), isTrue);
   });
 
@@ -242,7 +251,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await _type(tester, '99999.99');
-    expect(find.text('99,999.99'), findsOneWidget);
+    expect(_amount(tester), r'$99,999.99');
     await _pick(
       tester,
       'Groceries and household supplies for the whole apartment',

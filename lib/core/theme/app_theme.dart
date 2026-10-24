@@ -106,6 +106,12 @@ abstract final class AppFonts {
   /// Geist's digits are proportional by default; amounts need them equal
   /// width so columns of numbers line up.
   static const tabular = [FontFeature.tabularFigures()];
+
+  /// `display-entry`: the amount being typed on New entry, bigger than a
+  /// total because it's the only thing on that screen. Applied over
+  /// `displayLarge`, so it still follows the system font size.
+  static const entrySize = 76.0;
+  static const entryTracking = -2.0;
 }
 
 /// The colour roles one theme is built from.
