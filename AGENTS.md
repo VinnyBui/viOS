@@ -61,7 +61,7 @@ flutter run -t dev/break_ui_login.dart              # login worst-case harness
 - Schema changes go in `supabase/migrations/` as SQL (`supabase migration new <name>`). Never hand-edit the schema in the dashboard.
 
 ### UI
-- Follow `DESIGN.md`. In short: two kinds of screen. Shell screens (login, settings) are full #231942 indigo with `AppTheme.dark()`; screens that hold data (finance, gym, runs) are kakeibo paper under an indigo band with `AppTheme.paper()`, applied per route in `app_router.dart`. Shippori Mincho for headings, Zen Kaku Gothic New for everything else. One primary action per screen: gold on indigo, indigo on paper. Seal red for errors and over-limit, teal for income and positive change.
+- Follow `DESIGN.md`. In short: two kinds of screen. Shell screens (settings) are full #231942 indigo with `AppTheme.dark()`; login is a plain white sheet in `AppTheme.paper()`; screens that hold data (finance, gym, runs) are kakeibo paper under an indigo band with `AppTheme.paper()`, applied per route in `app_router.dart`. Shippori Mincho for headings, Zen Kaku Gothic New for everything else. One primary action per screen: black on indigo, indigo on paper. Gold is an accent (cursor, selection, highlights), never a button fill. Seal red for errors and over-limit, teal for income and positive change.
 - Use `Theme.of(context)` colours (or `AppColors` / `PaperColors`), the `TextTheme` roles and `Motion` tokens. No raw hex, ad-hoc font sizes or one-off durations in screens.
 - Amounts use the bundled fonts' tabular digits; never truncate numbers.
 - Respect reduced motion (`Motion.reduced(context)`): keep fades, drop movement.

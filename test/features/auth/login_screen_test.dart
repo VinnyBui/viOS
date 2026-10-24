@@ -67,6 +67,21 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('fields are named for screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+
+    expect(
+      find.bySemanticsLabel('Email'),
+      findsOneWidget,
+      reason: 'the caps label is visual only; the field must carry the name',
+    );
+    expect(find.bySemanticsLabel('Password'), findsOneWidget);
+    // The caps text itself is hidden from screen readers.
+    expect(find.bySemanticsLabel('EMAIL'), findsNothing);
+    handle.dispose();
+  });
+
   testWidgets('failed sign-in shows the error, editing clears it', (
     tester,
   ) async {

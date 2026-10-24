@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Indigo Ledger: a household ledger in two kinds of screen.
 ///
-/// Shell screens (login, settings) are full indigo: [AppColors],
+/// Shell screens (settings) are full indigo: [AppColors],
 /// [AppTheme.dark]. Ledger screens that hold data (finance, gym, runs) are
 /// the kakeibo page, pale paper under an indigo band: [PaperColors],
 /// [AppTheme.paper]. Neither follows the system light/dark setting.
@@ -26,18 +26,23 @@ abstract final class AppColors {
   static const inkSoft = Color(0xFFB9B2D6);
   static const inkMuted = Color(0xFF9A91C2);
 
-  /// Reserved for the one primary action on a screen.
+  /// Accent: the text cursor and selection, highlights, small marks of
+  /// attention. Never a button fill.
   static const gold = Color(0xFFF2C66D);
 
-  /// Seal red: over-limit and errors.
-  static const seal = Color(0xFFF0626E);
+  /// The one primary action on an indigo screen (filled button or FAB).
+  static const black = Color(0xFF000000);
+
+  /// Seal red: over-limit and errors. Light enough to stay ≥5:1 on the
+  /// brightest point of the moving mesh behind shell screens.
+  static const seal = Color(0xFFFF97A0);
 
   /// Income and positive change.
   static const teal = Color(0xFF7FD6C9);
 }
 
 /// Ledger screens: the kakeibo page. Ink is the brand indigo, and the band
-/// across the top stays indigo so every screen still opens on the brand.
+/// across the top stays indigo to carry the brand.
 abstract final class PaperColors {
   /// Pale indigo-washed paper; the ground of ledger screens.
   static const ground = Color(0xFFE9ECF4);
@@ -85,6 +90,7 @@ class _Palette {
     required this.inkMuted,
     required this.action,
     required this.onAction,
+    required this.accent,
     required this.seal,
     required this.teal,
     this.bandShape,
@@ -92,12 +98,12 @@ class _Palette {
 
   final Brightness brightness;
   final Color ground, band, bandInk, page, rule, outline;
-  final Color ink, inkSoft, inkMuted, action, onAction, seal, teal;
+  final Color ink, inkSoft, inkMuted, action, onAction, accent, seal, teal;
   final ShapeBorder? bandShape;
 }
 
 abstract final class AppTheme {
-  /// Shell screens: login, settings.
+  /// Shell screens: settings.
   static ThemeData dark() => _build(
     const _Palette(
       brightness: Brightness.dark,
@@ -110,8 +116,9 @@ abstract final class AppTheme {
       ink: AppColors.ink,
       inkSoft: AppColors.inkSoft,
       inkMuted: AppColors.inkMuted,
-      action: AppColors.gold,
-      onAction: AppColors.ground,
+      action: AppColors.black,
+      onAction: AppColors.ink,
+      accent: AppColors.gold,
       seal: AppColors.seal,
       teal: AppColors.teal,
     ),
@@ -132,6 +139,7 @@ abstract final class AppTheme {
       inkMuted: PaperColors.inkMuted,
       action: PaperColors.action,
       onAction: AppColors.ink,
+      accent: PaperColors.action,
       seal: PaperColors.seal,
       teal: PaperColors.teal,
       // The kakeibo cover: an indigo band with rounded lower corners.
@@ -183,9 +191,9 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: c.ground,
       textTheme: text,
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: c.action,
-        selectionColor: c.action.withValues(alpha: 0.3),
-        selectionHandleColor: c.action,
+        cursorColor: c.accent,
+        selectionColor: c.accent.withValues(alpha: 0.3),
+        selectionHandleColor: c.accent,
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: c.band,
@@ -240,7 +248,7 @@ abstract final class AppTheme {
           textStyle: text.titleMedium,
         ),
       ),
-      // The action colour (gold on indigo, indigo on paper) is reserved for
+      // The action colour (black on indigo, indigo on paper) is reserved for
       // the one primary action: filled button or FAB. Everything else draws
       // in ink, teal or the page colour.
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -365,11 +373,12 @@ abstract final class AppTheme {
         base.displayLarge,
         FontWeight.w700,
       )?.copyWith(letterSpacing: -1.5, height: 1.05),
+      // The "viOS" wordmark only; set large like a cover title.
       displayMedium: serif(
         base.displayMedium,
         FontWeight.w800,
-        -1.5,
-      )?.copyWith(height: 1.05),
+        -4,
+      )?.copyWith(fontSize: 88, height: 0.95),
       displaySmall: sans(
         base.displaySmall,
         FontWeight.w700,
