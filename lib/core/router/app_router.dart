@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/finance/presentation/add_transaction_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
@@ -13,6 +14,7 @@ import '../theme/motion.dart';
 abstract final class Routes {
   static const login = '/login';
   static const finance = '/finance';
+  static const addTransaction = '/finance/add';
 }
 
 /// Signed out → login. Signed in on login → finance. Otherwise stay.
@@ -57,6 +59,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           Theme(data: night, child: const FinanceHomeScreen()),
           Motion.medium,
         ),
+        routes: [
+          GoRoute(
+            path: 'add',
+            pageBuilder: (context, state) => _sheetPage(
+              state,
+              Theme(
+                data: night,
+                child: AddTransactionScreen(
+                  initialCategoryId: state.uri.queryParameters['category'],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -82,6 +98,36 @@ CustomTransitionPage<void> _fadePage(
             ? child
             : ScaleTransition(
                 scale: Tween(begin: 0.98, end: 1.0).animate(curved),
+                child: child,
+              ),
+      );
+    },
+  );
+}
+
+/// A full-screen sheet that rises from the bottom, where the + button was.
+/// Reduced motion keeps only the fade.
+CustomTransitionPage<void> _sheetPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: Motion.enter,
+    reverseTransitionDuration: Motion.fast,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Motion.easeOut,
+        reverseCurve: Curves.easeIn,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: Motion.reduced(context)
+            ? child
+            : SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, 0.08),
+                  end: Offset.zero,
+                ).animate(curved),
                 child: child,
               ),
       );

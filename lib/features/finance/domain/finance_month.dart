@@ -11,7 +11,13 @@ enum CategoryIcon {
   pay,
   savings,
   bill,
-  loan,
+  loan;
+
+  /// Stored by name; anything unknown falls back to [misc].
+  static CategoryIcon fromName(String name) => CategoryIcon.values.firstWhere(
+    (icon) => icon.name == name,
+    orElse: () => misc,
+  );
 }
 
 class Category {
