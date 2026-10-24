@@ -1,4 +1,5 @@
-// Dev-only harness: the real finance home against demo and worst-case data.
+// Dev-only harness: the real finance home and add screen against demo and
+// worst-case data.
 //
 //   flutter run -t dev/break_ui_finance.dart
 //
@@ -6,9 +7,12 @@
 // screen reads. Never built into the APK.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:vi_os/core/router/app_router.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import 'finance_fixtures.dart';
@@ -22,13 +26,34 @@ final _scenarios = <String, void Function()>{
   'No budget': () => _set(emptyMonth),
   'Error': () => _repository.failWith =
       "Couldn't reach Supabase. Check your connection and try again.",
+  'Save fails': () => _repository.saveFailsWith =
+      'No connection. Check your internet and try again.',
 };
 
 void _set(FinanceMonth month) {
   _repository
     ..failWith = null
+    ..saveFailsWith = null
     ..month = month;
 }
+
+final _router = GoRouter(
+  initialLocation: Routes.finance,
+  routes: [
+    GoRoute(
+      path: Routes.finance,
+      builder: (_, _) => const FinanceHomeScreen(),
+      routes: [
+        GoRoute(
+          path: 'add',
+          builder: (_, state) => AddTransactionScreen(
+            initialCategoryId: state.uri.queryParameters['category'],
+          ),
+        ),
+      ],
+    ),
+  ],
+);
 
 final _scenario = ValueNotifier('Demo');
 
@@ -39,10 +64,10 @@ void main() {
         financeRepositoryProvider.overrideWithValue(_repository),
         todayProvider.overrideWithValue(fixtureToday),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.night(),
-        home: const FinanceHomeScreen(),
+        routerConfig: _router,
         builder: (context, child) => Stack(
           children: [
             child!,

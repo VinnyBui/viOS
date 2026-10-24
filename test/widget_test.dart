@@ -3,11 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/app.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
+import 'package:vi_os/features/finance/data/finance_providers.dart';
 
+import '../dev/finance_fixtures.dart';
 import 'fake_auth_repository.dart';
 
 Widget _app(FakeAuthRepository auth) => ProviderScope(
-  overrides: [authRepositoryProvider.overrideWithValue(auth)],
+  overrides: [
+    authRepositoryProvider.overrideWithValue(auth),
+    financeRepositoryProvider.overrideWithValue(
+      FixtureFinanceRepository(emptyMonth),
+    ),
+  ],
   child: const ViosApp(),
 );
 
