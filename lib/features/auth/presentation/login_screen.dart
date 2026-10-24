@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/press_scale.dart';
 import '../data/supabase_auth_repository.dart';
 import '../domain/auth_repository.dart';
 
@@ -243,7 +244,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _PressScale(
+                              PressScale(
                                 child: FilledButton(
                                   style: FilledButton.styleFrom(
                                     alignment: Alignment.centerLeft,
@@ -398,40 +399,6 @@ class _Shake extends StatelessWidget {
         final dx = math.sin(t * math.pi * 4) * 6 * (1 - t);
         return Transform.translate(offset: Offset(dx, 0), child: child);
       },
-    );
-  }
-}
-
-/// Scales to 0.97 while pressed so the button feels like it heard you.
-class _PressScale extends StatefulWidget {
-  const _PressScale({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_PressScale> createState() => _PressScaleState();
-}
-
-class _PressScaleState extends State<_PressScale> {
-  bool _down = false;
-
-  void _set(bool down) {
-    if (_down != down) setState(() => _down = down);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = _down && !Motion.reduced(context) ? 0.97 : 1.0;
-    return Listener(
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: scale,
-        duration: Motion.press,
-        curve: Motion.easeOut,
-        child: widget.child,
-      ),
     );
   }
 }
