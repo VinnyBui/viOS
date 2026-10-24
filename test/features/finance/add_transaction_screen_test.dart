@@ -180,7 +180,9 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('^Date, ')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Yesterday, Fri 23'));
+    // The calendar opens on today; pick the 23rd.
+    await tester.tap(find.text('23'));
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await _pick(tester, 'Car Insurance');
 

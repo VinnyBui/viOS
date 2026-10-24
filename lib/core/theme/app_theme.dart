@@ -395,8 +395,16 @@ abstract final class AppTheme {
         dayBackgroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? c.ink : null,
         ),
-        todayForegroundColor: WidgetStatePropertyAll(c.teal),
-        todayBorder: BorderSide(color: c.teal),
+        // Today is ringed in ink, not teal: teal only means income or a
+        // positive change. Selected wins, so today-and-picked is a solid
+        // ink circle like any other picked day.
+        todayForegroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.ground : c.ink,
+        ),
+        todayBackgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.ink : null,
+        ),
+        todayBorder: BorderSide(color: c.ink),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.ink,
