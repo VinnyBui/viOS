@@ -89,12 +89,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   Future<void> _pickDay() async {
-    final picked = await showModalBottomSheet<DateTime>(
+    final today = _today;
+    final picked = await showDatePicker(
       context: context,
-      backgroundColor: NightColors.card,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _DaySheet(selected: _date, today: _today),
+      initialDate: _date,
+      firstDate: DateTime(today.year - 5),
+      lastDate: today,
+      // No caption over the date; empty also hides Material's "Select date".
+      helpText: '',
     );
     if (picked != null) setState(() => _date = picked);
   }
@@ -1153,64 +1155,6 @@ class _LoadError extends StatelessWidget {
             OutlinedButton(onPressed: retry, child: const Text('Try again')),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// Today, yesterday and the days before in one tap each; anything older
-/// through the calendar.
-class _DaySheet extends StatelessWidget {
-  const _DaySheet({required this.selected, required this.today});
-
-  final DateTime selected, today;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final days = [
-      for (var i = 0; i < 7; i++)
-        DateTime(today.year, today.month, today.day - i),
-    ];
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text('When?', style: theme.textTheme.headlineSmall),
-            ),
-            for (final d in days)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(dayLabel(d, today)),
-                trailing: d == selected
-                    ? const Icon(Icons.check, color: AppColors.ink)
-                    : null,
-                selected: d == selected,
-                onTap: () => Navigator.of(context).pop(d),
-              ),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: const Icon(Icons.calendar_month_outlined),
-              title: const Text('Earlier…'),
-              onTap: () async {
-                final navigator = Navigator.of(context);
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: selected,
-                  firstDate: DateTime(today.year - 5),
-                  lastDate: today,
-                  helpText: 'When did it happen?',
-                );
-                if (picked != null) navigator.pop(picked);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
       ),
     );
   }
