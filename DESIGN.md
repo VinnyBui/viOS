@@ -39,6 +39,13 @@ typography:
     lineHeight: 1.05
     letterSpacing: "-1.5px"
     fontFeature: "tnum (tabular digits, set in the theme)"
+  display-entry:
+    fontFamily: "Geist"
+    fontSize: "76px"
+    fontWeight: 700
+    lineHeight: 1.05
+    letterSpacing: "-2px"
+    fontFeature: "tnum (tabular digits, set in the theme)"
   display-wordmark:
     fontFamily: "PlayfairDisplay"
     fontSize: "88px"
@@ -258,6 +265,7 @@ The kakeibo page. Ink is the brand indigo; signals are darkened to stay readable
 
 ### Hierarchy
 - **Display, total** (sans 700, 57px, 1.05, -1.5px): large money totals.
+- **Display, entry** (sans 700, 76px, 1.05, -2px; tighter crowds the decimal point): the amount being typed on New entry, where it's the only thing on the screen (Family-style). Shrinks to fit rather than clip.
 - **Display, wordmark** (serif 800, 88px, 0.95, -4px): the "viOS" wordmark, set large like a cover title. It scales down to fit rather than clip at large system text.
 - **Display, small** (sans 700, 36px, -1px): secondary totals.
 - **Headline** (serif 800, 32/28/24px, tracking -0.5/-0.3/0px): screen titles and the month; `headline-small` is the app-bar title.
