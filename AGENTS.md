@@ -67,19 +67,36 @@ flutter run -t dev/break_ui_login.dart              # login worst-case harness
 - Respect reduced motion (`Motion.reduced(context)`): keep fades, drop movement.
 - Error messages say what happened and what to do. Never show raw server or developer text.
 
-### UI changes: required checklist
+### Design tools
+- **Mobbin MCP:** inspiration from real apps. Save picks to a collection per module.
+- **Paper MCP** (file "viOS"): mockups. A Foundations page (colours, type) plus one page per module. Colours, fonts, spacing and radii are Paper tokens mirrored from `DESIGN.md`; use them, not raw hex.
+- **`impeccable`:** brief, critique, audit, `DESIGN.md`.
+- **Emil's skills:** `emil-design-eng` (polish), `break-ui` (worst-case data), `prototype` (compare how motion or gestures feel), `animate` / `review-animations` (motion), `apple-design` (gestures, sheets).
+- **`dataviz`:** any chart, total tile or breakdown.
+
+### Paper conventions
+- Artboard names carry a status: `· Draft` (mocked), `· Approved` (owner picked it), `· Shipped Mon YYYY` (in the app).
+- Finals sit in the top row of the module page; alternatives stay below it. Don't delete them.
+- Paper is the source of truth until a screen ships; after that the app is. When a shipped screen changes visibly, update its frame or note the date.
+- New colours or type start in `DESIGN.md`, then go into the Paper tokens and the Flutter theme.
+
+### UI changes: required workflow
 Report what each step found before calling the change done.
 
-**Small tweaks** (spacing, colour, copy, one widget on an existing screen):
-1. **Polish with `emil-design-eng`.** Fix what it flags. If motion changed, also run `review-animations`.
-2. **Look at it on the emulator.** Screenshot with `adb exec-out screencap -p > shot.png`, and check 130% system font size with `adb shell settings put system font_scale 1.3` (restore `1.0` after).
-
 **New screens, or any screen that shows data** (amounts, lists, totals, names):
-1. **Design with `impeccable`,** following `DESIGN.md`.
-2. **Polish with `emil-design-eng`** (plus `review-animations` if motion changed).
-3. **Run `impeccable audit`** on the screen and fix what it flags.
-4. **Run `break-ui`:** worst-case data, empty and error states, 320dp width and 200% text. Fix what breaks, and keep the worst-case fixtures or tests.
-5. **Look at it on the emulator,** including 130% system font size.
+1. **Ask** the owner what they want to see, one question at a time.
+2. **Research** 5–10 Mobbin screens that solve the same problem.
+3. **Brief with `impeccable`,** following `DESIGN.md`.
+4. **Mock 2–3 versions** on the module's Paper page as `· Draft`, with realistic and worst-case-ish data.
+5. **Owner picks one;** `impeccable` critiques it and the mock is fixed. Rename it `· Approved`.
+6. **Prototype** with `prototype` only if motion or gestures need to be felt. Throw it away after.
+7. **Build** in Flutter from the Paper design (`get_jsx` / `get_computed_styles` for values, never screenshots), using theme tokens. Charts follow `dataviz`.
+8. **Polish with `emil-design-eng`;** if there is motion, build it with `animate` and check it with `review-animations`.
+9. **Harden:** `break-ui` (worst-case data, empty and error states, 320dp width, 200% text; keep the fixtures or tests), then `impeccable audit`. Fix what they flag.
+10. **Verify on the emulator:** screenshot with `adb exec-out screencap -p > shot.png`, check 130% font with `adb shell settings put system font_scale 1.3` (restore `1.0` after), run Accessibility Scanner and a TalkBack pass, and Flutter DevTools if anything stutters.
+11. **Close out:** rename the Paper frame `· Shipped Mon YYYY` and update `DESIGN.md` if the screen added a pattern.
+
+**Small tweaks** (spacing, colour, copy, one widget on an existing screen): steps 8 and 10, then update the shipped Paper frame if the change is visible.
 
 Also run `impeccable audit` across the app before building a release APK.
 
