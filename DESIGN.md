@@ -33,92 +33,92 @@ colors:
   glow-deep: "#5B3FD9"
 typography:
   display-total:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "57px"
     fontWeight: 700
     lineHeight: 1.05
     letterSpacing: "-1.5px"
-    fontFeature: "tabular digits baked into the bundled font"
+    fontFeature: "tnum (tabular digits, set in the theme)"
   display-wordmark:
-    fontFamily: "ShipporiMincho"
+    fontFamily: "PlayfairDisplay"
     fontSize: "88px"
     fontWeight: 800
     lineHeight: 0.95
     letterSpacing: "-4px"
   display-small:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "36px"
     fontWeight: 700
     lineHeight: 1.22
     letterSpacing: "-1px"
   headline-large:
-    fontFamily: "ShipporiMincho"
+    fontFamily: "PlayfairDisplay"
     fontSize: "32px"
     fontWeight: 800
     lineHeight: 1.25
     letterSpacing: "-0.5px"
   headline-medium:
-    fontFamily: "ShipporiMincho"
+    fontFamily: "PlayfairDisplay"
     fontSize: "28px"
     fontWeight: 800
     lineHeight: 1.29
     letterSpacing: "-0.3px"
   headline-small:
-    fontFamily: "ShipporiMincho"
+    fontFamily: "PlayfairDisplay"
     fontSize: "24px"
     fontWeight: 800
     lineHeight: 1.33
     letterSpacing: "0px"
   title-large:
-    fontFamily: "ShipporiMincho"
+    fontFamily: "PlayfairDisplay"
     fontSize: "22px"
     fontWeight: 600
     lineHeight: 1.27
     letterSpacing: "0px"
   title-medium:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "16px"
     fontWeight: 700
     lineHeight: 1.5
     letterSpacing: "0.15px"
   title-small:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.43
     letterSpacing: "0.1px"
   body-large:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "0.5px"
   body-medium:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.43
     letterSpacing: "0.25px"
   body-small:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.33
     letterSpacing: "0.4px"
   label-large:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.43
     letterSpacing: "0.1px"
   label-medium:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "12px"
     fontWeight: 500
     lineHeight: 1.33
     letterSpacing: "0.5px"
   label-small:
-    fontFamily: "ZenKakuGothicNew"
+    fontFamily: "Geist"
     fontSize: "11px"
     fontWeight: 500
     lineHeight: 1.45
@@ -194,7 +194,7 @@ components:
 
 viOS is a household ledger, modelled on the Japanese kakeibo. Screens that hold data are now night screens under a coloured glow (see Night screens and the glow, which supersedes the paper-and-band description for those screens). The original description follows. It has two kinds of screen. **Shell screens** (settings) stand on the full deep indigo ground: `AppTheme.dark()`. **Ledger screens** that hold data (finance, and later gym and runs) are the kakeibo page: pale indigo-washed paper under an indigo band with rounded lower corners, with white sheets for anything you write on: `AppTheme.paper()`, applied per route in the router. Neither follows the system light/dark setting. **Login** is the paper world's blank sheet: plain white in the paper theme, with no band (see Login below). Structure comes from the ledger itself rather than from cards: a header band, a sheet or page for anything you write on, hairline rules between rows, and a red seal stamped on whatever has gone past its limit.
 
-The page is quiet and typographic. A Shippori Mincho serif carries the wordmark, screen titles and section heads; Zen Kaku Gothic New carries reading text, controls and every number, with digits re-spaced to equal widths so amounts align in columns. Colour is spent sparingly: ink and lavender greys do almost all the work, black marks the single primary action on indigo screens with gold as a quiet accent, teal means income or a positive state, and seal red means over-limit or error.
+The page is quiet and typographic. A Playfair Display serif carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts align in columns. Colour is spent sparingly: ink and lavender greys do almost all the work, black marks the single primary action on indigo screens with gold as a quiet accent, teal means income or a positive state, and seal red means over-limit or error.
 
 Density is phone-first and thumb-led: generous 24px side margins, the primary action and inputs pushed into the lower third, and the headline region left open above. The world explicitly refuses the grey Material card stack with an indigo accent; depth is tonal, never shadowed.
 
@@ -251,10 +251,10 @@ The kakeibo page. Ink is the brand indigo; signals are darkened to stay readable
 
 ## Typography
 
-**Display Font:** Shippori Mincho (bundled Latin subset, weights 600 and 800)
-**Body Font:** Zen Kaku Gothic New (bundled Latin subset, weights 400, 500, 700; digits re-spaced to equal widths)
+**Display Font:** Playfair Display (Google Fonts static instances, weights 700 and 800)
+**Body Font:** Geist (Google Fonts static instances, weights 400, 500, 600, 700; tabular digits switched on in the theme)
 
-**Character:** A sharp, high-contrast Japanese Mincho serif gives titles the feel of a hand-kept book; the rounded, open Zen Kaku sans keeps entry and numbers calm and legible. Sizes stay on the Material 3 scale (logical px, scaled by the system font-size setting), so only family, weight, tracking and colour are customised.
+**Character:** A high-contrast Playfair serif gives headings a fancier, editorial voice; Geist is a tight, modern sans that keeps entry and numbers crisp. Geist sets its own tight tracking in every role (Material's loose defaults read as stock Android); the owner chose this pair on 24 Oct 2026 over Zen Kaku Gothic and Shippori Mincho. Sizes stay on the Material 3 scale (logical px, scaled by the system font-size setting), so only family, weight, tracking and colour are customised.
 
 ### Hierarchy
 - **Display, total** (sans 700, 57px, 1.05, -1.5px): large money totals.
@@ -341,7 +341,7 @@ Shared tokens only: strong ease-out (0.23, 1, 0.32, 1) for entering and press re
 - **Do** put shell screens (settings) on the full indigo ground, data screens on paper under an indigo band, and login on the white sheet, via `AppTheme.dark()` / `AppTheme.paper()`.
 - **Do** give each screen one primary action in the action colour: black on indigo, indigo on paper. Use gold only as an accent.
 - **Do** build fields as ledger lines: page fill, 14px top corners, one underline that turns ink and 2px on focus.
-- **Do** set titles and section heads in Shippori Mincho and every figure in Zen Kaku Gothic New so digits stay tabular.
+- **Do** set titles and section heads in Playfair Display and every figure in Geist with tabular digits.
 - **Do** use theme text roles rather than fixed sizes so text follows the system font-size setting, and let validation messages wrap to 3 lines.
 - **Do** mark over-limit rows with the Ledger Seal and its semantic label, not with colour alone.
 - **Do** use the shared Motion curves and durations, and drop movement (keep fades) when reduced motion is on.
