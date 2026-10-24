@@ -1,0 +1,136 @@
+/// The five groups of the monthly plan, in the owner's sheet order.
+enum BudgetGroup { income, savings, bills, expenses, debt }
+
+/// Which drawn icon a category shows. Presentation maps these to glyphs.
+enum CategoryIcon {
+  charging,
+  food,
+  care,
+  shopping,
+  misc,
+  pay,
+  savings,
+  bill,
+  loan,
+}
+
+class Category {
+  const Category({
+    required this.id,
+    required this.name,
+    required this.group,
+    required this.budgetCents,
+    required this.icon,
+  });
+
+  final String id;
+  final String name;
+  final BudgetGroup group;
+
+  /// This month's planned amount.
+  final int budgetCents;
+  final CategoryIcon icon;
+}
+
+class Transaction {
+  const Transaction({
+    required this.id,
+    required this.categoryId,
+    required this.amountCents,
+    required this.date,
+    this.note = '',
+  });
+
+  final String id;
+  final String categoryId;
+
+  /// Always positive; the category's group says whether it came in or went out.
+  final int amountCents;
+  final DateTime date;
+  final String note;
+}
+
+/// One month of the plan and everything logged against it.
+class FinanceMonth {
+  FinanceMonth({
+    required DateTime month,
+    required this.categories,
+    required this.transactions,
+  }) : month = DateTime(month.year, month.month);
+
+  /// The first day of the month.
+  final DateTime month;
+  final List<Category> categories;
+  final List<Transaction> transactions;
+
+  late final Map<String, Category> _byId = {
+    for (final c in categories) c.id: c,
+  };
+
+  late final Map<String, int> _spent = () {
+    final totals = <String, int>{};
+    for (final t in transactions) {
+      totals.update(
+        t.categoryId,
+        (v) => v + t.amountCents,
+        ifAbsent: () => t.amountCents,
+      );
+    }
+    return totals;
+  }();
+
+  Category? category(String id) => _byId[id];
+
+  int spentCents(String categoryId) => _spent[categoryId] ?? 0;
+
+  List<Category> get expenses =>
+      categories.where((c) => c.group == BudgetGroup.expenses).toList();
+
+  /// No expense categories means there's no budget to spend against yet.
+  bool get hasBudget => expenses.isNotEmpty;
+
+  int get expenseBudgetCents => expenses.fold(0, (s, c) => s + c.budgetCents);
+
+  /// Negative once spending passes the expense budget.
+  int get leftToSpendCents =>
+      expenses.fold(0, (s, c) => s + c.budgetCents - spentCents(c.id));
+
+  List<Category> get overBudget =>
+      expenses.where((c) => spentCents(c.id) > c.budgetCents).toList();
+
+  bool isIncome(Transaction t) =>
+      _byId[t.categoryId]?.group == BudgetGroup.income;
+
+  /// Everything that left: savings, bills, expenses and debt.
+  int get outCents => transactions
+      .where((t) => !isIncome(t))
+      .fold(0, (s, t) => s + t.amountCents);
+
+  /// Newest first; same-day entries keep their logged order, latest first.
+  List<Transaction> get newestFirst {
+    final indexed = transactions.indexed.toList()
+      ..sort((a, b) {
+        final byDate = b.$2.date.compareTo(a.$2.date);
+        return byDate != 0 ? byDate : b.$1.compareTo(a.$1);
+      });
+    return [for (final (_, t) in indexed) t];
+  }
+
+  /// Money out since Monday of [today]'s week.
+  int outThisWeekCents(DateTime today) {
+    final day = DateTime(today.year, today.month, today.day);
+    final monday = day.subtract(Duration(days: day.weekday - 1));
+    return transactions
+        .where((t) => !isIncome(t) && !t.date.isBefore(monday))
+        .fold(0, (s, t) => s + t.amountCents);
+  }
+
+  /// Days after [today] until the month ends; 0 once it's over.
+  int daysLeft(DateTime today) {
+    final last = DateTime(month.year, month.month + 1, 0).day;
+    final day = DateTime(today.year, today.month, today.day);
+    if (day.isBefore(month)) return last;
+    if (day.year != month.year || day.month != month.month) return 0;
+    return last - day.day;
+  }
+}

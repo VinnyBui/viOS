@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Indigo Ledger: a household ledger in two kinds of screen.
+/// Indigo Ledger: a household ledger in a few kinds of screen.
 ///
-/// Shell screens (settings) are full indigo: [AppColors],
-/// [AppTheme.dark]. Ledger screens that hold data (finance, gym, runs) are
-/// the kakeibo page, pale paper under an indigo band: [PaperColors],
-/// [AppTheme.paper]. Neither follows the system light/dark setting.
+/// Shell screens (settings) are full indigo: [AppColors], [AppTheme.dark].
+/// Screens that hold data (finance, later gym and runs) are night screens:
+/// near-black indigo under a coloured glow at the top: [NightColors],
+/// [AppTheme.night]. Login is a white sheet: [PaperColors],
+/// [AppTheme.paper]. None follows the system light/dark setting.
 abstract final class AppColors {
   /// The brand indigo; the ground of every shell screen.
   static const ground = Color(0xFF231942);
@@ -67,6 +68,34 @@ abstract final class PaperColors {
   static const teal = Color(0xFF1B6F63);
 }
 
+/// Night screens: data on near-black indigo, with the glow as the one
+/// colourful moment at the top.
+abstract final class NightColors {
+  static const ground = Color(0xFF120C26);
+
+  /// Cards and tiles that sit on the ground.
+  static const card = Color(0xFF1E1640);
+
+  /// Ruled lines, tracks, and the lifted "All transactions" card.
+  static const rule = Color(0xFF2C2152);
+
+  /// The month's plain-language summary under the big number.
+  static const note = Color(0xFFC9B8FF);
+
+  /// The glow behind the top of the screen. Category tiles take their
+  /// colours from the same set so the page reads as one scene.
+  static const violet = Color(0xFF8A5CF6);
+  static const blue = Color(0xFF3B6BEB);
+  static const pink = Color(0xFFD46BCF);
+  static const deep = Color(0xFF5B3FD9);
+
+  /// Category tiles, in order. White icons stay ≥3:1 on each.
+  static const tiles = [violet, pink, blue, deep, AppColors.outline];
+
+  /// Income tiles: the darker teal keeps a white icon readable.
+  static const incomeTile = PaperColors.teal;
+}
+
 abstract final class AppFonts {
   /// Headings, screen titles, the wordmark.
   static const serif = 'ShipporiMincho';
@@ -124,7 +153,29 @@ abstract final class AppTheme {
     ),
   );
 
-  /// Ledger screens that hold data: finance, gym, runs.
+  /// Screens that hold data: finance, later gym and runs.
+  static ThemeData night() => _build(
+    const _Palette(
+      brightness: Brightness.dark,
+      ground: NightColors.ground,
+      band: NightColors.ground,
+      bandInk: AppColors.ink,
+      page: NightColors.card,
+      rule: NightColors.rule,
+      outline: AppColors.outline,
+      ink: AppColors.ink,
+      inkSoft: AppColors.inkSoft,
+      inkMuted: AppColors.inkMuted,
+      // Black disappears on near-black, so the one action is light here.
+      action: AppColors.ink,
+      onAction: NightColors.ground,
+      accent: AppColors.gold,
+      seal: AppColors.seal,
+      teal: AppColors.teal,
+    ),
+  );
+
+  /// The login sheet.
   static ThemeData paper() => _build(
     const _Palette(
       brightness: Brightness.light,

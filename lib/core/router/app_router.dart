@@ -28,9 +28,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _StreamListenable(auth.signedInChanges);
   ref.onDispose(refresh.dispose);
 
-  // Shell screens use the app's indigo theme; ledger screens that hold data
-  // switch to the paper theme. Login is a white sheet in the paper theme.
+  // Shell screens use the app's indigo theme; screens that hold data switch
+  // to the night theme. Login is a white sheet in the paper theme.
   final paper = AppTheme.paper();
+  final night = AppTheme.night();
 
   final router = GoRouter(
     initialLocation: Routes.finance,
@@ -53,7 +54,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.finance,
         pageBuilder: (context, state) => _fadePage(
           state,
-          Theme(data: paper, child: const FinanceHomeScreen()),
+          Theme(data: night, child: const FinanceHomeScreen()),
           Motion.medium,
         ),
       ),

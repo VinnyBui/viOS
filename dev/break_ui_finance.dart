@@ -1,0 +1,110 @@
+// Dev-only harness: the real finance home against demo and worst-case data.
+//
+//   flutter run -t dev/break_ui_finance.dart
+//
+// The data enters where production data will: through the repository the
+// screen reads. Never built into the APK.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
+import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
+
+import 'finance_fixtures.dart';
+
+final _repository = FixtureFinanceRepository(demoMonth);
+
+final _scenarios = <String, void Function()>{
+  'Demo': () => _set(demoMonth),
+  'Worst case': () => _set(worstMonth),
+  'Nothing logged': () => _set(freshMonth),
+  'No budget': () => _set(emptyMonth),
+  'Error': () => _repository.failWith =
+      "Couldn't reach Supabase. Check your connection and try again.",
+};
+
+void _set(FinanceMonth month) {
+  _repository
+    ..failWith = null
+    ..month = month;
+}
+
+final _scenario = ValueNotifier('Demo');
+
+void main() {
+  runApp(
+    ProviderScope(
+      overrides: [
+        financeRepositoryProvider.overrideWithValue(_repository),
+        todayProvider.overrideWithValue(fixtureToday),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.night(),
+        home: const FinanceHomeScreen(),
+        builder: (context, child) => Stack(
+          children: [
+            child!,
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 4,
+              child: Center(child: _Toggle()),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Plain dev chrome, deliberately outside the design under test.
+class _Toggle extends ConsumerWidget {
+  const _Toggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ValueListenableBuilder(
+      valueListenable: _scenario,
+      builder: (context, current, _) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFDDDDDD),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            for (final name in _scenarios.keys)
+              GestureDetector(
+                onTap: () {
+                  _scenario.value = name;
+                  _scenarios[name]!();
+                  ref.invalidate(financeMonthProvider);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: name == current ? Colors.white : null,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    name,
+                    style: const TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 11,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

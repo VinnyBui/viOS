@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
+import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
+
+import '../../../dev/finance_fixtures.dart';
+
+Future<FixtureFinanceRepository> _pump(
+  WidgetTester tester,
+  FinanceMonth month, {
+  Size size = const Size(390, 844),
+  double textScale = 1,
+  String? failWith,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final repository = FixtureFinanceRepository(month, failWith: failWith);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        financeRepositoryProvider.overrideWithValue(repository),
+        todayProvider.overrideWithValue(fixtureToday),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.night(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const FinanceHomeScreen(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return repository;
+}
+
+void main() {
+  testWidgets('shows what is left, the summary and the category cards', (
+    tester,
+  ) async {
+    await _pump(tester, demoMonth);
+
+    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text(r'$192.54'), findsOneWidget);
+    expect(
+      find.text(r'7 days to go. Eat Out is $18.40 over, the rest is on track.'),
+      findsOneWidget,
+    );
+    expect(find.text('All transactions'), findsOneWidget);
+    expect(find.text('16 this month'), findsOneWidget);
+    expect(find.text(r'−$1,802.72 out'), findsOneWidget);
+    expect(find.text(r'$18.40 over'), findsOneWidget);
+    expect(find.text(r'$7.13 left of $150.00'), findsOneWidget);
+    expect(find.text('This week · −\$172.87 out'), findsOneWidget);
+    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text(r'+$1,000.00'), findsOneWidget);
+    expect(find.byTooltip('Add transaction'), findsOneWidget);
+  });
+
+  testWidgets('worst case fits at 320dp and 200% text', (tester) async {
+    await _pump(tester, worstMonth, size: const Size(320, 640), textScale: 2);
+
+    expect(tester.takeException(), isNull);
+    // Amounts are never cut short.
+    expect(find.text(r'−$111,861.10'), findsOneWidget);
+    expect(find.text('Over budget'), findsOneWidget);
+    expect(find.text('No category · Wed 21'), findsOneWidget);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nothing logged yet', (tester) async {
+    await _pump(tester, freshMonth);
+
+    expect(find.text(r'$770.00'), findsOneWidget);
+    expect(find.text('0 this month'), findsOneWidget);
+    expect(find.text('Nothing logged this month yet.'), findsOneWidget);
+  });
+
+  testWidgets('no budget shows the empty state and no add button', (
+    tester,
+  ) async {
+    await _pump(tester, emptyMonth);
+
+    expect(find.text('No budget yet'), findsOneWidget);
+    expect(find.byTooltip('Add transaction'), findsNothing);
+  });
+
+  testWidgets('a failed load says what happened and retries', (tester) async {
+    final repository = await _pump(
+      tester,
+      demoMonth,
+      failWith: "Couldn't reach Supabase. Check your connection and try again.",
+    );
+
+    expect(find.textContaining("Couldn't reach Supabase"), findsOneWidget);
+
+    repository.failWith = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$192.54'), findsOneWidget);
+  });
+}

@@ -23,6 +23,14 @@ colors:
   paper-ink-muted: "#66617F"
   paper-seal: "#B92D37"
   paper-teal: "#1B6F63"
+  night-ground: "#120C26"
+  night-card: "#1E1640"
+  night-rule: "#2C2152"
+  night-note: "#C9B8FF"
+  glow-violet: "#8A5CF6"
+  glow-blue: "#3B6BEB"
+  glow-pink: "#D46BCF"
+  glow-deep: "#5B3FD9"
 typography:
   display-total:
     fontFamily: "ZenKakuGothicNew"
@@ -184,7 +192,7 @@ components:
 
 **Creative North Star: "Indigo Ledger"**
 
-viOS is a household ledger, modelled on the Japanese kakeibo. It has two kinds of screen. **Shell screens** (settings) stand on the full deep indigo ground: `AppTheme.dark()`. **Ledger screens** that hold data (finance, and later gym and runs) are the kakeibo page: pale indigo-washed paper under an indigo band with rounded lower corners, with white sheets for anything you write on: `AppTheme.paper()`, applied per route in the router. Neither follows the system light/dark setting. **Login** is the paper world's blank sheet: plain white in the paper theme, with no band (see Login below). Structure comes from the ledger itself rather than from cards: a header band, a sheet or page for anything you write on, hairline rules between rows, and a red seal stamped on whatever has gone past its limit.
+viOS is a household ledger, modelled on the Japanese kakeibo. Screens that hold data are now night screens under a coloured glow (see Night screens and the glow, which supersedes the paper-and-band description for those screens). The original description follows. It has two kinds of screen. **Shell screens** (settings) stand on the full deep indigo ground: `AppTheme.dark()`. **Ledger screens** that hold data (finance, and later gym and runs) are the kakeibo page: pale indigo-washed paper under an indigo band with rounded lower corners, with white sheets for anything you write on: `AppTheme.paper()`, applied per route in the router. Neither follows the system light/dark setting. **Login** is the paper world's blank sheet: plain white in the paper theme, with no band (see Login below). Structure comes from the ledger itself rather than from cards: a header band, a sheet or page for anything you write on, hairline rules between rows, and a red seal stamped on whatever has gone past its limit.
 
 The page is quiet and typographic. A Shippori Mincho serif carries the wordmark, screen titles and section heads; Zen Kaku Gothic New carries reading text, controls and every number, with digits re-spaced to equal widths so amounts align in columns. Colour is spent sparingly: ink and lavender greys do almost all the work, black marks the single primary action on indigo screens with gold as a quiet accent, teal means income or a positive state, and seal red means over-limit or error.
 
@@ -237,7 +245,7 @@ The kakeibo page. Ink is the brand indigo; signals are darkened to stay readable
 
 **The Gold Accent Rule.** Gold is an accent on indigo screens: cursor, selection, small highlights. It never fills a button, and never appears on paper, where it falls to 1.4:1.
 
-**The Two Surfaces Rule.** Shell screens (settings, anything without data) are full indigo. Screens that hold data are paper under an indigo band. Login is the one plain white sheet; it belongs to the paper world, not a third surface. Never add a third surface, a neutral grey ground, or follow the system light/dark setting.
+**The Surfaces Rule.** Shell screens (settings, anything without data) are full indigo. Screens that hold data are night screens: near-black indigo under the glow (see Night screens). Login is the one plain white sheet. Never add another surface, a neutral grey ground, or follow the system light/dark setting.
 
 **The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is used decoratively.
 
@@ -312,8 +320,14 @@ Selected state is teal: switch track (with ground thumb), checkbox fill (with gr
 ### Ledger Seal (signature)
 The ledger's red stamp for anything past its limit: a 36px seal-red ring (2px) rotated -8 degrees, holding a short bold word (default "over") at 30% of the ring size. It announces itself to screen readers by label ("Over limit"), not by its stamped text. Built and ready; not yet placed on a shipped screen.
 
-### Finance band (decided, not built)
-Option B from the light-screens mockups: a white page under an indigo band with 28px lower corners. The band holds the month title and the whole money display (amount left, budget line) and ends just before the first list section ("This week"). Gold marks small highlights on the band. A motion for the band is wanted later; not designed yet.
+### Night screens and the glow (finance home, shipped Oct 2026)
+Replaces the paper-and-band plan for screens that hold data; the owner picked it on 24 Oct 2026 from the mockups (inspired by Partiful's home and Klarna's payments screen). `AppTheme.night()`, applied per route in `app_router.dart`.
+- **Ground:** near-black indigo (`night-ground`). Cards and tiles sit on `night-card` with the 14px radius; tracks and the lifted "All transactions" card use `night-rule`.
+- **The glow:** violet, blue, pink and deep-violet light across the very top (behind the status bar), melting into the ground by about 300px, with no visible edge. Drawn as radial gradients in `GlowBackdrop` (`lib/core/widgets/glow_backdrop.dart`); it stays fixed while content scrolls over it, and content is clipped below the status bar. It's the one colourful moment on the screen. Static for now; motion may come later.
+- **Order, top to bottom (Klarna layout):** the month in a pill (dark wash, so ink keeps its contrast on the glow), a plain label ("Left to spend", or "Over budget"), the big total in `display-total` (seal red when negative, shrinks to fit rather than truncate), then one plain-language line in `night-note` ("7 days to go. Eat Out is $18.40 over, the rest is on track."). Then a sideways row of cards, then "Recent".
+- **Cards:** 148px wide, a 40px colour tile with a white icon, the name in `title-medium`, one or two `body-small` lines, and a 3px bar for categories. The first card is always "All transactions". Over-limit shows as seal-red text and a full seal-red bar, not a stamp; the owner didn't want an "over" tag.
+- **Category colours:** expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender) and keep that colour everywhere; income uses the dark teal tile; bills, savings and debt use the lavender. These are identity colours, so the Signal Rule's teal and seal still mean only positive and over.
+- **Primary action:** a light FAB (ink with a ground-coloured +) bottom right, with the 0.97 press scale. On night screens the action colour is ink, because black vanishes on the ground.
 
 ### Login
 Built from the Paper "01 Login" artboard. The page is a white sheet (`PaperColors.sheet`) in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px radius) holding a white forward arrow (decorative, hidden from screen readers); the 88px wordmark; a short soft-ink `body-large` tagline. In the thumb zone: two caps-labelled fields, then the indigo Sign in button with its label on the left and a forward arrow on the right. Caps labels are `label-medium` bold with 1.4px tracking, drawn above an unfilled field that keeps the theme's single underline; they are visual only, and the field carries the name for screen readers. The Sign in label is bold.

@@ -17,7 +17,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Finance'), findsNothing);
+    expect(find.text('No budget yet'), findsNothing);
   });
 
   testWidgets('signed in boots to finance, sign out returns to login', (
@@ -25,7 +25,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
     await tester.pumpAndSettle();
-    expect(find.text('Finance'), findsOneWidget);
+    expect(find.text('No budget yet'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();
@@ -41,6 +41,6 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Finance'), findsOneWidget);
+    expect(find.text('No budget yet'), findsOneWidget);
   });
 }
