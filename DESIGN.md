@@ -11,7 +11,8 @@ colors:
   ink-soft: "#B9B2D6"
   ink-muted: "#9A91C2"
   gold: "#F2C66D"
-  seal: "#F0626E"
+  black: "#000000"
+  seal: "#FF97A0"
   teal: "#7FD6C9"
   paper-ground: "#E9ECF4"
   paper-sheet: "#FFFFFF"
@@ -32,10 +33,10 @@ typography:
     fontFeature: "tabular digits baked into the bundled font"
   display-wordmark:
     fontFamily: "ShipporiMincho"
-    fontSize: "45px"
+    fontSize: "88px"
     fontWeight: 800
-    lineHeight: 1.05
-    letterSpacing: "-1.5px"
+    lineHeight: 0.95
+    letterSpacing: "-4px"
   display-small:
     fontFamily: "ZenKakuGothicNew"
     fontSize: "36px"
@@ -126,8 +127,8 @@ spacing:
   xxl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.gold}"
-    textColor: "{colors.ground}"
+    backgroundColor: "{colors.black}"
+    textColor: "{colors.ink}"
     typography: "{typography.title-medium}"
     rounded: "{rounded.ledger}"
     height: "56px"
@@ -144,8 +145,8 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.label-large}"
   fab:
-    backgroundColor: "{colors.gold}"
-    textColor: "{colors.ground}"
+    backgroundColor: "{colors.black}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.ledger}"
   input-ledger:
     backgroundColor: "{colors.page}"
@@ -183,17 +184,17 @@ components:
 
 **Creative North Star: "Indigo Ledger"**
 
-viOS is a household ledger, modelled on the Japanese kakeibo. It has two kinds of screen. **Shell screens** (login, settings) stand on the full deep indigo ground: `AppTheme.dark()`. **Ledger screens** that hold data (finance, and later gym and runs) are the kakeibo page: pale indigo-washed paper under an indigo band with rounded lower corners, with white sheets for anything you write on: `AppTheme.paper()`, applied per route in the router. Neither follows the system light/dark setting. Structure comes from the ledger itself rather than from cards: a header band, a sheet or page for anything you write on, hairline rules between rows, and a red seal stamped on whatever has gone past its limit.
+viOS is a household ledger, modelled on the Japanese kakeibo. It has two kinds of screen. **Shell screens** (settings) stand on the full deep indigo ground: `AppTheme.dark()`. **Ledger screens** that hold data (finance, and later gym and runs) are the kakeibo page: pale indigo-washed paper under an indigo band with rounded lower corners, with white sheets for anything you write on: `AppTheme.paper()`, applied per route in the router. Neither follows the system light/dark setting. **Login** is the paper world's blank sheet: plain white in the paper theme, with no band (see Login below). Structure comes from the ledger itself rather than from cards: a header band, a sheet or page for anything you write on, hairline rules between rows, and a red seal stamped on whatever has gone past its limit.
 
-The page is quiet and typographic. A Shippori Mincho serif carries the wordmark, screen titles and section heads; Zen Kaku Gothic New carries reading text, controls and every number, with digits re-spaced to equal widths so amounts align in columns. Colour is spent sparingly: ink and lavender greys do almost all the work, gold appears once per screen on the single primary action, teal means income or a positive state, and seal red means over-limit or error.
+The page is quiet and typographic. A Shippori Mincho serif carries the wordmark, screen titles and section heads; Zen Kaku Gothic New carries reading text, controls and every number, with digits re-spaced to equal widths so amounts align in columns. Colour is spent sparingly: ink and lavender greys do almost all the work, black marks the single primary action on indigo screens with gold as a quiet accent, teal means income or a positive state, and seal red means over-limit or error.
 
 Density is phone-first and thumb-led: generous 24px side margins, the primary action and inputs pushed into the lower third, and the headline region left open above. The world explicitly refuses the grey Material card stack with an indigo accent; depth is tonal, never shadowed.
 
 **Key Characteristics:**
-- Two surfaces: full indigo (#231942) for shell screens, kakeibo paper under an indigo band for ledger screens. Every screen opens on the brand indigo.
+- Two surfaces: full indigo (#231942) for shell screens, kakeibo paper under an indigo band for ledger screens, and a plain white sheet for login. Indigo always marks the brand: the ground, the band, or login's tile and button.
 - Ledger structure: band, page, rule, seal instead of cards and shadows.
 - Serif for titles and the wordmark, sans for reading and all figures; tabular digits.
-- One primary action per screen in the action colour: gold on indigo, indigo on paper.
+- One primary action per screen in the action colour: black on indigo, indigo on paper. Gold is an accent.
 - One corner radius (14px) for every rounded surface; fields open at the top and close on a single underline.
 - Short, strong ease-out motion that drops movement (keeps fades) under reduced motion.
 
@@ -205,17 +206,18 @@ A cool, blue-violet indigo family with one warm accent and two semantic signals.
 - **Ledger Ink** (`ink`): the Material `primary` and every default foreground: body text, titles, focused field rules, text and outlined buttons, progress indicators, selected tabs and date cells. Ink, not gold, is primary so that any un-themed component falls back to ink. 14.6:1 on ground.
 
 ### Secondary
-- **Lamplight Gold** (`gold`): the single primary action on an indigo screen (the filled button or the FAB), plus the text cursor, selection handles and 35% selection wash. Ground-coloured text on gold reads at 10.1:1.
+- **Night Black** (`black`): the single primary action on an indigo screen (the filled button or the FAB), with an ink label (20:1).
+- **Lamplight Gold** (`gold`): the accent. The text cursor, selection handles and 30% selection wash, plus small highlights and marks of attention. Never a button fill.
 
 ### Tertiary
 - **Credit Teal** (`teal`): income, positive change, and the "on" state of switches, checkboxes, radios, sliders, and today's date.
 - **Seal Red** (`seal`): over-limit and errors only: error text, error field rules, the inline sign-in error, and the Ledger Seal. 5.2:1 on ground, 4.6:1 on page.
 
 ### Neutral
-- **Night Indigo** (`ground`): the scaffold and Material `surface`; the brand colour and the ground of every screen.
+- **Night Indigo** (`ground`): the scaffold and Material `surface`; the brand colour and the ground of every shell screen.
 - **Header Band** (`band`): the deeper strip behind app bars, the navigation bar and date-picker headers.
 - **Ledger Page** (`page`): the lifted fill of inputs, the navigation indicator, the date-picker body, inactive tracks; anything written on.
-- **Hairline Rule** (`rule`): dividers between ledger rows, the login head rule, disabled field rules and disabled button fill.
+- **Hairline Rule** (`rule`): dividers between ledger rows, disabled field rules and disabled button fill.
 - **Field Outline** (`outline`): resting rules on interactive fields, outlined-button and checkbox borders, switch track outline. 3.3:1 on page.
 - **Soft Ink** (`ink-soft`): secondary text (`onSurfaceVariant`), subtitles, small body text, labels, idle icons and field labels. 8.1:1 on ground, 7.2:1 on page.
 - **Muted Ink** (`ink-muted`): hint text and disabled button text only. 5.0:1 on page.
@@ -231,9 +233,11 @@ The kakeibo page. Ink is the brand indigo; signals are darkened to stay readable
 - **Rule / Outline** (`paper-rule` #DDE1EC, `paper-outline` #8C86A8, 3.5:1 on sheet).
 
 ### Named Rules
-**The One Action Rule.** One primary action per screen (a filled button or a FAB) in the action colour: gold on indigo screens, indigo on paper screens, where gold falls to 1.4:1. The cursor and selection use the same colour. Every other control draws in ink, teal or the page colour.
+**The One Action Rule.** One primary action per screen (a filled button or a FAB) in the action colour: black on indigo screens, indigo on paper screens. Every other control draws in ink, teal or the page colour.
 
-**The Two Surfaces Rule.** Shell screens (login, settings, anything without data) are full indigo. Screens that hold data are paper under an indigo band. Never add a third surface, a neutral grey ground, or follow the system light/dark setting.
+**The Gold Accent Rule.** Gold is an accent on indigo screens: cursor, selection, small highlights. It never fills a button, and never appears on paper, where it falls to 1.4:1.
+
+**The Two Surfaces Rule.** Shell screens (settings, anything without data) are full indigo. Screens that hold data are paper under an indigo band. Login is the one plain white sheet; it belongs to the paper world, not a third surface. Never add a third surface, a neutral grey ground, or follow the system light/dark setting.
 
 **The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is used decoratively.
 
@@ -246,7 +250,7 @@ The kakeibo page. Ink is the brand indigo; signals are darkened to stay readable
 
 ### Hierarchy
 - **Display, total** (sans 700, 57px, 1.05, -1.5px): large money totals.
-- **Display, wordmark** (serif 800, 45px, 1.05, -1.5px): the "viOS" wordmark.
+- **Display, wordmark** (serif 800, 88px, 0.95, -4px): the "viOS" wordmark, set large like a cover title. It scales down to fit rather than clip at large system text.
 - **Display, small** (sans 700, 36px, -1px): secondary totals.
 - **Headline** (serif 800, 32/28/24px, tracking -0.5/-0.3/0px): screen titles and the month; `headline-small` is the app-bar title.
 - **Title, large** (serif 600, 22px): section heads and empty-state lines.
@@ -280,17 +284,17 @@ One radius, 14px, on every rounded surface: filled and outlined buttons, the FAB
 ## Components
 
 ### Buttons
-Calm and decisive: one gold slab, everything else in ink.
+Calm and decisive: one black slab, everything else in ink.
 - **Shape:** gently rounded (14px), full width, 56px tall.
-- **Primary (filled):** gold with ground-coloured `title-medium` label. Disabled: rule fill with muted ink label. Scales to 0.97 while pressed (140ms, strong ease-out); a loading state cross-fades the label to a 22px ground-coloured spinner with a slight blur (180ms).
+- **Primary (filled):** black with an ink `title-medium` label (paper: indigo with a light label). Disabled: rule fill with muted ink label. Scales to 0.97 while pressed (140ms, strong ease-out); a loading state cross-fades the label to a 22px spinner in the label colour with a slight blur (180ms).
 - **Outlined:** transparent with ink label and a 1px field-outline border, same size and radius.
 - **Text:** ink `label-large`, no fill.
 - **Icon buttons:** soft ink.
-- **FAB:** gold on ground, 14px radius; it counts as the screen's one gold action.
+- **FAB:** black on indigo (indigo on paper), 14px radius; it counts as the screen's one primary action.
 
 ### Inputs / Fields
 - **Style:** page fill, 14px top corners, 1px outline underline, 16px by 18px padding. Label in soft ink `body-large`, floating label in ink `body-medium`, hint in muted ink, suffix icons in soft ink.
-- **Focus:** the underline turns ink and thickens to 2px. Cursor and selection are gold.
+- **Focus:** the underline turns ink and thickens to 2px. Cursor and selection are gold (the accent).
 - **Error:** underline turns seal red (2px when focused); the message sits below in seal red `body-small` and may wrap to 3 lines so large system text never truncates it. Form-level errors appear inline above the primary action as a seal-red outlined error icon plus `body-medium` text, growing their slot and fading in from 0.97 scale.
 - **Disabled:** underline drops to the rule colour.
 
@@ -308,14 +312,20 @@ Selected state is teal: switch track (with ground thumb), checkbox fill (with gr
 ### Ledger Seal (signature)
 The ledger's red stamp for anything past its limit: a 36px seal-red ring (2px) rotated -8 degrees, holding a short bold word (default "over") at 30% of the ring size. It announces itself to screen readers by label ("Over limit"), not by its stamped text. Built and ready; not yet placed on a shipped screen.
 
+### Finance band (decided, not built)
+Option B from the light-screens mockups: a white page under an indigo band with 28px lower corners. The band holds the month title and the whole money display (amount left, budget line) and ends just before the first list section ("This week"). Gold marks small highlights on the band. A motion for the band is wanted later; not designed yet.
+
+### Login
+Built from the Paper "01 Login" artboard. The page is a white sheet (`PaperColors.sheet`) in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px radius) holding a white forward arrow (decorative, hidden from screen readers); the 88px wordmark; a short soft-ink `body-large` tagline. In the thumb zone: two caps-labelled fields, then the indigo Sign in button with its label on the left and a forward arrow on the right. Caps labels are `label-medium` bold with 1.4px tracking, drawn above an unfilled field that keeps the theme's single underline; they are visual only, and the field carries the name for screen readers. The Sign in label is bold.
+
 ### Motion
 Shared tokens only: strong ease-out (0.23, 1, 0.32, 1) for entering and press responses, strong ease-in-out (0.77, 0, 0.175, 1) for on-screen movement; durations 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger. Screens enter with a staggered fade plus 8px rise; routes cross-fade. Under the OS reduced-motion setting, fades stay and all movement (rise, shake, press scale, error scale) is dropped.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put shell screens (login, settings) on the full indigo ground and data screens on paper under an indigo band, via `AppTheme.dark()` / `AppTheme.paper()`.
-- **Do** give each screen one primary action in the action colour: gold on indigo, indigo on paper.
+- **Do** put shell screens (settings) on the full indigo ground, data screens on paper under an indigo band, and login on the white sheet, via `AppTheme.dark()` / `AppTheme.paper()`.
+- **Do** give each screen one primary action in the action colour: black on indigo, indigo on paper. Use gold only as an accent.
 - **Do** build fields as ledger lines: page fill, 14px top corners, one underline that turns ink and 2px on focus.
 - **Do** set titles and section heads in Shippori Mincho and every figure in Zen Kaku Gothic New so digits stay tabular.
 - **Do** use theme text roles rather than fixed sizes so text follows the system font-size setting, and let validation messages wrap to 3 lines.
@@ -323,7 +333,7 @@ Shared tokens only: strong ease-out (0.23, 1, 0.32, 1) for entering and press re
 - **Do** use the shared Motion curves and durations, and drop movement (keep fades) when reduced motion is on.
 
 ### Don't:
-- **Don't** use the action colour for secondary buttons, chips, icons, highlights or decoration, and never put gold on paper.
+- **Don't** use the action colour for secondary buttons, chips or decoration; don't fill buttons with gold, and never put gold on paper.
 - **Don't** add a third surface, a neutral grey ground, or follow the system light/dark setting.
 - **Don't** use drop shadows or elevated cards; separate with the band/ground/page tones and hairline rules.
 - **Don't** use teal or seal red for anything but positive and over-limit/error meaning.

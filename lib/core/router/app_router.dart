@@ -29,7 +29,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   // Shell screens use the app's indigo theme; ledger screens that hold data
-  // switch to the paper theme.
+  // switch to the paper theme. Login is a white sheet in the paper theme.
   final paper = AppTheme.paper();
 
   final router = GoRouter(
@@ -43,8 +43,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.login,
         // Signing out should feel quicker than signing in.
-        pageBuilder: (context, state) =>
-            _fadePage(state, const LoginScreen(), Motion.fast),
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          Theme(data: paper, child: const LoginScreen()),
+          Motion.fast,
+        ),
       ),
       GoRoute(
         path: Routes.finance,
