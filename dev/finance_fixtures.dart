@@ -305,17 +305,46 @@ final emptyMonth = FinanceMonth(
   transactions: const [],
 );
 
-/// Serves a fixed month, or fails like a dropped connection.
+/// Serves a fixed month and keeps what's added in memory, or fails like a
+/// dropped connection.
 class FixtureFinanceRepository implements FinanceRepository {
-  FixtureFinanceRepository(this.month, {this.failWith});
+  FixtureFinanceRepository(this.month, {this.failWith, this.saveFailsWith});
 
   FinanceMonth month;
   String? failWith;
+
+  /// Fails only saves, so a loaded screen can show a save error.
+  String? saveFailsWith;
 
   @override
   Future<FinanceMonth> loadMonth(DateTime month) async {
     final failure = failWith;
     if (failure != null) throw FinanceFailure(failure);
     return this.month;
+  }
+
+  @override
+  Future<void> addTransaction({
+    required String categoryId,
+    required int amountCents,
+    required DateTime date,
+    String note = '',
+  }) async {
+    final failure = saveFailsWith ?? failWith;
+    if (failure != null) throw FinanceFailure(failure);
+    month = FinanceMonth(
+      month: month.month,
+      categories: month.categories,
+      transactions: [
+        ...month.transactions,
+        Transaction(
+          id: 'added${month.transactions.length}',
+          categoryId: categoryId,
+          amountCents: amountCents,
+          date: DateTime(date.year, date.month, date.day),
+          note: note,
+        ),
+      ],
+    );
   }
 }

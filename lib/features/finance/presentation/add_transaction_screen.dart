@@ -1,0 +1,1146 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/motion.dart';
+import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/press_scale.dart';
+import '../data/finance_providers.dart';
+import '../domain/amount_entry.dart';
+import '../domain/finance_month.dart';
+import '../domain/finance_repository.dart';
+import '../domain/money.dart';
+import 'category_style.dart';
+
+/// Log one transaction, or several in a row: the amount on the keypad, one
+/// category card, and the day and note as chips. Tapping the card swaps
+/// the keypad for every category, in sections by group.
+class AddTransactionScreen extends ConsumerStatefulWidget {
+  const AddTransactionScreen({super.key, this.initialCategoryId});
+
+  /// The category Home was filtered to, if any; the entry starts on it.
+  final String? initialCategoryId;
+
+  @override
+  ConsumerState<AddTransactionScreen> createState() =>
+      _AddTransactionScreenState();
+}
+
+class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
+  var _amount = const AmountEntry();
+  String? _categoryId;
+  late DateTime _date = _today;
+  var _note = '';
+  var _picking = false;
+  var _saving = false;
+
+  /// What the last save did, shown above the buttons. A snackbar would sit
+  /// over them, right where the next tap goes.
+  ({String text, bool error})? _status;
+  Timer? _statusTimer;
+
+  DateTime get _today {
+    final t = ref.read(todayProvider);
+    return DateTime(t.year, t.month, t.day);
+  }
+
+  @override
+  void dispose() {
+    _statusTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Home's filter, then the last category saved, then the newest entry's,
+  /// then the first expense category.
+  Category? _category(FinanceMonth month) {
+    for (final id in [
+      _categoryId,
+      widget.initialCategoryId,
+      ref.read(lastCategoryProvider),
+      month.newestFirst.firstOrNull?.categoryId,
+    ]) {
+      final c = id == null ? null : month.category(id);
+      if (c != null) return c;
+    }
+    return month.expenses.firstOrNull ?? month.categories.firstOrNull;
+  }
+
+  void _press(String key) {
+    HapticFeedback.selectionClick();
+    setState(() => _amount = _amount.press(key));
+  }
+
+  void _backspace() {
+    HapticFeedback.selectionClick();
+    setState(() => _amount = _amount.backspace());
+  }
+
+  Future<void> _pickDay() async {
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: NightColors.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _DaySheet(selected: _date, today: _today),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _editNote() async {
+    final note = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: NightColors.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _NoteSheet(initial: _note),
+    );
+    if (note != null) setState(() => _note = note.trim());
+  }
+
+  Future<void> _save(Category category, {required bool another}) async {
+    final cents = _amount.cents;
+    if (_saving || cents <= 0) return;
+    _statusTimer?.cancel();
+    setState(() {
+      _saving = true;
+      _status = null;
+    });
+    try {
+      await ref
+          .read(financeRepositoryProvider)
+          .addTransaction(
+            categoryId: category.id,
+            amountCents: cents,
+            date: _date,
+            note: _note,
+          );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _status = (
+          text: e is FinanceFailure
+              ? e.message
+              : "Couldn't save it. Try again.",
+          error: true,
+        );
+      });
+      return;
+    }
+
+    ref.read(lastCategoryProvider.notifier).choose(category.id);
+    // Home and any open month refresh from the server.
+    ref.invalidate(financeMonthProvider(DateTime(_date.year, _date.month)));
+    if (!mounted) return;
+    if (!another) {
+      Navigator.of(context).pop();
+      return;
+    }
+    // Same category and day: catching up is usually a run of similar
+    // entries. Only what changes every time is cleared.
+    setState(() {
+      _saving = false;
+      _amount = const AmountEntry();
+      _note = '';
+      _status = (
+        text: 'Saved ${formatMoney(cents)} · ${category.name}',
+        error: false,
+      );
+    });
+    _statusTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _status = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = ref.watch(todayProvider);
+    final thisMonth = DateTime(today.year, today.month);
+    final data = ref.watch(financeMonthProvider(thisMonth));
+    // Keep showing the last good month while a save refreshes it.
+    final month = data.value;
+    final category = month == null ? null : _category(month);
+
+    final Widget body;
+    if (month == null) {
+      body = switch (data) {
+        AsyncValue(:final error?) => _LoadError(
+          message: error is FinanceFailure
+              ? error.message
+              : "Couldn't load your categories. Try again.",
+          onRetry: () => ref.invalidate(financeMonthProvider(thisMonth)),
+        ),
+        _ => const Center(
+          child: SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      };
+    } else if (category == null) {
+      body = const _LoadError(message: 'Set up a budget to log entries.');
+    } else {
+      body = _EntryBody(
+        month: month,
+        category: category,
+        colors: CategoryColors(month.categories),
+        amount: _amount,
+        sameMonth:
+            _date.year == thisMonth.year && _date.month == thisMonth.month,
+        picking: _picking,
+        onTogglePicker: () => setState(() => _picking = !_picking),
+        onPick: (c) => setState(() {
+          _categoryId = c.id;
+          _picking = false;
+        }),
+        onKey: _press,
+        onBackspace: _backspace,
+        status: _status,
+        saving: _saving,
+        onSave: _amount.cents == 0
+            ? null
+            : (another) => _save(category, another: another),
+      );
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: PopScope(
+        // Back closes the category grid before it leaves the screen.
+        canPop: !_picking,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(() => _picking = false);
+        },
+        child: Scaffold(
+          body: Stack(
+            children: [
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: GlowBackdrop(height: 220),
+              ),
+              SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _Header(),
+                    _ContextChips(
+                      day: dayLabel(_date, today),
+                      note: _note,
+                      onDay: _pickDay,
+                      onNote: _editNote,
+                    ),
+                    Expanded(child: body),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'New entry',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(color: Colors.white),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Close',
+            color: Colors.white,
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The day and the note, as two quiet chips: neither is needed most of
+/// the time, so neither takes a row of its own.
+class _ContextChips extends StatelessWidget {
+  const _ContextChips({
+    required this.day,
+    required this.note,
+    required this.onDay,
+    required this.onNote,
+  });
+
+  final String day, note;
+  final VoidCallback onDay, onNote;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          _Chip(
+            icon: Icons.calendar_today_outlined,
+            label: day,
+            semantics: 'Date, $day. Change',
+            trailing: Icons.expand_more,
+            onTap: onDay,
+          ),
+          _Chip(
+            icon: Icons.edit_outlined,
+            label: note.isEmpty ? 'Note' : note,
+            semantics: note.isEmpty ? 'Add a note' : 'Note, $note. Edit',
+            onTap: onNote,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({
+    required this.icon,
+    required this.label,
+    required this.semantics,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final IconData? trailing;
+  final String label, semantics;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: semantics,
+      excludeSemantics: true,
+      child: PressScale(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(9999),
+          // A 48dp target around a 40dp chip.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 40, maxWidth: 220),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: NightColors.card,
+                borderRadius: BorderRadius.circular(9999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: AppColors.inkSoft),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(trailing, size: 18, color: AppColors.inkSoft),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Everything under the chips once the categories are loaded.
+class _EntryBody extends StatelessWidget {
+  const _EntryBody({
+    required this.month,
+    required this.category,
+    required this.colors,
+    required this.amount,
+    required this.sameMonth,
+    required this.picking,
+    required this.onTogglePicker,
+    required this.onPick,
+    required this.onKey,
+    required this.onBackspace,
+    required this.status,
+    required this.saving,
+    required this.onSave,
+  });
+
+  final FinanceMonth month;
+  final Category category;
+  final CategoryColors colors;
+  final AmountEntry amount;
+  final bool sameMonth, picking, saving;
+  final VoidCallback onTogglePicker, onBackspace;
+  final ValueChanged<Category> onPick;
+  final ValueChanged<String> onKey;
+  final ({String text, bool error})? status;
+
+  /// Null until there's an amount.
+  final ValueChanged<bool>? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final (subtitle, over) = cardSubtitle(
+      month,
+      category,
+      amount.cents,
+      sameMonth: sameMonth,
+    );
+    final amountLine = _AmountLine(amount: amount);
+    final statusLine = _StatusLine(status: status);
+
+    final card = _CategoryCard(
+      category: category,
+      color: colors.of(category),
+      subtitle: subtitle,
+      over: over,
+      open: picking,
+      onTap: onTogglePicker,
+    );
+    final footer = [
+      // The line opens smoothly; under reduced motion it just appears.
+      if (Motion.reduced(context))
+        statusLine
+      else
+        AnimatedSize(
+          duration: Motion.fast,
+          curve: Motion.easeOut,
+          alignment: Alignment.topCenter,
+          child: statusLine,
+        ),
+      _SaveButtons(saving: saving, onSave: onSave),
+    ];
+
+    // Picking: the amount steps back and the grid scrolls on its own.
+    if (picking) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: amountLine,
+          ),
+          card,
+          Expanded(
+            child: _CategoryGrid(
+              month: month,
+              colors: colors,
+              selectedId: category.id,
+              onPick: onPick,
+            ),
+          ),
+          ...footer,
+        ],
+      );
+    }
+
+    // The amount sits centred in whatever space the keypad leaves. At large
+    // text or on a small screen the whole entry scrolls rather than
+    // overflow.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox.shrink(),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: amountLine,
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  card,
+                  const SizedBox(height: 8),
+                  _Keypad(onKey: onKey, onBackspace: onBackspace),
+                  ...footer,
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What this entry does to the category: "$263.20 left after this", or
+/// "$12.00 over after this" (seal red). Income counts up instead. An entry
+/// dated in another month doesn't change this month's numbers.
+@visibleForTesting
+(String, bool) cardSubtitle(
+  FinanceMonth month,
+  Category c,
+  int amountCents, {
+  bool sameMonth = true,
+}) {
+  final pending = sameMonth ? amountCents : 0;
+  final after = pending > 0 ? ' after this' : ' this month';
+  if (c.group == BudgetGroup.income) {
+    final received = month.spentCents(c.id) + pending;
+    return ('${formatMoney(received)} in$after', false);
+  }
+  final left = c.budgetCents - month.spentCents(c.id) - pending;
+  return left < 0
+      ? ('${formatMoney(-left)} over$after', true)
+      : ('${formatMoney(left)} left$after', false);
+}
+
+/// The amount being typed, big and centred, with a small raised dollar.
+class _AmountLine extends StatelessWidget {
+  const _AmountLine({required this.amount});
+
+  final AmountEntry amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = amount.isEmpty ? AppColors.inkMuted : Colors.white;
+    return Semantics(
+      label: 'Amount',
+      value: formatMoney(amount.cents),
+      liveRegion: true,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        // Never cut an amount: shrink it to fit instead.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 6, right: 2),
+                child: Text(
+                  '\$',
+                  softWrap: false,
+                  style: theme.textTheme.displaySmall?.copyWith(color: color),
+                ),
+              ),
+              Text(
+                amount.display,
+                softWrap: false,
+                style: theme.textTheme.displayLarge?.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.category,
+    required this.color,
+    required this.subtitle,
+    required this.over,
+    required this.open,
+    required this.onTap,
+  });
+
+  final Category category;
+  final Color color;
+  final String subtitle;
+  final bool over, open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Semantics(
+        button: true,
+        expanded: open,
+        label: 'Category, ${category.name}, $subtitle',
+        hint: open ? 'Closes the categories' : 'Shows all categories',
+        excludeSemantics: true,
+        child: PressScale(
+          child: Material(
+            color: NightColors.card,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: AnimatedContainer(
+                duration: Motion.fast,
+                curve: Motion.easeOut,
+                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    width: 2,
+                    color: open ? AppColors.ink : Colors.transparent,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    IconTile(
+                      color: color,
+                      icon: categoryIcon(category.icon),
+                      iconColor: Colors.white,
+                      size: 40,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            category.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: over ? AppColors.seal : AppColors.inkSoft,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // At large text the chip shrinks before the name does.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 96),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          height: 32,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: NightColors.rule,
+                            borderRadius: BorderRadius.circular(9999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                open ? 'Done' : 'Change',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (open) ...[
+                                const SizedBox(width: 2),
+                                const Icon(
+                                  Icons.expand_less,
+                                  size: 18,
+                                  color: AppColors.ink,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Every category in the keypad's place, in sections by group.
+class _CategoryGrid extends StatelessWidget {
+  const _CategoryGrid({
+    required this.month,
+    required this.colors,
+    required this.selectedId,
+    required this.onPick,
+  });
+
+  final FinanceMonth month;
+  final CategoryColors colors;
+  final String selectedId;
+  final ValueChanged<Category> onPick;
+
+  /// The owner's order: what they log most comes first.
+  static const _groups = [
+    BudgetGroup.expenses,
+    BudgetGroup.bills,
+    BudgetGroup.debt,
+    BudgetGroup.savings,
+    BudgetGroup.income,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ShaderMask(
+      // The bottom edge fades so it reads as "more below", not cut off.
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.88, 1],
+        colors: [Colors.white, Colors.transparent],
+      ).createShader(bounds),
+      blendMode: BlendMode.dstIn,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        children: [
+          for (final g in _groups)
+            if (month.categories.where((c) => c.group == g).toList()
+                case final cats when cats.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+                child: Semantics(
+                  header: true,
+                  child: Text(groupName(g), style: theme.textTheme.labelLarge),
+                ),
+              ),
+              Wrap(
+                runSpacing: 4,
+                children: [
+                  for (final c in cats)
+                    _GridTile(
+                      category: c,
+                      color: colors.of(c),
+                      selected: c.id == selectedId,
+                      onTap: () => onPick(c),
+                    ),
+                ],
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+String groupName(BudgetGroup g) => switch (g) {
+  BudgetGroup.income => 'Income',
+  BudgetGroup.savings => 'Savings',
+  BudgetGroup.bills => 'Bills',
+  BudgetGroup.expenses => 'Expenses',
+  BudgetGroup.debt => 'Debt',
+};
+
+class _GridTile extends StatelessWidget {
+  const _GridTile({
+    required this.category,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Category category;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Four to a row; the label wraps, it never shifts the tiles.
+    final width = (MediaQuery.sizeOf(context).width - 40) / 4;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: PressScale(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            width: width,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+              child: Column(
+                children: [
+                  // The ring sits outside the tile so it never shifts.
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(
+                        width: 2,
+                        color: selected ? Colors.white : Colors.transparent,
+                      ),
+                    ),
+                    child: IconTile(
+                      color: color,
+                      icon: categoryIcon(category.icon),
+                      iconColor: Colors.white,
+                      size: 48,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    category.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: AppColors.ink,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Digits floating on the ground, no boxes: the amount above stays the
+/// loudest thing on the screen.
+class _Keypad extends StatelessWidget {
+  const _Keypad({required this.onKey, required this.onBackspace});
+
+  final ValueChanged<String> onKey;
+  final VoidCallback onBackspace;
+
+  static const _keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'];
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(fontFamily: AppFonts.sans, fontWeight: FontWeight.w500);
+    final keys = [
+      for (final k in _keys)
+        _Key(
+          label: k == '.' ? 'Decimal point' : k,
+          onTap: () => onKey(k),
+          child: Text(k, style: style),
+        ),
+      _Key(
+        label: 'Delete',
+        onTap: onBackspace,
+        child: const Icon(Icons.chevron_left, size: 28),
+      ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          for (var row = 0; row < 4; row++)
+            SizedBox(
+              height: 56,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final key in keys.skip(row * 3).take(3))
+                    Expanded(child: key),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  const _Key({required this.label, required this.onTap, required this.child});
+
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      // Keys are hit many times an entry: a press scale answers at once,
+      // where a spreading ripple would trail behind fast typing.
+      child: PressScale(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: AppColors.ink.withValues(alpha: 0.08),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.status});
+
+  final ({String text, bool error})? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AnimatedSwitcher(
+      duration: Motion.fast,
+      child: switch (status) {
+        (:final text, :final error) => Padding(
+          key: ValueKey(text),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: error ? AppColors.seal : AppColors.teal,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        null => const SizedBox(width: double.infinity),
+      },
+    );
+  }
+}
+
+class _SaveButtons extends StatelessWidget {
+  const _SaveButtons({required this.saving, required this.onSave});
+
+  final bool saving;
+  final ValueChanged<bool>? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final save = onSave;
+    final busy = saving || save == null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            onPressed: busy ? null : () => save(false),
+            child: AnimatedSwitcher(
+              duration: Motion.fast,
+              child: saving
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: NightColors.ground,
+                      ),
+                    )
+                  : const Text('Save'),
+            ),
+          ),
+          TextButton(
+            onPressed: busy ? null : () => save(true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.inkSoft,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: const Text('Save and add another'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final retry = onRetry;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: retry == null ? AppColors.inkSoft : AppColors.seal,
+            ),
+          ),
+          if (retry != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: retry, child: const Text('Try again')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Today, yesterday and the days before in one tap each; anything older
+/// through the calendar.
+class _DaySheet extends StatelessWidget {
+  const _DaySheet({required this.selected, required this.today});
+
+  final DateTime selected, today;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DateTime(today.year, today.month, today.day - i),
+    ];
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('When?', style: theme.textTheme.headlineSmall),
+            ),
+            for (final d in days)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                title: Text(dayLabel(d, today)),
+                trailing: d == selected
+                    ? const Icon(Icons.check, color: AppColors.ink)
+                    : null,
+                selected: d == selected,
+                onTap: () => Navigator.of(context).pop(d),
+              ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: const Text('Earlier…'),
+              onTap: () async {
+                final navigator = Navigator.of(context);
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: selected,
+                  firstDate: DateTime(today.year - 5),
+                  lastDate: today,
+                  helpText: 'When did it happen?',
+                );
+                if (picked != null) navigator.pop(picked);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoteSheet extends StatefulWidget {
+  const _NoteSheet({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_NoteSheet> createState() => _NoteSheetState();
+}
+
+class _NoteSheetState extends State<_NoteSheet> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.of(context).pop(_controller.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Note', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _done(),
+            decoration: const InputDecoration(
+              labelText: 'What was it?',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _done, child: const Text('Done')),
+        ],
+      ),
+    );
+  }
+}
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// "Today, Sat 24", "Yesterday, Fri 23", "Thu 22 Oct", "Wed 31 Dec 2025".
+@visibleForTesting
+String dayLabel(DateTime date, DateTime today) {
+  final day = DateTime(date.year, date.month, date.day);
+  final short = '${_weekdays[day.weekday - 1]} ${day.day}';
+  final t = DateTime(today.year, today.month, today.day);
+  if (day == t) return 'Today, $short';
+  if (day == DateTime(t.year, t.month, t.day - 1)) return 'Yesterday, $short';
+  final month = _months[day.month - 1];
+  return day.year == t.year ? '$short $month' : '$short $month ${day.year}';
+}
