@@ -27,6 +27,7 @@ PlanCategory _c(
 /// The owner's sheet: $2,000 in, $1,995.26 planned.
 final _sheet = BudgetPlan(
   month: DateTime(2026, 10),
+  firstMonth: DateTime(2026, 10),
   categories: [
     _c('pay', BudgetGroup.income, 'Paychecks', 200000),
     _c('ot', BudgetGroup.income, 'OT', 0),
@@ -109,7 +110,7 @@ void main() {
   testWidgets('overview: left to assign and each group', (tester) async {
     await _pump(tester, _sheet);
 
-    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('Left to assign'), findsOneWidget);
     expect(find.text(r'$4.74'), findsOneWidget);
     expect(find.text(r'of $2,000.00'), findsOneWidget);
@@ -273,6 +274,8 @@ void main() {
     await _pump(tester, BudgetPlan(month: DateTime(2026, 10), categories: []));
 
     expect(find.text('Add income to start'), findsOneWidget);
+    // Nothing saved yet, so there's no earlier month to go back to.
+    expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
     expect(find.text(r'$0.00'), findsWidgets);
     expect(find.text('Nothing yet'), findsNWidgets(5));
 
@@ -280,11 +283,11 @@ void main() {
     expect(find.text('Nothing in Income yet.'), findsOneWidget);
   });
 
-  testWidgets('before November 2026 it shows November, with no way off it', (
+  testWidgets('in the first budget month there is nowhere else to go', (
     tester,
   ) async {
     await _pump(tester, _sheet);
-    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('October 2026'), findsOneWidget);
     expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
     expect(_arrow(tester, Icons.chevron_right).onPressed, isNull);
   });
@@ -294,11 +297,11 @@ void main() {
     expect(find.text('January 2027'), findsOneWidget);
     expect(_arrow(tester, Icons.chevron_right).onPressed, isNull);
 
-    await tester.tap(find.byTooltip('Previous month'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Previous month'));
-    await tester.pumpAndSettle();
-    expect(find.text('November 2026'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('October 2026'), findsOneWidget);
     // The first budget month is as far back as it goes.
     expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
     expect(_arrow(tester, Icons.chevron_right).onPressed, isNotNull);

@@ -256,6 +256,10 @@ void main() {
       expect(plan.month, DateTime(2026, 10));
     });
 
+    test('knows the earliest month any budget was saved for', () {
+      expect(plan.firstMonth, DateTime(2026, 1));
+    });
+
     test('leaves out a category removed from this month on', () {
       expect(plan.categories.map((c) => c.id), ['apple', 'car', 'back']);
     });

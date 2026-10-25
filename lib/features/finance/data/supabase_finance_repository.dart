@@ -110,8 +110,18 @@ class SupabaseFinanceRepository implements FinanceRepository {
       ]),
     );
 
+    // Every row on or before this month came back, so the earliest of them
+    // is the earliest budget there is, if any.
+    final months = [
+      for (final row in budgets)
+        DateTime.parse(row['effective_month'] as String),
+    ];
+
     return BudgetPlan(
       month: first,
+      firstMonth: months.isEmpty
+          ? null
+          : months.reduce((a, b) => a.isBefore(b) ? a : b),
       categories: [
         for (final (row, budget) in _inPlan(categories, budgets, first))
           PlanCategory(
