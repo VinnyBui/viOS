@@ -23,7 +23,7 @@ class BudgetScreen extends ConsumerStatefulWidget {
   const BudgetScreen({super.key});
 
   /// The first month the owner budgets in the app; earlier months can't
-  /// be picked.
+  /// be picked. Later months can't either, past the current one.
   static final firstMonth = DateTime(2026, 11);
 
   @override
@@ -32,6 +32,10 @@ class BudgetScreen extends ConsumerStatefulWidget {
 
 class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   late DateTime _month;
+
+  /// The latest month that can be picked: this month, or the first budget
+  /// month while that's still ahead.
+  late final DateTime _lastMonth;
 
   /// The plan as loaded, and the owner's edits on top of it.
   BudgetPlan? _saved, _draft;
@@ -47,7 +51,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     super.initState();
     final today = ref.read(todayProvider);
     final current = DateTime(today.year, today.month);
-    _month = current.isBefore(BudgetScreen.firstMonth)
+    _month = _lastMonth = current.isBefore(BudgetScreen.firstMonth)
         ? BudgetScreen.firstMonth
         : current;
   }
@@ -217,6 +221,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       onBack: _back,
                       onMonth: _saving ? null : _changeMonth,
                       canGoBack: _month.isAfter(BudgetScreen.firstMonth),
+                      canGoForward: _month.isBefore(_lastMonth),
                     ),
                     Expanded(
                       child: switch (data) {
@@ -299,6 +304,7 @@ class _TopBar extends StatelessWidget {
     required this.onBack,
     required this.onMonth,
     required this.canGoBack,
+    required this.canGoForward,
   });
 
   final DateTime month;
@@ -310,6 +316,9 @@ class _TopBar extends StatelessWidget {
 
   /// False on the first month the budget can have.
   final bool canGoBack;
+
+  /// False on the current month: future months aren't planned here.
+  final bool canGoForward;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +367,9 @@ class _TopBar extends StatelessWidget {
                       tooltip: 'Next month',
                       color: AppColors.ink,
                       icon: const Icon(Icons.chevron_right),
-                      onPressed: move == null ? null : () => move(1),
+                      onPressed: move == null || !canGoForward
+                          ? null
+                          : () => move(1),
                     ),
                   ],
                 ),
@@ -1168,27 +1179,23 @@ class _CategorySheetState extends State<_CategorySheet> {
             ),
           ],
           const SizedBox(height: 20),
-          Row(
-            children: [
-              if (c != null) ...[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () =>
-                        Navigator.of(context).pop(const _Removed()),
-                    child: const Text('Remove'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  onPressed: _done,
-                  child: Text(c == null ? 'Add' : 'Done'),
-                ),
-              ),
-            ],
+          // Stacked, not side by side: a third of the row is too narrow for
+          // "Remove" at large text.
+          FilledButton(
+            onPressed: _done,
+            child: Text(c == null ? 'Add' : 'Done'),
           ),
+          if (c != null) ...[
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(const _Removed()),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.inkSoft,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Remove'),
+            ),
+          ],
         ],
       ),
     );
