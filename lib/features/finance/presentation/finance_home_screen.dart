@@ -1096,7 +1096,7 @@ class _DueRow extends StatelessWidget {
                   Text(
                     paidCents == 0
                         ? (group == BudgetGroup.savings
-                            ? 'No contribute yet'
+                            ? 'Not contribute yet'
                             : 'Not paid yet')
                         : '${formatMoney(paidCents)} of '
                               '${formatMoney(c.budgetCents)} paid',
