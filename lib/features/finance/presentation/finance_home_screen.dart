@@ -673,7 +673,6 @@ class _MonthBody extends StatelessWidget {
                     transaction: t,
                     category: month.category(t.categoryId),
                     income: month.isIncome(t),
-                    today: today,
                     colors: colors,
                   ),
             ],
@@ -990,32 +989,21 @@ class _TransactionRow extends StatelessWidget {
     required this.transaction,
     required this.category,
     required this.income,
-    required this.today,
     required this.colors,
   });
 
   final Transaction transaction;
   final Category? category;
   final bool income;
-  final DateTime today;
   final CategoryColors colors;
-
-  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  String get _day {
-    final d = transaction.date;
-    if (d.year == today.year && d.month == today.month && d.day == today.day) {
-      return 'Today';
-    }
-    return '${_weekdays[d.weekday - 1]} ${d.day}';
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = category;
     final name = c?.name ?? 'No category';
-    final title = transaction.note.trim().isEmpty ? name : transaction.note;
+    final location = transaction.location?.trim() ?? '';
+    final title = location.isEmpty ? name : location;
     final cents = income ? transaction.amountCents : -transaction.amountCents;
 
     final amountText = formatMoney(cents, signed: true);
@@ -1056,7 +1044,8 @@ class _TransactionRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: theme.textTheme.bodyLarge),
-                      Text('$name · $_day', style: theme.textTheme.bodySmall),
+                      if (location.isNotEmpty)
+                        Text(name, style: theme.textTheme.bodySmall),
                       if (stacked) ...[
                         const SizedBox(height: 4),
                         FittedBox(

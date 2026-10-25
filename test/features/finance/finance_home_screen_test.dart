@@ -107,7 +107,14 @@ void main() {
     // Amounts are never cut short.
     expect(find.text(r'−$111,861.10'), findsOneWidget);
     expect(find.text('Over budget'), findsOneWidget);
-    expect(find.text('No category · Wed 21'), findsOneWidget);
+    // Location leads with the category under it; without one the category
+    // stands alone.
+    expect(
+      find.text('Costco Wholesale Business Center, South San Francisco'),
+      findsOneWidget,
+    );
+    expect(find.text('No category'), findsOneWidget);
+    expect(find.text('From a deleted category'), findsNothing);
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
     await tester.pumpAndSettle();
@@ -154,7 +161,6 @@ void main() {
     expect(tester.getTopLeft(find.text('Car Payment')).dy, greaterThan(due));
     // Other groups' entries are filtered out.
     expect(find.text('Pho Saigon'), findsNothing);
-    expect(find.text('Roth IRA · Fri 23'), findsNothing);
   });
 
   testWidgets('worst-case groups fit at 320dp and 200% text', (tester) async {
