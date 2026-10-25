@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/finance/presentation/add_transaction_screen.dart';
+import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
@@ -15,6 +16,7 @@ abstract final class Routes {
   static const login = '/login';
   static const finance = '/finance';
   static const addTransaction = '/finance/add';
+  static const budget = '/finance/budget';
 }
 
 /// Signed out → login. Signed in on login → finance. Otherwise stay.
@@ -70,6 +72,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   initialCategoryId: state.uri.queryParameters['category'],
                 ),
               ),
+            ),
+          ),
+          GoRoute(
+            path: 'budget',
+            pageBuilder: (context, state) => _fadePage(
+              state,
+              Theme(data: night, child: const BudgetScreen()),
+              Motion.medium,
             ),
           ),
         ],

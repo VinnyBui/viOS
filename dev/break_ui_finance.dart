@@ -1,5 +1,5 @@
-// Dev-only harness: the real finance home and add screen against demo and
-// worst-case data.
+// Dev-only harness: the real finance home, add and budget screens against
+// demo and worst-case data.
 //
 //   flutter run -t dev/break_ui_finance.dart
 //
@@ -13,6 +13,7 @@ import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
+import 'package:vi_os/features/finance/presentation/budget_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import 'finance_fixtures.dart';
@@ -24,6 +25,10 @@ final _scenarios = <String, void Function()>{
   'Worst case': () => _set(worstMonth),
   'Nothing logged': () => _set(freshMonth),
   'No budget': () => _set(emptyMonth),
+  'Worst budget plan': () {
+    _set(demoMonth);
+    _repository.plan = worstPlan;
+  },
   'Error': () => _repository.failWith =
       "Couldn't reach Supabase. Check your connection and try again.",
   'Save fails': () => _repository.saveFailsWith =
@@ -34,6 +39,7 @@ void _set(FinanceMonth month) {
   _repository
     ..failWith = null
     ..saveFailsWith = null
+    ..plan = null
     ..month = month;
 }
 
@@ -50,6 +56,7 @@ final _router = GoRouter(
             initialCategoryId: state.uri.queryParameters['category'],
           ),
         ),
+        GoRoute(path: 'budget', builder: (_, _) => const BudgetScreen()),
       ],
     ),
   ],
@@ -107,6 +114,7 @@ class _Toggle extends ConsumerWidget {
                   _scenario.value = name;
                   _scenarios[name]!();
                   ref.invalidate(financeMonthProvider);
+                  ref.invalidate(budgetPlanProvider);
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(

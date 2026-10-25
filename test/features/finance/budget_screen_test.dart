@@ -1,0 +1,332 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
+import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/budget_plan.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/presentation/budget_screen.dart';
+
+import '../../../dev/finance_fixtures.dart';
+
+PlanCategory _c(
+  String id,
+  BudgetGroup group,
+  String name,
+  int cents, {
+  int? due,
+}) => PlanCategory(
+  id: id,
+  group: group,
+  name: name,
+  icon: CategoryIcon.misc,
+  amountCents: cents,
+  dueDay: due,
+);
+
+/// The owner's sheet: $2,000 in, $1,995.26 planned.
+final _sheet = BudgetPlan(
+  month: DateTime(2026, 10),
+  categories: [
+    _c('pay', BudgetGroup.income, 'Paychecks', 200000),
+    _c('ot', BudgetGroup.income, 'OT', 0),
+    _c('roth', BudgetGroup.savings, 'Roth IRA', 20000),
+    _c('claude', BudgetGroup.bills, 'Claude', 2000, due: 1),
+    _c('apple', BudgetGroup.bills, 'Apple', 299, due: 4),
+    _c('ins', BudgetGroup.bills, 'Car Insurance', 26227, due: 11),
+    _c('car', BudgetGroup.bills, 'Car Payment', 50000, due: 11),
+    _c('charging', BudgetGroup.expenses, 'Charging', 12000),
+    _c('eat', BudgetGroup.expenses, 'Eat Out', 30000),
+    _c('care', BudgetGroup.expenses, 'Personal Care', 15000),
+    _c('shop', BudgetGroup.expenses, 'Shopping', 15000),
+    _c('misc', BudgetGroup.expenses, 'Misc', 5000),
+    _c('discover', BudgetGroup.debt, 'Discover Loan', 18000, due: 6),
+    _c('student', BudgetGroup.debt, 'Student Loan', 6000, due: 17),
+  ],
+);
+
+Future<FixtureFinanceRepository> _pump(
+  WidgetTester tester,
+  BudgetPlan plan, {
+  Size size = const Size(390, 844),
+  double textScale = 1,
+  String? failWith,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final repository = FixtureFinanceRepository(
+    emptyMonth,
+    plan: plan,
+    failWith: failWith,
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        financeRepositoryProvider.overrideWithValue(repository),
+        todayProvider.overrideWithValue(fixtureToday),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.night(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        // A screen underneath, so leaving the budget has somewhere to go.
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const BudgetScreen()),
+                ),
+                child: const Text('Open budget'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open budget'));
+  await tester.pumpAndSettle();
+  return repository;
+}
+
+Future<void> _tapRow(WidgetTester tester, String name) async {
+  await tester.ensureVisible(find.text(name).last);
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('overview: left to assign and each group', (tester) async {
+    await _pump(tester, _sheet);
+
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('Left to assign'), findsOneWidget);
+    expect(find.text(r'$4.74'), findsOneWidget);
+    expect(find.text(r'of $2,000.00'), findsOneWidget);
+    expect(find.text('Coming in'), findsOneWidget);
+    expect(find.text(r'$785.26'), findsOneWidget);
+    // Bills and Expenses both round to 39%.
+    expect(find.text('39% of income'), findsNWidgets(2));
+    expect(find.text('Save budget'), findsOneWidget);
+    // Nothing to save yet.
+    final save = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(save.onPressed, isNull);
+  });
+
+  testWidgets('change an amount in a group, then save it', (tester) async {
+    final repo = await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Bills');
+    expect(find.text('Due the 11th'), findsNWidgets(2));
+    expect(find.text('Tap a category to change it.'), findsOneWidget);
+
+    await _tapRow(tester, 'Car Payment');
+    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '450');
+    await tester.tap(find.text('Done').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'$450.00'), findsOneWidget);
+    expect(
+      find.text('1 change waiting. Save them from the budget.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$54.74'), findsOneWidget);
+
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+
+    final edit = repo.savedEdits!.single;
+    expect(edit.category.id, 'car');
+    expect(edit.category.amountCents, 45000);
+    expect(edit.budgetChanged, isTrue);
+    // Saved, so the screen is gone.
+    expect(find.text('Open budget'), findsOneWidget);
+  });
+
+  testWidgets('add a category to a group', (tester) async {
+    final repo = await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Debt');
+    await tester.tap(find.text('Add to Debt'));
+    await tester.pumpAndSettle();
+    expect(find.text('New in Debt'), findsOneWidget);
+
+    // Nothing typed: it says what's missing instead of closing.
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Give it a name.'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Car Loan');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Each month'),
+      '1.2.3',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Enter an amount like'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '99');
+    await tester.enterText(find.widgetWithText(TextField, 'Due day'), '32');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Pick a day from 1 to 31'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Due day'), '3');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Car Loan'), findsOneWidget);
+    expect(find.text('Due the 3rd'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+    final edit = repo.savedEdits!.single;
+    expect(edit.category.id, isNull);
+    expect(edit.category.amountCents, 9900);
+    expect(edit.category.dueDay, 3);
+    expect(edit.sortOrder, 3);
+  });
+
+  testWidgets('remove a category', (tester) async {
+    final repo = await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Expenses');
+    await _tapRow(tester, 'Misc');
+    expect(find.textContaining('Its past entries stay.'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Misc'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+    expect(repo.savedEdits!.single.category.removed, isTrue);
+  });
+
+  testWidgets('leaving with unsaved changes asks first', (tester) async {
+    await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Savings');
+    await _tapRow(tester, 'Roth IRA');
+    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '300');
+    await tester.tap(find.text('Done').last);
+    await tester.pumpAndSettle();
+
+    // Back from a group goes to the overview, no question.
+    await tester.tap(find.byTooltip('Back to budget'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save 1 change'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard 1 change?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save 1 change'), findsOneWidget);
+
+    // Changing month asks too.
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Save budget'), findsOneWidget);
+  });
+
+  testWidgets('a save that fails says so and keeps the edits', (tester) async {
+    final repo = await _pump(tester, _sheet);
+    repo.saveFailsWith = 'No connection. Check your internet and try again.';
+
+    await _tapRow(tester, 'Savings');
+    await _tapRow(tester, 'Roth IRA');
+    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '300');
+    await tester.tap(find.text('Done').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No connection. Check your internet and try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Save 1 change'), findsOneWidget);
+  });
+
+  testWidgets('first run: nothing planned yet', (tester) async {
+    await _pump(tester, BudgetPlan(month: DateTime(2026, 10), categories: []));
+
+    expect(find.text('Add income to start'), findsOneWidget);
+    expect(find.text(r'$0.00'), findsWidgets);
+    expect(find.text('Nothing yet'), findsNWidgets(5));
+
+    await _tapRow(tester, 'Income');
+    expect(find.text('Nothing in Income yet.'), findsOneWidget);
+  });
+
+  testWidgets('starts on November 2026 and goes no earlier', (tester) async {
+    await _pump(tester, _sheet);
+    expect(find.text('November 2026'), findsOneWidget);
+    final back = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.chevron_left),
+    );
+    expect(back.onPressed, isNull);
+
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('load error offers a retry', (tester) async {
+    await _pump(
+      tester,
+      _sheet,
+      failWith: "Couldn't load the budget. Try again.",
+    );
+    expect(find.text("Couldn't load the budget. Try again."), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('worst case fits at 320dp and 200% text', (tester) async {
+    await _pump(tester, worstPlan, size: const Size(320, 640), textScale: 2);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Over-planned'), findsOneWidget);
+    // Amounts are never cut short.
+    expect(find.text(r'$99,999.99'), findsOneWidget);
+
+    await _tapRow(tester, 'Bills');
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('Kaiser dental and vision premium, family'),
+      findsOneWidget,
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('shares and ordinals', () {
+    expect(shareOfIncome(78526, 200000), '39% of income');
+    expect(shareOfIncome(474, 200000), '<1% of income');
+    expect(shareOfIncome(0, 200000), '0% of income');
+    expect(shareOfIncome(5, 0), 'No income planned');
+    expect(
+      [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(ordinal).join(' '),
+      '1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 23rd 31st',
+    );
+  });
+}

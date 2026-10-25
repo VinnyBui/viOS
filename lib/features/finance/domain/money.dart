@@ -17,3 +17,20 @@ String formatMoney(int cents, {bool signed = false}) {
       : '';
   return '$sign\$$grouped.$rest';
 }
+
+/// Cents from a typed amount such as `1,234.5` or `$20`; null when it isn't
+/// one, has more than two decimals, or is above $99,999.99.
+int? parseMoney(String text) {
+  final clean = text.trim().replaceAll(RegExp(r'[\$,\s]'), '');
+  final match = RegExp(r'^(\d*)(?:\.(\d{0,2}))?$').firstMatch(clean);
+  if (match == null || clean.isEmpty || clean == '.') return null;
+  final whole = match[1]!;
+  if (whole.length > 5) return null;
+  return int.parse(whole.isEmpty ? '0' : whole) * 100 +
+      int.parse((match[2] ?? '').padRight(2, '0'));
+}
+
+/// Cents as they'd be typed back in: `20` or `262.27`, no symbol or commas.
+String moneyInput(int cents) => cents % 100 == 0
+    ? '${cents ~/ 100}'
+    : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';

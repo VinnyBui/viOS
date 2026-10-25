@@ -96,6 +96,23 @@ abstract final class NightColors {
   static const incomeTile = PaperColors.teal;
 }
 
+/// The budget donut: one colour per group money goes out to. Picked so
+/// neighbouring slices stay apart for colour-blind eyes on the night
+/// ground (checked with the dataviz validator), which the glow colours
+/// don't. A group's categories are shades of its colour.
+abstract final class ChartColors {
+  static const savings = Color(0xFF3987E5);
+  static const bills = Color(0xFFC98500);
+  static const expenses = NightColors.violet;
+  static const debt = Color(0xFFD55181);
+
+  /// Income that has no job yet.
+  static const unassigned = NightColors.rule;
+
+  /// The empty ring behind the slices.
+  static const track = NightColors.card;
+}
+
 abstract final class AppFonts {
   /// Playfair Display: headings, screen titles, the wordmark.
   static const serif = 'PlayfairDisplay';
