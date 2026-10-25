@@ -46,11 +46,21 @@ class PlanCategory {
 
 /// The month's plan: what comes in, and the job each dollar has.
 class BudgetPlan {
-  BudgetPlan({required DateTime month, required this.categories})
-    : month = DateTime(month.year, month.month);
+  BudgetPlan({
+    required DateTime month,
+    required this.categories,
+    DateTime? firstMonth,
+  }) : month = DateTime(month.year, month.month),
+       firstMonth = firstMonth == null
+           ? null
+           : DateTime(firstMonth.year, firstMonth.month);
 
   /// The first day of the month the plan applies from.
   final DateTime month;
+
+  /// The earliest month any budget was saved for; null before the first
+  /// save. Nothing earlier has a plan to look at.
+  final DateTime? firstMonth;
 
   /// In each group's order, removed ones included.
   final List<PlanCategory> categories;
