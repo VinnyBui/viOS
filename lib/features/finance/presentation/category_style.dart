@@ -36,11 +36,35 @@ IconData categoryIcon(CategoryIcon icon) => switch (icon) {
   CategoryIcon.food => Icons.ramen_dining_outlined,
   CategoryIcon.care => Icons.water_drop_outlined,
   CategoryIcon.shopping => Icons.shopping_bag_outlined,
-  CategoryIcon.misc => Icons.more_horiz,
+  // Not more_horiz: three dots read as a menu button.
+  CategoryIcon.misc => Icons.category_outlined,
+  CategoryIcon.groceries => Icons.local_grocery_store_outlined,
+  CategoryIcon.transport => Icons.directions_car_outlined,
+  CategoryIcon.home => Icons.home_outlined,
+  CategoryIcon.health => Icons.medical_services_outlined,
+  CategoryIcon.fun => Icons.movie_outlined,
   CategoryIcon.pay => Icons.arrow_upward,
   CategoryIcon.savings => Icons.savings_outlined,
   CategoryIcon.bill => Icons.receipt_long_outlined,
   CategoryIcon.loan => Icons.credit_card_outlined,
+};
+
+/// Each icon's name in the picker.
+String categoryIconLabel(CategoryIcon icon) => switch (icon) {
+  CategoryIcon.charging => 'Charging',
+  CategoryIcon.food => 'Food',
+  CategoryIcon.care => 'Personal care',
+  CategoryIcon.shopping => 'Shopping',
+  CategoryIcon.misc => 'Other',
+  CategoryIcon.groceries => 'Groceries',
+  CategoryIcon.transport => 'Transport',
+  CategoryIcon.home => 'Home',
+  CategoryIcon.health => 'Health',
+  CategoryIcon.fun => 'Fun',
+  CategoryIcon.pay => 'Pay',
+  CategoryIcon.savings => 'Savings',
+  CategoryIcon.bill => 'Bill',
+  CategoryIcon.loan => 'Loan',
 };
 
 /// A category's coloured square with its icon. Decorative: the name next

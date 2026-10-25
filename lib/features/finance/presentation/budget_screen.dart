@@ -14,7 +14,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'add_transaction_screen.dart' show groupName;
-import 'category_style.dart' show groupColor;
+import 'category_style.dart';
 
 /// Sets up the monthly plan: what comes in, and the job each dollar has.
 ///
@@ -697,10 +697,9 @@ class _GroupView extends StatelessWidget {
                 onTap: reordering ? null : () => onOpen(c),
               ),
           ],
-          title: name,
+          // The group's name is already the heading: just its total here.
           value: formatMoney(total),
           valueColor: Colors.white,
-          caption: _count(items.length, 'category', 'categories'),
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -855,15 +854,16 @@ class _Donut extends StatelessWidget {
   const _Donut({
     required this.label,
     required this.slices,
-    required this.title,
     required this.value,
     required this.valueColor,
-    required this.caption,
+    this.title,
+    this.caption,
   });
 
   final String label;
   final List<_Slice> slices;
-  final String title, value, caption;
+  final String value;
+  final String? title, caption;
   final Color valueColor;
 
   @override
@@ -923,12 +923,13 @@ class _Donut extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          style: theme.textTheme.bodyMedium,
-                        ),
+                        if (title case final title?)
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: theme.textTheme.bodyMedium,
+                          ),
                         // Never truncate an amount: shrink it to fit.
                         FittedBox(
                           fit: BoxFit.scaleDown,
@@ -942,18 +943,21 @@ class _Donut extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Text(
-                          caption,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          style: theme.textTheme.bodySmall,
-                        ),
+                        if (caption case final caption?)
+                          Text(
+                            caption,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: theme.textTheme.bodySmall,
+                          ),
                       ],
                     ),
                   ),
                 ),
                 // The figure in the middle, read once, after the ring.
-                Semantics(label: '$title $value, $caption'),
+                Semantics(
+                  label: [title ?? 'Total', value, ?caption].join(', '),
+                ),
               ],
             ),
           ),
@@ -1180,6 +1184,7 @@ class _CategorySheetState extends State<_CategorySheet> {
   late final _dueCursor = _EndCursor(_due);
   FocusNode get _amountFocus => _amountCursor.focus;
   String? _nameError, _amountError, _dueError;
+  late var _icon = widget.category?.icon ?? defaultIcon(widget.group);
 
   bool get _hasDue =>
       widget.group == BudgetGroup.bills || widget.group == BudgetGroup.debt;
@@ -1224,12 +1229,13 @@ class _CategorySheetState extends State<_CategorySheet> {
             ? PlanCategory(
                 group: widget.group,
                 name: name,
-                icon: defaultIcon(widget.group),
+                icon: _icon,
                 amountCents: cents!,
                 dueDay: _hasDue ? due : null,
               )
             : c.copyWith(
                 name: name,
+                icon: _icon,
                 amountCents: cents,
                 dueDay: () => _hasDue ? due : null,
               ),
@@ -1385,6 +1391,16 @@ class _CategorySheetState extends State<_CategorySheet> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _done(),
             ),
+          // Only expenses pick; every other group keeps its own icon.
+          if (widget.group == BudgetGroup.expenses)
+            _IconField(
+              color: groupColor(widget.group),
+              selected: _icon,
+              // Tapping the chosen one again goes back to Other.
+              onPick: (icon) => setState(
+                () => _icon = icon == _icon ? defaultIcon(widget.group) : icon,
+              ),
+            ),
           const SizedBox(height: 28),
           FilledButton(
             onPressed: _done,
@@ -1398,6 +1414,232 @@ class _CategorySheetState extends State<_CategorySheet> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// "› Icon": closed it's one quiet row; open, the everyday icons sit under
+/// it five to a row, the chosen one filled in the group's colour.
+class _IconField extends StatefulWidget {
+  const _IconField({
+    required this.color,
+    required this.selected,
+    required this.onPick,
+  });
+
+  final Color color;
+  final CategoryIcon selected;
+  final ValueChanged<CategoryIcon> onPick;
+
+  @override
+  State<_IconField> createState() => _IconFieldState();
+}
+
+class _IconFieldState extends State<_IconField>
+    with SingleTickerProviderStateMixin {
+  var _open = false;
+
+  // Opening: the space grows while the first row fades and scales up, and
+  // the second starts a stagger later. Closing is the same, in reverse.
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.disclosure,
+  );
+  late final _rows = [
+    for (final row in [0, 1])
+      CurvedAnimation(
+        parent: _controller,
+        curve: _row(row, Motion.easeOut),
+        // Flipped so closing eases out too, rather than starting slow.
+        reverseCurve: _row(row, Motion.easeOut.flipped),
+      ),
+  ];
+
+  // Each row runs for the whole minus one stagger.
+  static Interval _row(int row, Curve curve) {
+    final stagger =
+        Motion.disclosureStagger.inMicroseconds /
+        Motion.disclosure.inMicroseconds;
+    return Interval(row * stagger, 1 - (1 - row) * stagger, curve: curve);
+  }
+
+  @override
+  void dispose() {
+    for (final row in _rows) {
+      row.dispose();
+    }
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    _open ? _controller.forward() : _controller.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reduced = Motion.reduced(context);
+    // Kept in the tree until it has finished closing.
+    final grid = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => _controller.isDismissed
+          ? const SizedBox(width: double.infinity)
+          : child!,
+      child: _grid(reduced),
+    );
+
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NightColors.rule)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            label: 'Icon, ${categoryIconLabel(widget.selected)}',
+            excludeSemantics: true,
+            onTap: _toggle,
+            // No ripple: the chevron turning is the feedback.
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Row(
+                  children: [
+                    // Turns a quarter to point down; under reduced motion
+                    // it just changes.
+                    if (reduced)
+                      Icon(
+                        _open ? Icons.expand_more : Icons.chevron_right,
+                        color: AppColors.inkSoft,
+                      )
+                    else
+                      AnimatedRotation(
+                        turns: _open ? 0.25 : 0,
+                        duration: Motion.disclosure,
+                        curve: Motion.easeOut,
+                        child: const Icon(
+                          Icons.chevron_right,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Icon',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Under reduced motion the space just opens; the icons still fade.
+          if (reduced)
+            grid
+          else
+            SizeTransition(
+              sizeFactor: _rows.first,
+              alignment: Alignment.topCenter,
+              child: grid,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _grid(bool reduced) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          const gap = 8.0;
+          final size = (box.maxWidth - gap * 4) / 5;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final (i, icon) in CategoryIcon.everyday.indexed)
+                _enter(
+                  _rows[math.min(i ~/ 5, 1)],
+                  reduced,
+                  _IconChoice(
+                    icon: icon,
+                    size: size,
+                    color: widget.color,
+                    selected: icon == widget.selected,
+                    onTap: () => widget.onPick(icon),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Fades in from 95%, never from nothing; reduced motion keeps the fade.
+  static Widget _enter(Animation<double> row, bool reduced, Widget child) =>
+      FadeTransition(
+        opacity: row,
+        child: reduced
+            ? child
+            : ScaleTransition(
+                scale: Tween(begin: 0.95, end: 1.0).animate(row),
+                child: child,
+              ),
+      );
+}
+
+class _IconChoice extends StatelessWidget {
+  const _IconChoice({
+    required this.icon,
+    required this.size,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CategoryIcon icon;
+  final double size;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: categoryIconLabel(icon),
+      excludeSemantics: true,
+      onTap: onTap,
+      // No ripple: the square filling with colour is the feedback.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: Motion.fast,
+          curve: Motion.easeOut,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: selected ? color : NightColors.rule,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            categoryIcon(icon),
+            size: math.min(size * 0.5, 26),
+            color: selected ? Colors.white : AppColors.inkSoft,
+          ),
+        ),
       ),
     );
   }

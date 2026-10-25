@@ -16,6 +16,13 @@ abstract final class Motion {
   static const enter = Duration(milliseconds: 300);
   static const stagger = Duration(milliseconds: 50);
 
+  /// A section opening or closing in place, like the icon grid. Slower than
+  /// UI usually gets, by the owner's choice, and the same both ways.
+  static const disclosure = Duration(milliseconds: 350);
+
+  /// How far behind the row above each row of a disclosure starts.
+  static const disclosureStagger = Duration(milliseconds: 100);
+
   /// One shimmer pass over a loading skeleton, rest included.
   static const shimmer = Duration(milliseconds: 1800);
 

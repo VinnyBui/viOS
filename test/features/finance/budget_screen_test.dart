@@ -6,6 +6,7 @@ import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/budget_screen.dart';
+import 'package:vi_os/features/finance/presentation/category_style.dart';
 
 import '../../../dev/finance_fixtures.dart';
 
@@ -106,6 +107,24 @@ Future<void> _tapRow(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
 }
 
+/// The icon row reads 'Icon, Food'; the choices under it read 'Food'.
+Finder get _iconField => find.bySemanticsLabel(RegExp(r'^Icon, '));
+
+String _iconShown(WidgetTester tester) => tester.getSemantics(_iconField).label;
+
+Future<void> _pickIcon(WidgetTester tester, String name) async {
+  final choice = find.bySemanticsLabel(name);
+  if (choice.evaluate().isEmpty) {
+    await tester.ensureVisible(_iconField);
+    await tester.tap(_iconField);
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(choice);
+  await tester.pumpAndSettle();
+  await tester.tap(choice);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('overview: left to assign and each group', (tester) async {
     await _pump(tester, _sheet);
@@ -128,6 +147,9 @@ void main() {
     final repo = await _pump(tester, _sheet);
 
     await _tapRow(tester, 'Bills');
+    // The donut's middle is just the group's total.
+    expect(find.bySemanticsLabel(r'Total, $785.26'), findsOneWidget);
+    expect(find.text('4 categories'), findsNothing);
     expect(find.text('Due the 11th'), findsNWidgets(2));
     expect(find.text('Tap a category to change it.'), findsNothing);
 
@@ -179,6 +201,8 @@ void main() {
     expect(find.textContaining('Pick a day from 1 to 31'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextField, 'Due day'), '3');
+    // Only expenses pick an icon; debt keeps its own.
+    expect(_iconField, findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
     expect(find.text('Car Loan'), findsOneWidget);
@@ -192,8 +216,53 @@ void main() {
     expect(edit.category.id, isNull);
     expect(edit.category.amountCents, 9900);
     expect(edit.category.dueDay, 3);
+    expect(edit.category.icon, CategoryIcon.loan);
     expect(edit.sortOrder, 3);
   });
+
+  testWidgets('changing only the icon saves it as a detail', (tester) async {
+    final repo = await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Expenses');
+    await _tapRow(tester, 'Eat Out');
+    expect(_iconShown(tester), 'Icon, Other');
+    await _pickIcon(tester, 'Food');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+    final edit = repo.savedEdits!.single;
+    expect(edit.category.id, 'eat');
+    expect(edit.category.icon, CategoryIcon.food);
+    expect(edit.detailsChanged, isTrue);
+    expect(edit.budgetChanged, isFalse);
+  });
+
+  testWidgets(
+    'icon row opens to ten choices; the chosen one again goes back to Other',
+    (tester) async {
+      await _pump(tester, _sheet);
+
+      await _tapRow(tester, 'Expenses');
+      await _tapRow(tester, 'Personal Care');
+      // Closed: just the row.
+      expect(find.bySemanticsLabel('Food'), findsNothing);
+      await _pickIcon(tester, 'Food');
+      for (final icon in CategoryIcon.everyday) {
+        expect(find.bySemanticsLabel(categoryIconLabel(icon)), findsOneWidget);
+      }
+      // Group icons aren't offered.
+      expect(find.bySemanticsLabel('Bill'), findsNothing);
+      expect(_iconShown(tester), 'Icon, Food');
+      await _pickIcon(tester, 'Food');
+      expect(_iconShown(tester), 'Icon, Other');
+      // The sheet stays open; let its timers finish.
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 
   testWidgets('remove a category', (tester) async {
     final repo = await _pump(tester, _sheet);
@@ -399,6 +468,23 @@ void main() {
     );
     expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
+  });
+
+  testWidgets('icon grid fits five to a row at 320dp and 200% text', (
+    tester,
+  ) async {
+    await _pump(tester, worstPlan, size: const Size(320, 640), textScale: 2);
+    await _tapRow(tester, 'Expenses');
+    await _tapRow(tester, 'Personal Care');
+    await _pickIcon(tester, 'Fun');
+    expect(tester.takeException(), isNull);
+    expect(_iconShown(tester), 'Icon, Fun');
+    // Each choice stays a 48dp target.
+    expect(
+      tester.getSize(find.bySemanticsLabel('Food')).width,
+      greaterThanOrEqualTo(48),
+    );
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('edit sheet worst case: longest name, largest amount', (
