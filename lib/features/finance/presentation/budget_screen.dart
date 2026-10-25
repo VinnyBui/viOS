@@ -147,14 +147,34 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) =>
-          _CategorySheet(group: group, category: category, month: _month),
+      builder: (_) => _CategorySheet(
+        group: group,
+        category: category,
+        month: _month,
+        others: [
+          for (final c in _draft!.inGroup(group))
+            if (!identical(c, category)) c.name,
+        ],
+      ),
     );
     if (result == null || !mounted) return;
     _edit((list) {
       final at = category == null ? -1 : list.indexOf(category);
       return switch (result) {
-        _Updated(:final value) when at < 0 => [...list, value],
+        // Adding back one removed in this edit just undoes the removal; the
+        // save does the same for one removed in an earlier month.
+        _Updated(:final value) when at < 0 => switch (list.indexWhere(
+          (c) => c.removed && c.group == group && sameName(c.name, value.name),
+        )) {
+          -1 => [...list, value],
+          final r =>
+            [...list]
+              ..[r] = list[r].copyWith(
+                removed: false,
+                amountCents: value.amountCents,
+                dueDay: () => value.dueDay,
+              ),
+        },
         _Updated(:final value) => [...list]..[at] = value,
         // A category never saved just goes; a saved one is marked removed
         // so the save can take it out of the plan from this month.
@@ -1124,11 +1144,15 @@ class _CategorySheet extends StatefulWidget {
     required this.group,
     required this.category,
     required this.month,
+    required this.others,
   });
 
   final BudgetGroup group;
   final PlanCategory? category;
   final DateTime month;
+
+  /// The names already in this group, so a second one can't be added.
+  final List<String> others;
 
   @override
   State<_CategorySheet> createState() => _CategorySheetState();
@@ -1176,8 +1200,13 @@ class _CategorySheetState extends State<_CategorySheet> {
     final cents = _amount.text.trim().isEmpty ? 0 : parseMoney(_amount.text);
     final dueText = _due.text.trim();
     final due = dueText.isEmpty ? null : int.tryParse(dueText);
+    final taken = widget.others.where((o) => sameName(o, name)).firstOrNull;
     setState(() {
-      _nameError = name.isEmpty ? 'Give it a name.' : null;
+      _nameError = name.isEmpty
+          ? 'Give it a name.'
+          : taken != null
+          ? 'You already have $taken. Pick another name.'
+          : null;
       _amountError = cents == null
           ? r'Enter an amount like 120 or 45.50, up to $99,999.99.'
           : null;
