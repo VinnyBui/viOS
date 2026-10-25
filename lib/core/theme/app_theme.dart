@@ -1,54 +1,38 @@
 import 'package:flutter/material.dart';
 
-/// Indigo Ledger: a household ledger in a few kinds of screen.
+/// Two kinds of screen. Screens that hold data (finance, later gym and runs)
+/// are night screens: near-black indigo under a coloured glow at the top:
+/// [NightColors], [AppTheme.night]. Login is a white sheet: [PaperColors],
+/// [AppTheme.paper]. Neither follows the system light/dark setting.
 ///
-/// Shell screens (settings) are full indigo: [AppColors], [AppTheme.dark].
-/// Screens that hold data (finance, later gym and runs) are night screens:
-/// near-black indigo under a coloured glow at the top: [NightColors],
-/// [AppTheme.night]. Login is a white sheet: [PaperColors],
-/// [AppTheme.paper]. None follows the system light/dark setting.
+/// [AppColors] holds what both share: ink, the signals and the brand indigo.
 abstract final class AppColors {
-  /// The brand indigo; the ground of every shell screen.
-  static const ground = Color(0xFF231942);
+  /// The brand indigo: login's ink, tile and button.
+  static const indigo = Color(0xFF231942);
 
-  /// Deeper band for headers.
-  static const band = Color(0xFF171030);
-
-  /// Ledger page: inputs, lists and anything that sits on the ground.
-  static const page = Color(0xFF2C2152);
-
-  /// Ruled lines between ledger rows.
-  static const rule = Color(0xFF3A2E66);
-
-  /// Outlines on interactive fields (≥3:1 on ground and page).
+  /// Outlines on interactive fields (≥3:1 on the night card).
   static const outline = Color(0xFF7A6EB5);
 
   static const ink = Color(0xFFF4F1FF);
   static const inkSoft = Color(0xFFB9B2D6);
   static const inkMuted = Color(0xFF9A91C2);
 
-  /// Accent: the text cursor and selection, highlights, small marks of
-  /// attention. Never a button fill.
+  /// The text cursor and selection. Never a button fill.
   static const gold = Color(0xFFF2C66D);
 
-  /// The one primary action on an indigo screen (filled button or FAB).
-  static const black = Color(0xFF000000);
-
-  /// Seal red: over-limit and errors. Light enough to stay ≥5:1 on the
-  /// brightest point of the moving mesh behind shell screens.
+  /// Seal red: over-limit and errors.
   static const seal = Color(0xFFFF97A0);
 
   /// Income and positive change.
   static const teal = Color(0xFF7FD6C9);
 }
 
-/// Ledger screens: the kakeibo page. Ink is the brand indigo, and the band
-/// across the top stays indigo to carry the brand.
+/// The login sheet. Ink is the brand indigo.
 abstract final class PaperColors {
-  /// Pale indigo-washed paper; the ground of ledger screens.
+  /// The scaffold behind the sheet.
   static const ground = Color(0xFFE9ECF4);
 
-  /// White ledger sheet: lists, inputs and anything on the paper.
+  /// The white sheet itself, and field fills.
   static const sheet = Color(0xFFFFFFFF);
 
   static const rule = Color(0xFFDDE1EC);
@@ -56,12 +40,12 @@ abstract final class PaperColors {
   /// Outlines on interactive fields (>=3:1 on the sheet).
   static const outline = Color(0xFF8C86A8);
 
-  static const ink = AppColors.ground;
+  static const ink = AppColors.indigo;
   static const inkSoft = Color(0xFF5E5880);
   static const inkMuted = Color(0xFF66617F);
 
-  /// Gold vanishes on paper (1.4:1), so the primary action is indigo here.
-  static const action = AppColors.ground;
+  /// Gold vanishes on white (1.4:1), so the primary action is indigo here.
+  static const action = AppColors.indigo;
 
   /// Darker seal and teal so they stay >=4.5:1 on paper.
   static const seal = Color(0xFFB92D37);
@@ -149,38 +133,16 @@ class _Palette {
     required this.accent,
     required this.seal,
     required this.teal,
-    this.bandShape,
   });
 
   final Brightness brightness;
   final Color ground, band, bandInk, page, rule, outline;
   final Color ink, inkSoft, inkMuted, action, onAction, accent, seal, teal;
-  final ShapeBorder? bandShape;
 }
 
 abstract final class AppTheme {
-  /// Shell screens: settings.
-  static ThemeData dark() => _build(
-    const _Palette(
-      brightness: Brightness.dark,
-      ground: AppColors.ground,
-      band: AppColors.band,
-      bandInk: AppColors.ink,
-      page: AppColors.page,
-      rule: AppColors.rule,
-      outline: AppColors.outline,
-      ink: AppColors.ink,
-      inkSoft: AppColors.inkSoft,
-      inkMuted: AppColors.inkMuted,
-      action: AppColors.black,
-      onAction: AppColors.ink,
-      accent: AppColors.gold,
-      seal: AppColors.seal,
-      teal: AppColors.teal,
-    ),
-  );
-
-  /// Screens that hold data: finance, later gym and runs.
+  /// Screens that hold data: finance, later gym and runs. Also the app's
+  /// default, so anything outside a route reads as night too.
   static ThemeData night() => _build(
     const _Palette(
       brightness: Brightness.dark,
@@ -193,7 +155,7 @@ abstract final class AppTheme {
       ink: AppColors.ink,
       inkSoft: AppColors.inkSoft,
       inkMuted: AppColors.inkMuted,
-      // Black disappears on near-black, so the one action is light here.
+      // Dark actions vanish on near-black, so the one action is light.
       action: AppColors.ink,
       onAction: NightColors.ground,
       accent: AppColors.gold,
@@ -207,7 +169,7 @@ abstract final class AppTheme {
     const _Palette(
       brightness: Brightness.light,
       ground: PaperColors.ground,
-      band: AppColors.ground,
+      band: AppColors.indigo,
       bandInk: AppColors.ink,
       page: PaperColors.sheet,
       rule: PaperColors.rule,
@@ -220,10 +182,6 @@ abstract final class AppTheme {
       accent: PaperColors.action,
       seal: PaperColors.seal,
       teal: PaperColors.teal,
-      // The kakeibo cover: an indigo band with rounded lower corners.
-      bandShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
     ),
   );
 
@@ -278,7 +236,6 @@ abstract final class AppTheme {
         foregroundColor: c.bandInk,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: c.bandShape,
         titleTextStyle: text.headlineSmall?.copyWith(color: c.bandInk),
         iconTheme: IconThemeData(color: c.bandInk),
         actionsIconTheme: IconThemeData(color: c.bandInk),
@@ -298,7 +255,7 @@ abstract final class AppTheme {
           horizontal: 16,
           vertical: 18,
         ),
-        // Fields are ledger lines: page fill, open top corners, one rule.
+        // Filled, rounded at the top, closed by a single underline.
         border: _rule(c.outline),
         enabledBorder: _rule(c.outline),
         disabledBorder: _rule(c.rule),
@@ -326,9 +283,9 @@ abstract final class AppTheme {
           textStyle: text.titleMedium,
         ),
       ),
-      // The action colour (black on indigo, indigo on paper) is reserved for
-      // the one primary action: filled button or FAB. Everything else draws
-      // in ink, teal or the page colour.
+      // The action colour (ink on night, indigo on the login sheet) is
+      // reserved for the one primary action: filled button or FAB.
+      // Everything else draws in ink, teal or the page colour.
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: c.action,
         foregroundColor: c.onAction,
