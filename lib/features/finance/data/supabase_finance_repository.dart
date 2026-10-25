@@ -40,7 +40,9 @@ class SupabaseFinanceRepository implements FinanceRepository {
             .lte('effective_month', _date(first)),
         _client
             .from('transactions')
-            .select('id, category_id, amount_cents, occurred_on, note')
+            .select(
+              'id, category_id, amount_cents, occurred_on, note, location',
+            )
             .gte('occurred_on', _date(first))
             .lt('occurred_on', _date(next))
             .order('occurred_on')
@@ -70,6 +72,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
             amountCents: (row['amount_cents'] as num).toInt(),
             date: DateTime.parse(row['occurred_on'] as String),
             note: row['note'] as String? ?? '',
+            location: row['location'] as String?,
           ),
       ],
     );
@@ -81,15 +84,20 @@ class SupabaseFinanceRepository implements FinanceRepository {
     required int amountCents,
     required DateTime date,
     String note = '',
-  }) => _guard(
-    "Couldn't save it. Try again.",
-    () => _client.from('transactions').insert({
-      'category_id': categoryId,
-      'amount_cents': amountCents,
-      'occurred_on': _date(date),
-      'note': note.trim(),
-    }),
-  );
+    String? location,
+  }) {
+    final place = location?.trim() ?? '';
+    return _guard(
+      "Couldn't save it. Try again.",
+      () => _client.from('transactions').insert({
+        'category_id': categoryId,
+        'amount_cents': amountCents,
+        'occurred_on': _date(date),
+        'note': note.trim(),
+        'location': place.isEmpty ? null : place,
+      }),
+    );
+  }
 
   @override
   Future<BudgetPlan> loadPlan(DateTime month) async {

@@ -98,6 +98,7 @@ void main() {
               'amount_cents': 1840,
               'occurred_on': '2026-10-24',
               'note': 'Pho',
+              'location': 'Pho Saigon, Hayes St',
             },
             {
               'id': 't2',
@@ -135,6 +136,8 @@ void main() {
       expect(pho.date, DateTime(2026, 10, 24));
       expect(pho.note, 'Pho');
       expect(month.transactions.last.note, '');
+      expect(pho.location, 'Pho Saigon, Hayes St');
+      expect(month.transactions.last.location, isNull);
     });
 
     test('asks only for this month and earlier', () {
@@ -168,6 +171,7 @@ void main() {
       amountCents: 1840,
       date: DateTime(2026, 10, 3, 23, 59),
       note: '  Pho  ',
+      location: '  Hayes St  ',
     );
     expect(method, 'POST');
     expect(body, {
@@ -175,7 +179,22 @@ void main() {
       'amount_cents': 1840,
       'occurred_on': '2026-10-03',
       'note': 'Pho',
+      'location': 'Hayes St',
     });
+  });
+
+  test('addTransaction sends a blank location as null', () async {
+    late Map<String, Object?> body;
+    await _repo((request) async {
+      body = jsonDecode(request.body) as Map<String, Object?>;
+      return http.Response('', 201);
+    }).addTransaction(
+      categoryId: 'eat',
+      amountCents: 1840,
+      date: DateTime(2026, 10, 3),
+      location: '   ',
+    );
+    expect(body, containsPair('location', null));
   });
 
   group('failures', () {

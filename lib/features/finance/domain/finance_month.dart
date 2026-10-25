@@ -45,6 +45,7 @@ class Transaction {
     required this.amountCents,
     required this.date,
     this.note = '',
+    this.location,
   });
 
   final String id;
@@ -54,6 +55,7 @@ class Transaction {
   final int amountCents;
   final DateTime date;
   final String note;
+  final String? location;
 }
 
 /// One month of the plan and everything logged against it.
