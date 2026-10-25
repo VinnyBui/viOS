@@ -255,6 +255,100 @@ final billsOverMonth = FinanceMonth(
   ],
 );
 
+/// Worst case for the group cards: a 40-character bill (the longest a name
+/// can be), a bill and a debt with nothing planned, the largest amount a
+/// category can plan, unpaid, and income far past its plan.
+final worstGroupsMonth = FinanceMonth(
+  month: _october,
+  categories: const [
+    Category(
+      id: 'pay',
+      name: 'Paychecks',
+      group: BudgetGroup.income,
+      budgetCents: 185000,
+      icon: CategoryIcon.pay,
+    ),
+    Category(
+      id: 'side',
+      name: 'Side gig: wedding photo second shooter',
+      group: BudgetGroup.income,
+      budgetCents: 12500,
+      icon: CategoryIcon.pay,
+    ),
+    Category(
+      id: 'groc',
+      name: 'Groceries',
+      group: BudgetGroup.expenses,
+      budgetCents: 40000,
+      icon: CategoryIcon.shopping,
+    ),
+    Category(
+      id: 'kaiser',
+      name: 'Kaiser dental and vision premium, family',
+      group: BudgetGroup.bills,
+      budgetCents: 41250,
+      icon: CategoryIcon.bill,
+    ),
+    Category(
+      id: 'car',
+      name: 'Car Payment',
+      group: BudgetGroup.bills,
+      budgetCents: 125000,
+      icon: CategoryIcon.bill,
+    ),
+    Category(
+      id: 'net',
+      name: 'Internet',
+      group: BudgetGroup.bills,
+      budgetCents: 0,
+      icon: CategoryIcon.bill,
+    ),
+    Category(
+      id: 'invest',
+      name: 'Investment',
+      group: BudgetGroup.savings,
+      budgetCents: 9999999,
+      icon: CategoryIcon.savings,
+    ),
+    Category(
+      id: 'discover',
+      name: 'Discover Loan',
+      group: BudgetGroup.debt,
+      budgetCents: 0,
+      icon: CategoryIcon.loan,
+    ),
+  ],
+  transactions: [
+    Transaction(
+      id: 'g1',
+      categoryId: 'kaiser',
+      amountCents: 20000,
+      date: _oct(3),
+      note: 'Half now, half after the claim clears',
+    ),
+    Transaction(
+      id: 'g2',
+      categoryId: 'car',
+      amountCents: 125000,
+      date: _oct(11),
+    ),
+    Transaction(id: 'g3', categoryId: 'net', amountCents: 7000, date: _oct(12)),
+    Transaction(
+      id: 'g4',
+      categoryId: 'discover',
+      amountCents: 5000,
+      date: _oct(6),
+    ),
+    Transaction(
+      id: 'g5',
+      categoryId: 'pay',
+      amountCents: 9999999,
+      date: _oct(15),
+      note: 'Bonus',
+    ),
+  ],
+);
+
 /// Long names, huge amounts, a zero budget, several over, a note with
 /// non-Latin text and emoji, and a transaction whose category was deleted.
 final worstMonth = FinanceMonth(

@@ -157,6 +157,33 @@ void main() {
     expect(find.text('Roth IRA · Fri 23'), findsNothing);
   });
 
+  testWidgets('worst-case groups fit at 320dp and 200% text', (tester) async {
+    await _pump(
+      tester,
+      worstGroupsMonth,
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+
+    // Nothing planned: a bill paid anyway reads as over, a debt as extra.
+    expect(find.text(r'$1,520.00 of $1,662.50 paid'), findsOneWidget);
+    expect(find.text(r'$50.00 of $0.00 paid'), findsOneWidget);
+    expect(find.text(r'$50.00 extra'), findsOneWidget);
+
+    for (final group in ['Bills', 'Savings', 'Debt', 'Income']) {
+      await tester.ensureVisible(find.text(group).first);
+      await tester.tap(find.text(group).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: group);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: group);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('bills past the plan read as over, in seal red', (tester) async {
     await _pump(tester, billsOverMonth);
 
