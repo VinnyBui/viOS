@@ -561,8 +561,12 @@ class FixtureFinanceRepository implements FinanceRepository {
   /// Fails only saves, so a loaded screen can show a save error.
   String? saveFailsWith;
 
+  /// Loads wait for this, so the loading skeletons can be seen.
+  Future<void>? hold;
+
   @override
   Future<FinanceMonth> loadMonth(DateTime month) async {
+    await hold;
     final failure = failWith;
     if (failure != null) throw FinanceFailure(failure);
     return this.month;
@@ -595,6 +599,7 @@ class FixtureFinanceRepository implements FinanceRepository {
 
   @override
   Future<BudgetPlan> loadPlan(DateTime month) async {
+    await hold;
     final failure = failWith;
     if (failure != null) throw FinanceFailure(failure);
     return plan ?? planOf(this.month);

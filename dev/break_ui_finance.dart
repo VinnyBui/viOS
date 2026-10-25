@@ -5,6 +5,8 @@
 //
 // The data enters where production data will: through the repository the
 // screen reads. Never built into the APK.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,15 +36,41 @@ final _scenarios = <String, void Function()>{
       "Couldn't reach Supabase. Check your connection and try again.",
   'Save fails': () => _repository.saveFailsWith =
       'No connection. Check your internet and try again.',
+  // Starts the app over with loads held, so the skeletons show. A refresh
+  // keeps the last data on screen, so only a cold start shows them.
+  'Slow load': () => _slow(demoMonth),
+  'Slow, worst case': () => _slow(worstMonth),
+  'Slow, no budget': () => _slow(emptyMonth),
+  'Slow, then error': () => _slow(
+    demoMonth,
+    failWith: "Couldn't reach Supabase. Check your connection and try again.",
+  ),
+  'Never loads': () {
+    _set(demoMonth);
+    _repository.hold = Completer<void>().future;
+    _generation.value++;
+  },
 };
+
+void _slow(FinanceMonth month, {String? failWith}) {
+  _set(month);
+  _repository
+    ..failWith = failWith
+    ..hold = Future.delayed(const Duration(seconds: 3));
+  _generation.value++;
+}
 
 void _set(FinanceMonth month) {
   _repository
     ..failWith = null
     ..saveFailsWith = null
     ..plan = null
+    ..hold = null
     ..month = month;
 }
+
+/// Bumped to throw away every provider and load from scratch.
+final _generation = ValueNotifier(0);
 
 final _router = GoRouter(
   initialLocation: Routes.finance,
@@ -67,25 +95,29 @@ final _scenario = ValueNotifier('Demo');
 
 void main() {
   runApp(
-    ProviderScope(
-      overrides: [
-        financeRepositoryProvider.overrideWithValue(_repository),
-        todayProvider.overrideWithValue(fixtureToday),
-      ],
-      child: MaterialApp.router(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.night(),
-        routerConfig: _router,
-        builder: (context, child) => Stack(
-          children: [
-            child!,
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 4,
-              child: Center(child: _Toggle()),
-            ),
-          ],
+    ValueListenableBuilder(
+      valueListenable: _generation,
+      builder: (context, generation, _) => ProviderScope(
+        key: ValueKey(generation),
+        overrides: [
+          financeRepositoryProvider.overrideWithValue(_repository),
+          todayProvider.overrideWithValue(fixtureToday),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.night(),
+          routerConfig: _router,
+          builder: (context, child) => Stack(
+            children: [
+              child!,
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 4,
+                child: Center(child: _Toggle()),
+              ),
+            ],
+          ),
         ),
       ),
     ),

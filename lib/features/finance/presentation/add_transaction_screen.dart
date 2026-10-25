@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/glow_backdrop.dart';
 import '../../../core/widgets/press_scale.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
 import '../domain/amount_entry.dart';
 import '../domain/finance_month.dart';
@@ -179,17 +180,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final Widget body;
     if (month == null) {
       body = switch (data) {
-        AsyncValue(:final error?) => _LoadError(
+        // A retry shows the skeleton, so the tap visibly did something.
+        AsyncValue(:final error?, isLoading: false) => _LoadError(
           message: error is FinanceFailure
               ? error.message
               : "Couldn't load your categories. Try again.",
           onRetry: () => ref.invalidate(financeMonthProvider(thisMonth)),
         ),
-        _ => const Center(
-          child: SizedBox.square(
-            dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+        _ => _LoadingEntry(
+          amount: _amount,
+          rejections: _rejections,
+          onKey: _press,
+          onBackspace: _backspace,
+          onRetry: () => ref.invalidate(financeMonthProvider(thisMonth)),
         ),
       };
     } else if (category == null) {
@@ -515,9 +518,30 @@ class _EntryBody extends StatelessWidget {
       );
     }
 
-    // The amount sits centred in whatever space the keypad leaves. At large
-    // text or on a small screen the whole entry scrolls rather than
-    // overflow.
+    return _KeypadLayout(
+      amountLine: amountLine,
+      card: card,
+      keypad: _Keypad(onKey: onKey, onBackspace: onBackspace),
+      footer: footer,
+    );
+  }
+}
+
+/// The amount centred in whatever space the keypad leaves. At large text
+/// or on a small screen the whole entry scrolls rather than overflow.
+class _KeypadLayout extends StatelessWidget {
+  const _KeypadLayout({
+    required this.amountLine,
+    required this.card,
+    required this.keypad,
+    required this.footer,
+  });
+
+  final Widget amountLine, card, keypad;
+  final List<Widget> footer;
+
+  @override
+  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -533,12 +557,100 @@ class _EntryBody extends StatelessWidget {
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  card,
-                  const SizedBox(height: 8),
-                  _Keypad(onKey: onKey, onBackspace: onBackspace),
-                  ...footer,
-                ],
+                children: [card, const SizedBox(height: 8), keypad, ...footer],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The entry while the categories load. The amount and keypad don't need
+/// them, so they work already; only the category card waits, as a block,
+/// and Save stays off until it's there.
+class _LoadingEntry extends StatelessWidget {
+  const _LoadingEntry({
+    required this.amount,
+    required this.rejections,
+    required this.onKey,
+    required this.onBackspace,
+    required this.onRetry,
+  });
+
+  final AmountEntry amount;
+  final int rejections;
+  final ValueChanged<String> onKey;
+  final VoidCallback onBackspace, onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return _KeypadLayout(
+      amountLine: _AmountLine(amount: amount, rejections: rejections),
+      card: _CategoryCardSkeleton(onRetry: onRetry),
+      keypad: _Keypad(onKey: onKey, onBackspace: onBackspace),
+      footer: const [
+        _StatusLine(status: null),
+        _SaveButtons(saving: false, onSave: null),
+      ],
+    );
+  }
+}
+
+/// A [_CategoryCard] while loading: the tile, the name, the line and the
+/// Change chip.
+class _CategoryCardSkeleton extends StatelessWidget {
+  const _CategoryCardSkeleton({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Skeleton(
+        label: 'Loading your categories',
+        onRetry: onRetry,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          decoration: BoxDecoration(
+            color: NightColors.card,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              const SkeletonBox(
+                width: 40,
+                height: 40,
+                radius: 12,
+                color: NightColors.rule,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonText(
+                      style: text.titleMedium,
+                      width: 90,
+                      color: NightColors.rule,
+                    ),
+                    SkeletonText(
+                      style: text.bodySmall,
+                      width: 124,
+                      color: NightColors.rule,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const SkeletonBox(
+                width: 76,
+                height: 32,
+                radius: 9999,
+                color: NightColors.rule,
               ),
             ],
           ),
