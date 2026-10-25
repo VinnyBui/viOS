@@ -326,6 +326,9 @@ Picked as "Budget C" on 25 Oct 2026; opened from Home's Budget pill.
 ### New entry (shipped Oct 2026)
 Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad.
 
+### Loading (shipped Oct 2026)
+No spinners for a screen's data; spinners stay only inside a saving button. While data loads, the screen shows a **skeleton**: `night-card` blocks where each piece will land, sized from the same text roles and the same paddings, so nothing jumps when the data arrives. Bars have fixed widths that grow with the font-size setting like text does, capped at the space they have, so they don't stretch on a wide or unfolded screen. Retrying after a load error shows the skeleton again, so the tap visibly does something. If a skeleton is still up after 5 seconds (`Motion.stillLoading`), a snackbar says "Still loading. Check your connection." with **Try again**; it stays until the data lands or you tap it, and a retry starts the 5 seconds over. Blocks inside a card are `night-rule` on a `night-card` shell. Anything that doesn't need the data stays live: the top bar on Home and Budget, and on New entry the amount and keypad (only the category card waits; Save stays off until it's there). One soft `ink` band (18% at its peak, 220px wide) sweeps across every block at once (`Skeleton`, `Motion.shimmer`); under reduced motion the blocks fade between 100% and 50% instead (`Motion.pulse`). Screen readers hear one line ("Loading this month") instead of the blocks. The skeleton fades out in `Motion.exit` while the content fades in over `Motion.fast`. Picked as "Load B" on 25 Oct 2026.
+
 ### Login
 A white sheet in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px) with a white forward arrow (decorative); the 88px wordmark; a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the indigo Sign in button with its label left and an arrow right.
 
@@ -333,7 +336,7 @@ A white sheet in the paper theme with dark status-bar icons. From the top: a 56p
 A Playfair Display ExtraBold Italic "v" in `ink` on plain brand `indigo`, no glow. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, colour background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
 
 ### Motion
-Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
+Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger; for loading skeletons only, 1800ms shimmer (the band crosses at a steady speed in the first 80%, then rests; easing it makes it dash across the middle and read as still) and 1200ms pulse. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
 
 ## Do's and don'ts
 

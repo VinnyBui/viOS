@@ -16,6 +16,15 @@ abstract final class Motion {
   static const enter = Duration(milliseconds: 300);
   static const stagger = Duration(milliseconds: 50);
 
+  /// One shimmer pass over a loading skeleton, rest included.
+  static const shimmer = Duration(milliseconds: 1800);
+
+  /// One fade of a loading skeleton under reduced motion.
+  static const pulse = Duration(milliseconds: 1200);
+
+  /// How long a skeleton shows before it says it's still loading.
+  static const stillLoading = Duration(seconds: 5);
+
   /// True when the OS asks for reduced motion: keep fades, drop movement.
   static bool reduced(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;

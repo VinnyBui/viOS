@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/glow_backdrop.dart';
 import '../../../core/widgets/press_scale.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../auth/data/supabase_auth_repository.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_month.dart';
@@ -113,27 +114,47 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _TopBar(month: month),
-                      switch (data) {
-                        AsyncValue(:final value?) => _MonthBody(
-                          month: value,
-                          today: today,
-                          recentCount: _recentCount,
-                          filter: filter,
-                          onFilter: ref
-                              .read(homeFilterProvider.notifier)
-                              .choose,
-                          onBudget: () => context.push(Routes.budget),
-                          onAnalytics: () => _comingSoon('Analytics'),
+                      AnimatedSwitcher(
+                        duration: Motion.fast,
+                        // The skeleton clears faster than the month fades
+                        // in, so blocks never sit over the real text.
+                        reverseDuration: Motion.exit,
+                        switchInCurve: Motion.easeOut,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [...previous, ?current],
                         ),
-                        AsyncValue(:final error?) => _ErrorBody(
-                          message: error is FinanceFailure
-                              ? error.message
-                              : "Couldn't load this month. Try again.",
-                          onRetry: () =>
-                              ref.invalidate(financeMonthProvider(month)),
-                        ),
-                        _ => const _LoadingBody(),
-                      },
+                        child: switch (data) {
+                          AsyncValue(:final value?) => _MonthBody(
+                            key: const ValueKey('month'),
+                            month: value,
+                            today: today,
+                            recentCount: _recentCount,
+                            filter: filter,
+                            onFilter: ref
+                                .read(homeFilterProvider.notifier)
+                                .choose,
+                            onBudget: () => context.push(Routes.budget),
+                            onAnalytics: () => _comingSoon('Analytics'),
+                          ),
+                          // A retry shows the skeleton, so the tap visibly
+                          // did something.
+                          AsyncValue(:final error?, isLoading: false) =>
+                            _ErrorBody(
+                              key: const ValueKey('error'),
+                              message: error is FinanceFailure
+                                  ? error.message
+                                  : "Couldn't load this month. Try again.",
+                              onRetry: () =>
+                                  ref.invalidate(financeMonthProvider(month)),
+                            ),
+                          _ => _LoadingBody(
+                            key: const ValueKey('loading'),
+                            onRetry: () =>
+                                ref.invalidate(financeMonthProvider(month)),
+                          ),
+                        },
+                      ),
                       // Clears the floating add button and the system bar.
                       SizedBox(
                         height: 96 + MediaQuery.paddingOf(context).bottom,
@@ -499,6 +520,7 @@ class _TopBar extends ConsumerWidget {
 
 class _MonthBody extends StatelessWidget {
   const _MonthBody({
+    super.key,
     required this.month,
     required this.today,
     required this.recentCount,
@@ -1096,8 +1118,8 @@ class _DueRow extends StatelessWidget {
                   Text(
                     paidCents == 0
                         ? (group == BudgetGroup.savings
-                            ? 'Not contribute yet'
-                            : 'Not paid yet')
+                              ? 'Not contribute yet'
+                              : 'Not paid yet')
                         : '${formatMoney(paidCents)} of '
                               '${formatMoney(c.budgetCents)} paid',
                     style: theme.textTheme.bodySmall,
@@ -1162,25 +1184,149 @@ class _NoBudgetBody extends StatelessWidget {
   }
 }
 
+/// The month's shape while it loads: the total, the note, the pills, the
+/// cards and Recent, as blocks where each will land.
 class _LoadingBody extends StatelessWidget {
-  const _LoadingBody();
+  const _LoadingBody({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  /// Title, subtitle and amount widths for each Recent row, varied so they
+  /// read as text rather than a grid.
+  static const _rows = [
+    (124.0, 86.0, 64.0),
+    (94.0, 111.0, 56.0),
+    (141.0, 77.0, 72.0),
+    (107.0, 98.0, 60.0),
+    (81.0, 64.0, 68.0),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: 120),
-      child: Center(
-        child: SizedBox.square(
-          dimension: 28,
-          child: CircularProgressIndicator(strokeWidth: 2.5),
-        ),
+    final text = Theme.of(context).textTheme;
+    return Skeleton(
+      label: 'Loading this month',
+      onRetry: onRetry,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonText(style: text.bodyLarge, width: 96),
+                const SizedBox(height: 4),
+                SkeletonText(style: text.displayLarge, width: 208),
+                const SizedBox(height: 8),
+                SkeletonText(style: text.bodyLarge, width: 300),
+                SkeletonText(style: text.bodyLarge, width: 180),
+                const SizedBox(height: 20),
+                const Row(
+                  children: [
+                    SkeletonBox(width: 104, height: 48, radius: 9999),
+                    SizedBox(width: 8),
+                    SkeletonBox(width: 116, height: 48, radius: 9999),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          const SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CardSkeleton(name: 96, line: 64),
+                SizedBox(width: 10),
+                _CardSkeleton(name: 78, line: 104),
+                SizedBox(width: 10),
+                _CardSkeleton(name: 88, line: 96),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SkeletonText(style: text.headlineMedium, width: 112),
+                const SizedBox(height: 4),
+                SkeletonText(style: text.bodyMedium, width: 168),
+                const SizedBox(height: 4),
+                for (final (title, meta, amount) in _rows)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        const SkeletonBox(width: 40, height: 40, radius: 12),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SkeletonText(style: text.bodyLarge, width: title),
+                              SkeletonText(style: text.bodySmall, width: meta),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SkeletonText(style: text.titleMedium, width: amount),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A [_Card] while loading: the tile, the name, a line and the bar.
+class _CardSkeleton extends StatelessWidget {
+  const _CardSkeleton({required this.name, required this.line});
+
+  final double name, line;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    const inner = NightColors.rule;
+    return Container(
+      width: 148,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: NightColors.card,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonBox(width: 40, height: 40, radius: 12, color: inner),
+          const SizedBox(height: 16),
+          SkeletonText(style: text.titleMedium, width: name, color: inner),
+          const SizedBox(height: 4),
+          SkeletonText(style: text.bodySmall, width: line, color: inner),
+          const SizedBox(height: 12),
+          SkeletonBox(
+            width: double.infinity,
+            height: 3,
+            radius: 2,
+            color: inner,
+          ),
+        ],
       ),
     );
   }
 }
 
 class _ErrorBody extends StatelessWidget {
-  const _ErrorBody({required this.message, required this.onRetry});
+  const _ErrorBody({super.key, required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
