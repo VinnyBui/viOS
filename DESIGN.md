@@ -329,6 +329,9 @@ Family-style: the amount being typed in `display-entry` is the only thing on the
 ### Login
 A white sheet in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px) with a white forward arrow (decorative); the 88px wordmark; a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the indigo Sign in button with its label left and an arrow right.
 
+### App icon (shipped Oct 2026)
+A Playfair Display ExtraBold Italic "v" in `ink` on plain brand `indigo`, no glow. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, colour background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
+
 ### Motion
 Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
 
