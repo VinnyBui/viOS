@@ -89,6 +89,11 @@ class BudgetPlan {
   bool get isEmpty => categories.every((c) => c.removed);
 }
 
+/// Category names match whatever their case: 'ApPlE' is 'Apple'. The save
+/// matches the same way (lower(btrim(name))).
+bool sameName(String a, String b) =>
+    a.trim().toLowerCase() == b.trim().toLowerCase();
+
 /// What one save sends for a category.
 class PlanEdit {
   const PlanEdit({
