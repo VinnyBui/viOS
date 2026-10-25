@@ -209,6 +209,7 @@ final demoMonth = FinanceMonth(
       amountCents: 1840,
       date: _oct(24),
       note: 'Pho Saigon',
+      location: 'Pho Saigon',
     ),
   ],
 );
@@ -404,6 +405,7 @@ final worstMonth = FinanceMonth(
       amountCents: 23456789,
       date: _oct(24),
       note: 'Costco run for the move, plus the big shelving unit, two lamps and a rug that will not fit in the car',
+      location: 'Costco Wholesale Business Center, South San Francisco',
     ),
     Transaction(
       id: 'w3',

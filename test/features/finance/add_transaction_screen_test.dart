@@ -145,7 +145,8 @@ void main() {
     // Back on Home, refreshed.
     expect(find.text('New entry'), findsNothing);
     expect(find.text(r'$751.60'), findsOneWidget);
-    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text('Hayes St'), findsOneWidget);
+    expect(find.text('Pho Saigon'), findsNothing);
   });
 
   testWidgets('starts on the category Home is filtered to', (tester) async {
