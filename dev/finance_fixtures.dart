@@ -1,6 +1,7 @@
 // Dev-only data for the finance screens: the owner's budget sheet with a
 // realistic October, and worst cases. Used by the dev harness and tests;
 // never built into the APK.
+import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
 
@@ -305,12 +306,118 @@ final emptyMonth = FinanceMonth(
   transactions: const [],
 );
 
+const _dueDays = {
+  'Claude': 1,
+  'Apple': 4,
+  'Car Insurance': 11,
+  'Car Payment': 11,
+  'Discover Loan': 6,
+  'Student Loan': 17,
+};
+
+/// [month]'s categories as the budget screen edits them.
+BudgetPlan planOf(FinanceMonth month) => BudgetPlan(
+  month: month.month,
+  categories: [
+    for (final c in month.categories)
+      PlanCategory(
+        id: c.id,
+        group: c.group,
+        name: c.name,
+        icon: c.icon,
+        amountCents: c.budgetCents,
+        dueDay: _dueDays[c.name],
+      ),
+  ],
+);
+
+/// More planned than comes in, long names, big amounts, a crowded group.
+final worstPlan = BudgetPlan(
+  month: _october,
+  categories: [
+    PlanCategory(
+      id: 'pay',
+      group: BudgetGroup.income,
+      name: 'Paychecks',
+      icon: CategoryIcon.pay,
+      amountCents: 185000,
+    ),
+    PlanCategory(
+      id: 'side',
+      group: BudgetGroup.income,
+      name: 'Side gig: wedding photo second shooter',
+      icon: CategoryIcon.pay,
+      amountCents: 12500,
+    ),
+    PlanCategory(
+      id: 'invest',
+      group: BudgetGroup.savings,
+      name: 'Investment',
+      icon: CategoryIcon.savings,
+      amountCents: 9999999,
+    ),
+    PlanCategory(
+      id: 'kaiser',
+      group: BudgetGroup.bills,
+      name: 'Kaiser dental and vision premium, family',
+      icon: CategoryIcon.bill,
+      amountCents: 41250,
+      dueDay: 28,
+    ),
+    PlanCategory(
+      id: 'car',
+      group: BudgetGroup.bills,
+      name: 'Car Payment',
+      icon: CategoryIcon.bill,
+      amountCents: 125000,
+      dueDay: 11,
+    ),
+    PlanCategory(
+      id: 'apple',
+      group: BudgetGroup.bills,
+      name: 'Apple',
+      icon: CategoryIcon.bill,
+      amountCents: 299,
+      dueDay: 4,
+    ),
+    for (final (i, name) in [
+      'Charging',
+      'Eat Out',
+      'Personal Care',
+      'Shopping',
+      'Misc',
+      'Gifts',
+      'Gym',
+      'Haircuts',
+      'Coffee',
+    ].indexed)
+      PlanCategory(
+        id: 'e$i',
+        group: BudgetGroup.expenses,
+        name: name,
+        icon: CategoryIcon.misc,
+        amountCents: 4000 + i * 1500,
+      ),
+  ],
+);
+
 /// Serves a fixed month and keeps what's added in memory, or fails like a
 /// dropped connection.
 class FixtureFinanceRepository implements FinanceRepository {
-  FixtureFinanceRepository(this.month, {this.failWith, this.saveFailsWith});
+  FixtureFinanceRepository(
+    this.month, {
+    this.plan,
+    this.failWith,
+    this.saveFailsWith,
+  });
 
   FinanceMonth month;
+
+  /// The plan the budget screen edits; by default, [month]'s categories.
+  BudgetPlan? plan;
+
+  /// What the last plan save sent.
+  List<PlanEdit>? savedEdits;
   String? failWith;
 
   /// Fails only saves, so a loaded screen can show a save error.
@@ -344,6 +451,40 @@ class FixtureFinanceRepository implements FinanceRepository {
           date: DateTime(date.year, date.month, date.day),
           note: note,
         ),
+      ],
+    );
+  }
+
+  @override
+  Future<BudgetPlan> loadPlan(DateTime month) async {
+    final failure = failWith;
+    if (failure != null) throw FinanceFailure(failure);
+    return plan ?? planOf(this.month);
+  }
+
+  @override
+  Future<void> savePlan(DateTime month, List<PlanEdit> edits) async {
+    final failure = saveFailsWith ?? failWith;
+    if (failure != null) throw FinanceFailure(failure);
+    savedEdits = edits;
+    final current = plan ?? planOf(this.month);
+    final byId = {for (final e in edits) ?e.category.id: e.category};
+    var added = 0;
+    plan = BudgetPlan(
+      month: month,
+      categories: [
+        for (final c in current.categories)
+          if (!(byId[c.id]?.removed ?? false)) byId[c.id] ?? c,
+        for (final e in edits)
+          if (e.category.id == null)
+            PlanCategory(
+              id: 'new${added++}',
+              group: e.category.group,
+              name: e.category.name,
+              icon: e.category.icon,
+              amountCents: e.category.amountCents,
+              dueDay: e.category.dueDay,
+            ),
       ],
     );
   }

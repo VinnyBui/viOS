@@ -31,6 +31,9 @@ colors:
   glow-blue: "#3B6BEB"
   glow-pink: "#D46BCF"
   glow-deep: "#5B3FD9"
+  chart-savings: "#3987E5"
+  chart-bills: "#C98500"
+  chart-debt: "#D55181"
 typography:
   display-total:
     fontFamily: "Geist"
@@ -336,6 +339,14 @@ Replaces the paper-and-band plan for screens that hold data; the owner picked it
 - **Cards:** 148px wide, a 40px colour tile with a white icon, the name in `title-medium`, one or two `body-small` lines, and a 3px bar for categories. The first card is always "All transactions". Over-limit shows as seal-red text and a full seal-red bar, not a stamp; the owner didn't want an "over" tag.
 - **Category colours:** expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender) and keep that colour everywhere; income uses the dark teal tile; bills, savings and debt use the lavender. These are identity colours, so the Signal Rule's teal and seal still mean only positive and over.
 - **Primary action:** a light FAB (ink with a ground-coloured +) bottom right, with the 0.97 press scale. On night screens the action colour is ink, because black vanishes on the ground.
+
+### Budget setup and the donut (shipped Oct 2026)
+The owner picked "Budget C" from the mockups on 25 Oct 2026. A night screen reached from Home's donut icon (or "Set up budget" when there's no budget yet).
+- **Overview:** back, then the month in a pill with previous and next arrows (the plan saves from that month on). A 280px donut of income by group, with "Left to assign" (or seal-red "Over-planned"), the amount, and "of $income" in the hole. Below it, one ledger row per group (Income first): a 12px colour key, the name, "39% of income", the total, and a chevron. Footer: a `body-small` note on what saving does, then the one ink action, "Save budget" or "Save 3 changes" (disabled with nothing to save).
+- **Group screen:** the group's name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the group total in the hole, category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done" and the note counts the changes waiting. Tapping a row opens a sheet with name, monthly amount and due day, plus Remove (outlined) and Done.
+- **Donut:** 22/240 stroke, a 3px ground gap between slices, slivers drawn as a hairline. Tapping a slice opens that group; the rows below do the same for anyone who can't hit a sliver. The ring is one image to screen readers ("Income by group: Savings $200.00, ...").
+- **Chart colours** (`ChartColors`): savings `#3987E5`, bills `#C98500`, expenses violet `#8A5CF6`, debt `#D55181`, unassigned `night-rule`, track `night-card`. Picked with the dataviz validator so neighbouring slices stay apart for colour-blind eyes on `night-ground`; the glow colours don't. A group's categories are lighter shades of its colour. These are chart identity colours: in the budget only, never for signals.
+- **Leaving with unsaved edits** (back, or another month) asks "Discard 3 changes?" — the one confirmation in the app, because it's the one place work can be lost.
 
 ### Login
 Built from the Paper "01 Login" artboard. The page is a white sheet (`PaperColors.sheet`) in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px radius) holding a white forward arrow (decorative, hidden from screen readers); the 88px wordmark; a short soft-ink `body-large` tagline. In the thumb zone: two caps-labelled fields, then the indigo Sign in button with its label on the left and a forward arrow on the right. Caps labels are `label-medium` bold with 1.4px tracking, drawn above an unfilled field that keeps the theme's single underline; they are visual only, and the field carries the name for screen readers. The Sign in label is bold.
