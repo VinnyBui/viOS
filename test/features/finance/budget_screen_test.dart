@@ -51,6 +51,7 @@ Future<FixtureFinanceRepository> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   String? failWith,
+  DateTime? today,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -65,7 +66,7 @@ Future<FixtureFinanceRepository> _pump(
     ProviderScope(
       overrides: [
         financeRepositoryProvider.overrideWithValue(repository),
-        todayProvider.overrideWithValue(fixtureToday),
+        todayProvider.overrideWithValue(today ?? fixtureToday),
       ],
       child: MaterialApp(
         theme: AppTheme.night(),
@@ -94,6 +95,9 @@ Future<FixtureFinanceRepository> _pump(
   await tester.pumpAndSettle();
   return repository;
 }
+
+IconButton _arrow(WidgetTester tester, IconData icon) =>
+    tester.widget<IconButton>(find.widgetWithIcon(IconButton, icon));
 
 Future<void> _tapRow(WidgetTester tester, String name) async {
   await tester.ensureVisible(find.text(name).last);
@@ -215,7 +219,7 @@ void main() {
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {
-    await _pump(tester, _sheet);
+    await _pump(tester, _sheet, today: DateTime(2027, 1, 10));
 
     await _tapRow(tester, 'Savings');
     await _tapRow(tester, 'Roth IRA');
@@ -236,7 +240,7 @@ void main() {
     expect(find.text('Save 1 change'), findsOneWidget);
 
     // Changing month asks too.
-    await tester.tap(find.byTooltip('Next month'));
+    await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
@@ -276,19 +280,28 @@ void main() {
     expect(find.text('Nothing in Income yet.'), findsOneWidget);
   });
 
-  testWidgets('starts on November 2026 and goes no earlier', (tester) async {
+  testWidgets('before November 2026 it shows November, with no way off it', (
+    tester,
+  ) async {
     await _pump(tester, _sheet);
     expect(find.text('November 2026'), findsOneWidget);
-    final back = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.chevron_left),
-    );
-    expect(back.onPressed, isNull);
+    expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
+    expect(_arrow(tester, Icons.chevron_right).onPressed, isNull);
+  });
 
-    await tester.tap(find.byTooltip('Next month'));
+  testWidgets('this month and earlier, never the future', (tester) async {
+    await _pump(tester, _sheet, today: DateTime(2027, 1, 10));
+    expect(find.text('January 2027'), findsOneWidget);
+    expect(_arrow(tester, Icons.chevron_right).onPressed, isNull);
+
+    await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
+    // The first budget month is as far back as it goes.
+    expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
+    expect(_arrow(tester, Icons.chevron_right).onPressed, isNotNull);
   });
 
   testWidgets('load error offers a retry', (tester) async {
@@ -317,6 +330,13 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    // The edit sheet's buttons keep their whole labels.
+    await _tapRow(tester, 'Apple');
+    expect(tester.takeException(), isNull);
+    expect(find.widgetWithText(TextButton, 'Remove'), findsOneWidget);
+    // The sheet's Done, over the group screen's.
+    expect(find.widgetWithText(FilledButton, 'Done'), findsNWidgets(2));
   });
 
   test('shares and ordinals', () {

@@ -63,6 +63,41 @@ void main() {
     expect(find.text('Pho Saigon'), findsOneWidget);
     expect(find.text(r'+$1,000.00'), findsOneWidget);
     expect(find.byTooltip('Add transaction'), findsOneWidget);
+    expect(find.text('Budget'), findsOneWidget);
+    expect(find.text('Analytics'), findsOneWidget);
+  });
+
+  testWidgets('holding + offers Split a bill; tapping outside closes it', (
+    tester,
+  ) async {
+    await _pump(tester, demoMonth);
+    expect(find.text('Split a bill'), findsNothing);
+
+    await tester.longPress(find.byTooltip('Add transaction'));
+    await tester.pumpAndSettle();
+    expect(find.text('Split a bill'), findsOneWidget);
+    expect(find.text('New entry'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
+
+    // Split isn't built yet, and says so.
+    await tester.tap(find.text('Split a bill'));
+    await tester.pumpAndSettle();
+    expect(find.text('Split a bill is coming soon.'), findsOneWidget);
+    expect(find.byTooltip('Add transaction'), findsOneWidget);
+
+    await tester.longPress(find.byTooltip('Add transaction'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(40, 300));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add transaction'), findsOneWidget);
+    expect(find.text('New entry').hitTestable(), findsNothing);
+  });
+
+  testWidgets('Analytics says it is coming soon', (tester) async {
+    await _pump(tester, demoMonth);
+    await tester.tap(find.text('Analytics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Analytics is coming soon.'), findsOneWidget);
   });
 
   testWidgets('worst case fits at 320dp and 200% text', (tester) async {

@@ -17,13 +17,46 @@ import 'category_style.dart';
 
 /// The month at a glance: what's left to spend, each expense category, and
 /// the latest transactions.
-class FinanceHomeScreen extends ConsumerWidget {
+class FinanceHomeScreen extends ConsumerStatefulWidget {
   const FinanceHomeScreen({super.key});
 
+  @override
+  ConsumerState<FinanceHomeScreen> createState() => _FinanceHomeScreenState();
+}
+
+class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   static const _recentCount = 5;
 
+  /// Holding the add button opens more ways to log.
+  bool _moreOpen = false;
+
+  void _openMore() {
+    if (_moreOpen) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _moreOpen = true);
+  }
+
+  void _closeMore() => setState(() => _moreOpen = false);
+
+  void _addEntry(String? category) {
+    _closeMore();
+    context.push(
+      Uri(
+        path: Routes.addTransaction,
+        queryParameters: {'category': ?category},
+      ).toString(),
+    );
+  }
+
+  void _comingSoon(String what) {
+    _closeMore();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$what is coming soon.')));
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
     final month = DateTime(today.year, today.month);
     final data = ref.watch(financeMonthProvider(month));
@@ -33,67 +66,293 @@ class FinanceHomeScreen extends ConsumerWidget {
       _ => null,
     };
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        floatingActionButton: data.hasValue && data.requireValue.hasBudget
-            ? PressScale(
-                child: FloatingActionButton(
-                  tooltip: 'Add transaction',
+    final canAdd = data.hasValue && data.requireValue.hasBudget;
+
+    return PopScope(
+      canPop: !_moreOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeMore();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          floatingActionButton: canAdd
+              ? _AddButton(
+                  open: _moreOpen,
                   // The new entry starts on the category being looked at.
-                  onPressed: () => context.push(
-                    Uri(
-                      path: Routes.addTransaction,
-                      queryParameters: {'category': ?filter},
-                    ).toString(),
+                  onTap: _moreOpen ? _closeMore : () => _addEntry(filter),
+                  onHold: _openMore,
+                )
+              : null,
+          // The glow stays put behind the status bar; content scrolls over it
+          // and is clipped below the bar so it never runs under the clock.
+          body: Stack(
+            children: [
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: GlowBackdrop(),
+              ),
+              SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _TopBar(month: month),
+                      switch (data) {
+                        AsyncValue(:final value?) => _MonthBody(
+                          month: value,
+                          today: today,
+                          recentCount: _recentCount,
+                          filter: filter,
+                          onFilter: ref
+                              .read(homeFilterProvider.notifier)
+                              .choose,
+                          onBudget: () => context.push(Routes.budget),
+                          onAnalytics: () => _comingSoon('Analytics'),
+                        ),
+                        AsyncValue(:final error?) => _ErrorBody(
+                          message: error is FinanceFailure
+                              ? error.message
+                              : "Couldn't load this month. Try again.",
+                          onRetry: () =>
+                              ref.invalidate(financeMonthProvider(month)),
+                        ),
+                        _ => const _LoadingBody(),
+                      },
+                      // Clears the floating add button and the system bar.
+                      SizedBox(
+                        height: 96 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                    ],
                   ),
-                  child: const Icon(Icons.add, size: 28),
-                ),
-              )
-            : null,
-        // The glow stays put behind the status bar; content scrolls over it
-        // and is clipped below the bar so it never runs under the clock.
-        body: Stack(
-          children: [
-            const Positioned(top: 0, left: 0, right: 0, child: GlowBackdrop()),
-            SafeArea(
-              bottom: false,
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _TopBar(month: month),
-                    switch (data) {
-                      AsyncValue(:final value?) => _MonthBody(
-                        month: value,
-                        today: today,
-                        recentCount: _recentCount,
-                        filter: filter,
-                        onFilter: ref.read(homeFilterProvider.notifier).choose,
-                      ),
-                      AsyncValue(:final error?) => _ErrorBody(
-                        message: error is FinanceFailure
-                            ? error.message
-                            : "Couldn't load this month. Try again.",
-                        onRetry: () =>
-                            ref.invalidate(financeMonthProvider(month)),
-                      ),
-                      _ => const _LoadingBody(),
-                    },
-                    // Clears the floating add button and the system bar.
-                    SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom),
-                  ],
                 ),
               ),
-            ),
-          ],
+              if (canAdd)
+                _MoreMenu(
+                  open: _moreOpen,
+                  onClose: _closeMore,
+                  onSplit: () => _comingSoon('Split a bill'),
+                  onEntry: () => _addEntry(filter),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The month in a pill, and sign out.
+/// Tap to log an entry; hold for more ways to log. Holding buzzes, and
+/// screen readers get the hold as a long-press action.
+class _AddButton extends StatelessWidget {
+  const _AddButton({
+    required this.open,
+    required this.onTap,
+    required this.onHold,
+  });
+
+  final bool open;
+  final VoidCallback onTap, onHold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      onLongPressHint: 'More ways to log',
+      onLongPress: open ? null : onHold,
+      child: GestureDetector(
+        onLongPress: open ? null : onHold,
+        child: PressScale(
+          // A tooltip would claim the long press for itself.
+          child: TooltipTheme(
+            data: const TooltipThemeData(
+              triggerMode: TooltipTriggerMode.manual,
+            ),
+            child: FloatingActionButton(
+              tooltip: open ? 'Close' : 'Add transaction',
+              onPressed: onTap,
+              child: AnimatedSwitcher(
+                duration: Motion.fast,
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: Icon(
+                  open ? Icons.close : Icons.add,
+                  key: ValueKey(open),
+                  size: open ? 24 : 28,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The ways to log behind a held add button, stacked above it over a dim
+/// scrim that closes them.
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu({
+    required this.open,
+    required this.onClose,
+    required this.onSplit,
+    required this.onEntry,
+  });
+
+  final bool open;
+  final VoidCallback onClose, onSplit, onEntry;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    // Just above the add button: 16 from the edge, 56 tall.
+    final bottom = MediaQuery.paddingOf(context).bottom + 16 + 56 + 16;
+
+    // Only there while open, so nothing hidden lingers for taps or screen
+    // readers; it still fades out on close.
+    return Positioned.fill(
+      child: AnimatedSwitcher(
+        duration: Motion.fast,
+        reverseDuration: Motion.exit,
+        switchInCurve: Motion.easeOut,
+        child: !open
+            ? const SizedBox.shrink()
+            : Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: onClose,
+                      child: ColoredBox(
+                        color: NightColors.ground.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 16,
+                    bottom: bottom,
+                    // Rises a few px as it fades in.
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: reduced ? 0 : 8, end: 0),
+                      duration: Motion.fast,
+                      curve: Motion.easeOut,
+                      builder: (context, dy, child) => Transform.translate(
+                        offset: Offset(0, dy),
+                        child: child,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _MenuButton(
+                            icon: Icons.call_split,
+                            label: 'Split a bill',
+                            onTap: onSplit,
+                          ),
+                          const SizedBox(height: 12),
+                          _MenuButton(
+                            icon: Icons.add,
+                            label: 'New entry',
+                            onTap: onEntry,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _MenuButton extends StatelessWidget {
+  const _MenuButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: NightColors.card,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: AppColors.ink),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A slim way into one of finance's tools.
+class _ToolPill extends StatelessWidget {
+  const _ToolPill({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(
+      child: Material(
+        color: NightColors.card,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.fromLTRB(14, 8, 18, 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: AppColors.ink),
+                const SizedBox(width: 8),
+                // Wraps rather than overflows at very large text.
+                Flexible(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The module (tap to switch, or sign out) and the month.
 class _TopBar extends ConsumerWidget {
   const _TopBar({required this.month});
 
@@ -108,42 +367,120 @@ class _TopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 12, 0),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 8, 24, 0),
+      // Side by side when they fit; at very large text the month drops
+      // under the title instead of being cut.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
         children: [
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              // A dark wash, not a light one: the pill sits on the brightest
-              // part of the glow, and ink needs the contrast there.
-              decoration: BoxDecoration(
-                color: NightColors.ground.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(9999),
-              ),
-              child: Text(
-                '${_months[month.month - 1]} ${month.year}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
+          Semantics(
+            button: true,
+            label: 'Finance, switch module',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: () => _showModules(context, ref),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Finance',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.expand_more, color: Colors.white),
+                  ],
                 ),
               ),
             ),
           ),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Budget',
-            color: AppColors.ink,
-            icon: const Icon(Icons.donut_large),
-            onPressed: () => context.push(Routes.budget),
-          ),
-          IconButton(
-            tooltip: 'Sign out',
-            color: AppColors.ink,
-            icon: const Icon(Icons.logout),
-            // The router redirect sends us to login once the session clears.
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+          Container(
+            margin: const EdgeInsets.only(left: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            // A dark wash, not a light one: the pill sits on the brightest
+            // part of the glow, and ink needs the contrast there.
+            decoration: BoxDecoration(
+              color: NightColors.ground.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(9999),
+            ),
+            child: Text(
+              '${_months[month.month - 1]} ${month.year}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Every module, to switch between. Only Finance exists so far; sign out
+  /// waits at the bottom until there's a settings page for it.
+  void _showModules(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: NightColors.card,
+      showDragHandle: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Modules', style: theme.textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.account_balance_wallet_outlined),
+                  title: const Text('Finance'),
+                  trailing: const Icon(Icons.check, color: AppColors.teal),
+                  selected: true,
+                  selectedColor: AppColors.ink,
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+                Text(
+                  'Gym, runs and the rest will show up here.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                const Divider(height: 1),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.inkSoft,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 48),
+                    ),
+                    icon: const Icon(Icons.logout, size: 20),
+                    label: const Text('Sign out'),
+                    // The router redirect sends us to login once the
+                    // session clears.
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      ref.read(authRepositoryProvider).signOut();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -155,6 +492,8 @@ class _MonthBody extends StatelessWidget {
     required this.recentCount,
     required this.filter,
     required this.onFilter,
+    required this.onBudget,
+    required this.onAnalytics,
   });
 
   final FinanceMonth month;
@@ -164,6 +503,7 @@ class _MonthBody extends StatelessWidget {
   /// The category Recent is narrowed to; null shows everything.
   final String? filter;
   final ValueChanged<String?> onFilter;
+  final VoidCallback onBudget, onAnalytics;
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +549,23 @@ class _MonthBody extends StatelessWidget {
                   color: NightColors.note,
                   fontWeight: FontWeight.w500,
                 ),
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _ToolPill(
+                    icon: Icons.donut_large,
+                    label: 'Budget',
+                    onTap: onBudget,
+                  ),
+                  _ToolPill(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'Analytics',
+                    onTap: onAnalytics,
+                  ),
+                ],
               ),
             ],
           ),
