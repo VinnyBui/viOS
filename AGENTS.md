@@ -61,24 +61,25 @@ flutter run -t dev/break_ui_login.dart              # login worst-case harness
 - Schema changes go in `supabase/migrations/` as SQL (`supabase migration new <name>`). Never hand-edit the schema in the dashboard.
 
 ### UI
-- Follow `DESIGN.md`. In short: two kinds of screen. Shell screens (settings) are full #231942 indigo with `AppTheme.dark()`; login is a plain white sheet in `AppTheme.paper()`; screens that hold data (finance, gym, runs) are kakeibo paper under an indigo band with `AppTheme.paper()`, applied per route in `app_router.dart`. Shippori Mincho for headings, Zen Kaku Gothic New for everything else. One primary action per screen: black on indigo, indigo on paper. Gold is an accent (cursor, selection, highlights), never a button fill. Seal red for errors and over-limit, teal for income and positive change.
-- Use `Theme.of(context)` colours (or `AppColors` / `PaperColors`), the `TextTheme` roles and `Motion` tokens. No raw hex, ad-hoc font sizes or one-off durations in screens.
+- Follow `DESIGN.md`. In short: screens that hold data (finance, later gym and runs) are night screens, near-black indigo under a coloured glow, with `AppTheme.night()`; login is a plain white sheet with `AppTheme.paper()`. Both are applied per route in `app_router.dart`. Playfair Display for titles, Geist for everything else and every number. One primary action per screen, in ink on night. Gold is only the cursor and selection. Seal red for errors and over-limit, teal for income and positive change.
+- Use `Theme.of(context)` colours (or `NightColors` / `ChartColors` / `AppColors`), the `TextTheme` roles and `Motion` tokens. No raw hex, ad-hoc font sizes or one-off durations in screens.
 - Amounts use the bundled fonts' tabular digits; never truncate numbers.
 - Respect reduced motion (`Motion.reduced(context)`): keep fades, drop movement.
 - Error messages say what happened and what to do. Never show raw server or developer text.
 
 ### Design tools
 - **Mobbin MCP:** inspiration from real apps. Save picks to a collection per module.
-- **Paper MCP** (file "viOS"): mockups. A Foundations page (colours, type) plus one page per module. Colours, fonts, spacing and radii are Paper tokens mirrored from `DESIGN.md`; use them, not raw hex.
+- **claude.ai Artifacts:** mockups, in the Design canvas "viOS Finance mockups" (https://claude.ai/artifact/MAvA5rWRnTQoM1PVRq8191; one canvas per module as modules arrive). One artboard per version, phone-sized (390×844), built from `DESIGN.md` values; make it interactive when a gesture or flow needs trying. Paper MCP is no longer used.
 - **`impeccable`:** brief, critique, audit, `DESIGN.md`.
 - **Emil's skills:** `emil-design-eng` (polish), `break-ui` (worst-case data), `prototype` (compare how motion or gestures feel), `animate` / `review-animations` (motion), `apple-design` (gestures, sheets).
 - **`dataviz`:** any chart, total tile or breakdown.
 
-### Paper conventions
-- Artboard names carry a status: `· Draft` (mocked), `· Approved` (owner picked it), `· Shipped Mon YYYY` (in the app).
-- Finals sit in the top row of the module page; alternatives stay below it. Don't delete them.
-- Paper is the source of truth until a screen ships; after that the app is. When a shipped screen changes visibly, update its frame or note the date.
-- New colours or type start in `DESIGN.md`, then go into the Paper tokens and the Flutter theme.
+### Mockup conventions
+- Artboard titles carry a status: `· Draft` (mocked), `· Approved` (owner picked it), `· Shipped Mon YYYY` (in the app).
+- Each round of options gets its own titled row on the canvas. Don't delete alternatives.
+- The owner edits the canvas too: re-read a file before changing it, and keep their edits.
+- The mock is the source of truth until a screen ships; after that the app is.
+- New colours or type start in `DESIGN.md`, then go into the Flutter theme.
 
 ### UI changes: required workflow
 Report what each step found before calling the change done.
@@ -87,16 +88,16 @@ Report what each step found before calling the change done.
 1. **Ask** the owner what they want to see, one question at a time.
 2. **Research** 5–10 Mobbin screens that solve the same problem.
 3. **Brief with `impeccable`,** following `DESIGN.md`.
-4. **Mock 2–3 versions** on the module's Paper page as `· Draft`, with realistic and worst-case-ish data.
+4. **Mock 2–3 versions** on the module's canvas as `· Draft`, with realistic and worst-case-ish data.
 5. **Owner picks one;** `impeccable` critiques it and the mock is fixed. Rename it `· Approved`.
 6. **Prototype** with `prototype` only if motion or gestures need to be felt. Throw it away after.
-7. **Build** in Flutter from the Paper design (`get_jsx` / `get_computed_styles` for values, never screenshots), using theme tokens. Charts follow `dataviz`.
+7. **Build** in Flutter from the approved mock, reading its values from the artboard's source (never from a screenshot) and mapping them to theme tokens. Charts follow `dataviz`.
 8. **Polish with `emil-design-eng`;** if there is motion, build it with `animate` and check it with `review-animations`.
 9. **Harden:** `break-ui` (worst-case data, empty and error states, 320dp width, 200% text; keep the fixtures or tests), then `impeccable audit`. Fix what they flag.
-10. **Verify on the emulator:** screenshot with `adb exec-out screencap -p > shot.png`, check 130% font with `adb shell settings put system font_scale 1.3` (restore `1.0` after), run Accessibility Scanner and a TalkBack pass, and Flutter DevTools if anything stutters.
-11. **Close out:** rename the Paper frame `· Shipped Mon YYYY` and update `DESIGN.md` if the screen added a pattern.
+10. **Verify on a device:** the owner's phone over wireless adb (`flutter run -d <device>`; it's already signed with the same debug key, so it updates in place), or the emulator. Screenshot with `adb exec-out screencap -p > shot.png`, check 130% font with `adb shell settings put system font_scale 1.3` (restore `1.0` after), run Accessibility Scanner and a TalkBack pass, and Flutter DevTools if anything stutters.
+11. **Close out:** rename the artboard `· Shipped Mon YYYY` and update `DESIGN.md` if the screen added a pattern.
 
-**Small tweaks** (spacing, colour, copy, one widget on an existing screen): steps 8 and 10, then update the shipped Paper frame if the change is visible.
+**Small tweaks** (spacing, colour, copy, one widget on an existing screen): steps 8 and 10, then update the shipped artboard if the change is visible.
 
 Also run `impeccable audit` across the app before building a release APK.
 
