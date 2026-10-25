@@ -23,11 +23,49 @@ final budgetPlanProvider = FutureProvider.autoDispose
       (ref, month) => ref.watch(financeRepositoryProvider).loadPlan(month),
     );
 
-/// The category Home's card row is filtered to; null is "All transactions".
+/// What Home's card row is filtered to; null is "All transactions".
 /// Kept for as long as the app is open.
-final homeFilterProvider = NotifierProvider<CategoryChoice, String?>(
-  CategoryChoice.new,
+final homeFilterProvider = NotifierProvider<HomeFilterChoice, HomeFilter?>(
+  HomeFilterChoice.new,
 );
+
+/// One of Home's cards: a single expense category, or a whole group.
+sealed class HomeFilter {
+  const HomeFilter();
+}
+
+final class CategoryFilter extends HomeFilter {
+  const CategoryFilter(this.categoryId);
+
+  final String categoryId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CategoryFilter && other.categoryId == categoryId;
+
+  @override
+  int get hashCode => categoryId.hashCode;
+}
+
+final class GroupFilter extends HomeFilter {
+  const GroupFilter(this.group);
+
+  final BudgetGroup group;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GroupFilter && other.group == group;
+
+  @override
+  int get hashCode => group.hashCode;
+}
+
+class HomeFilterChoice extends Notifier<HomeFilter?> {
+  @override
+  HomeFilter? build() => null;
+
+  void choose(HomeFilter? filter) => state = filter;
+}
 
 /// The category of the last entry saved in this session, so the next entry
 /// starts on it.

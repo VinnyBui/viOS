@@ -89,8 +89,23 @@ class FinanceMonth {
 
   int spentCents(String categoryId) => _spent[categoryId] ?? 0;
 
-  List<Category> get expenses =>
-      categories.where((c) => c.group == BudgetGroup.expenses).toList();
+  List<Category> inGroup(BudgetGroup group) =>
+      categories.where((c) => c.group == group).toList();
+
+  List<Category> get expenses => inGroup(BudgetGroup.expenses);
+
+  /// What [group] plans for this month.
+  int plannedCents(BudgetGroup group) =>
+      inGroup(group).fold(0, (s, c) => s + c.budgetCents);
+
+  /// What has gone to (or, for income, come in from) [group] so far.
+  int loggedCents(BudgetGroup group) =>
+      inGroup(group).fold(0, (s, c) => s + spentCents(c.id));
+
+  /// [group]'s categories that haven't reached their plan yet: bills still
+  /// due, savings still to make.
+  List<Category> unpaid(BudgetGroup group) =>
+      inGroup(group).where((c) => spentCents(c.id) < c.budgetCents).toList();
 
   /// No expense categories means there's no budget to spend against yet.
   bool get hasBudget => expenses.isNotEmpty;

@@ -231,7 +231,7 @@ Violet `#8A5CF6`, blue `#3B6BEB`, pink `#D46BCF` and deep violet `#5B3FD9`, draw
 - **Gold** (`gold` #F2C66D): an accent only. The text cursor, selection handles and the 30% selection wash. Never a button fill.
 
 ### Identity colours
-- **Category tiles** (home): expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender); income uses dark teal `#1B6F63`; bills, savings and debt use the outline lavender.
+- **Category tiles** (home): expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender); income uses dark teal `#1B6F63`; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
 - **Chart colours** (`ChartColors`, budget only): savings `#3987E5`, bills `#C98500`, expenses violet `#8A5CF6`, debt `#D55181`; unassigned `night-rule`; empty track `night-card`. Picked with the dataviz validator so neighbouring slices stay apart for colour-blind eyes on `night-ground`. A group's categories are lighter shades of its colour.
 
 ### Login sheet
@@ -310,7 +310,9 @@ Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px
 No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance now; gym, runs and the rest later; sign out at the bottom), and the month pill sits on the right. Inner screens: a back arrow on the left and the month pill in the middle.
 
 ### Home (finance, shipped Oct 2026)
-Klarna layout, top to bottom: the top bar; "Left to spend" (or "Over budget"); the big total in `display-total` (seal red when negative); one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track."); the tool pills; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); then "Recent".
+Klarna layout, top to bottom: the top bar; "Left to spend" (or "Over budget"); the big total in `display-total` (seal red when negative); one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track."); the tool pills; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
+- **Past the plan:** bills that go past their plan read "$X over" in seal red with a seal-red bar; savings, debt and income that go past it read "$X extra" in teal, because paying or saving more is good news. Income's progress line and bar are always teal.
+- **Group filter:** tapping a group card titles Recent with the group ("Bills · $522.99 paid this month · 1 still due") and lists what's still due first: an outlined tile in the group colour, "Not paid yet" (or "$X of $Y paid"), and "$X due" in soft ink. Paid entries follow. The + then starts on the first one still due.
 - **Hold the + for more:** a tap opens New entry; holding (medium haptic) dims Home and stacks **Split a bill** and **New entry** above the button as `night-card` rows (14px, 48px tall), while the + turns into ×. Tap outside, × or back closes it. Screen readers get it as the button's long-press action ("More ways to log"). The menu only exists while open.
 - **No budget yet:** a `headline-medium` line, a soft explanation and a "Set up budget" button.
 
