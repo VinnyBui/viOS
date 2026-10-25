@@ -318,6 +318,7 @@ const _dueDays = {
 /// [month]'s categories as the budget screen edits them.
 BudgetPlan planOf(FinanceMonth month) => BudgetPlan(
   month: month.month,
+  firstMonth: month.categories.isEmpty ? null : month.month,
   categories: [
     for (final c in month.categories)
       PlanCategory(
@@ -334,6 +335,7 @@ BudgetPlan planOf(FinanceMonth month) => BudgetPlan(
 /// More planned than comes in, long names, big amounts, a crowded group.
 final worstPlan = BudgetPlan(
   month: _october,
+  firstMonth: _october,
   categories: [
     PlanCategory(
       id: 'pay',
@@ -472,6 +474,10 @@ class FixtureFinanceRepository implements FinanceRepository {
     var added = 0;
     plan = BudgetPlan(
       month: month,
+      firstMonth: switch (current.firstMonth) {
+        final first? when first.isBefore(month) => first,
+        _ => month,
+      },
       categories: [
         for (final c in current.categories)
           if (!(byId[c.id]?.removed ?? false)) byId[c.id] ?? c,

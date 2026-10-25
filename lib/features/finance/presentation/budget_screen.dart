@@ -22,20 +22,15 @@ import 'add_transaction_screen.dart' show groupName;
 class BudgetScreen extends ConsumerStatefulWidget {
   const BudgetScreen({super.key});
 
-  /// The first month the owner budgets in the app; earlier months can't
-  /// be picked. Later months can't either, past the current one.
-  static final firstMonth = DateTime(2026, 11);
-
   @override
   ConsumerState<BudgetScreen> createState() => _BudgetScreenState();
 }
 
 class _BudgetScreenState extends ConsumerState<BudgetScreen> {
+  /// The month shown. It starts on the current month and can go back to the
+  /// first month with a budget, never forward past the current one.
   late DateTime _month;
-
-  /// The latest month that can be picked: this month, or the first budget
-  /// month while that's still ahead.
-  late final DateTime _lastMonth;
+  late final DateTime _thisMonth;
 
   /// The plan as loaded, and the owner's edits on top of it.
   BudgetPlan? _saved, _draft;
@@ -50,10 +45,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   void initState() {
     super.initState();
     final today = ref.read(todayProvider);
-    final current = DateTime(today.year, today.month);
-    _month = _lastMonth = current.isBefore(BudgetScreen.firstMonth)
-        ? BudgetScreen.firstMonth
-        : current;
+    _month = _thisMonth = DateTime(today.year, today.month);
   }
 
   int get _changes => switch ((_saved, _draft)) {
@@ -66,6 +58,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     setState(() {
       _draft = BudgetPlan(
         month: draft.month,
+        firstMonth: draft.firstMonth,
         categories: change(draft.categories),
       );
       _saveError = null;
@@ -220,8 +213,11 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       backLabel: group == null ? 'Back' : 'Back to budget',
                       onBack: _back,
                       onMonth: _saving ? null : _changeMonth,
-                      canGoBack: _month.isAfter(BudgetScreen.firstMonth),
-                      canGoForward: _month.isBefore(_lastMonth),
+                      canGoBack: switch (draft?.firstMonth) {
+                        final first? => _month.isAfter(first),
+                        null => false,
+                      },
+                      canGoForward: _month.isBefore(_thisMonth),
                     ),
                     Expanded(
                       child: switch (data) {
