@@ -309,4 +309,81 @@ void main() {
       'Yesterday, Sat 31',
     );
   });
+
+  group('typed dates', () {
+    TextEditingValue type(String old, String next) =>
+        DateDigitsFormatter().formatEditUpdate(
+          TextEditingValue(
+            text: old,
+            selection: TextSelection.collapsed(offset: old.length),
+          ),
+          TextEditingValue(
+            text: next,
+            selection: TextSelection.collapsed(offset: next.length),
+          ),
+        );
+
+    test('slashes go in as digits are typed', () {
+      expect(type('', '01012001').text, '01/01/2001');
+      expect(type('01', '010').text, '01/0');
+      expect(type('01/01/2001', '01/01/20019').text, '01/01/2001');
+      expect(type('', '1a2').text, '12');
+    });
+
+    test('deleting a slash takes the digit before it', () {
+      final v = DateDigitsFormatter().formatEditUpdate(
+        const TextEditingValue(
+          text: '01/0',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+        const TextEditingValue(
+          text: '010',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+      expect(v.text, '00');
+      expect(v.selection.baseOffset, 1);
+    });
+
+    test('only whole, real dates parse', () {
+      expect(parseTypedDate('01/31/2026'), DateTime(2026, 1, 31));
+      expect(parseTypedDate('02/30/2026'), isNull);
+      expect(parseTypedDate('13/01/2026'), isNull);
+      expect(parseTypedDate('01/01/20'), isNull);
+      expect(formatTypedDate(DateTime(2026, 3, 4)), '03/04/2026');
+    });
+  });
+
+  testWidgets('a typed date gets its slashes and is saved', (tester) async {
+    final repository = await _pump(tester);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Date, ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '10202026');
+    await tester.pump();
+    expect(find.text('10/20/2026'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tue 20 Oct'), findsOneWidget);
+
+    await _type(tester, '5');
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+    expect(repository.month.transactions.single.date, DateTime(2026, 10, 20));
+  });
+
+  testWidgets('a typed date past the range says what to do', (tester) async {
+    await _pump(tester);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Date, ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '01012001');
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    expect(find.textContaining('Pick a day from'), findsOneWidget);
+  });
 }
