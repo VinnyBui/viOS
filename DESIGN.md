@@ -1,28 +1,7 @@
 ---
 name: viOS
-description: A personal life tracker kept like a household ledger: indigo shell screens, kakeibo paper for the ledger screens.
+description: A personal life tracker on night screens. Near-black indigo under a coloured glow for anything that holds data, a white sheet for login.
 colors:
-  ground: "#231942"
-  band: "#171030"
-  page: "#2C2152"
-  rule: "#3A2E66"
-  outline: "#7A6EB5"
-  ink: "#F4F1FF"
-  ink-soft: "#B9B2D6"
-  ink-muted: "#9A91C2"
-  gold: "#F2C66D"
-  black: "#000000"
-  seal: "#FF97A0"
-  teal: "#7FD6C9"
-  paper-ground: "#E9ECF4"
-  paper-sheet: "#FFFFFF"
-  paper-rule: "#DDE1EC"
-  paper-outline: "#8C86A8"
-  paper-ink: "#231942"
-  paper-ink-soft: "#5E5880"
-  paper-ink-muted: "#66617F"
-  paper-seal: "#B92D37"
-  paper-teal: "#1B6F63"
   night-ground: "#120C26"
   night-card: "#1E1640"
   night-rule: "#2C2152"
@@ -34,6 +13,22 @@ colors:
   chart-savings: "#3987E5"
   chart-bills: "#C98500"
   chart-debt: "#D55181"
+  ink: "#F4F1FF"
+  ink-soft: "#B9B2D6"
+  ink-muted: "#9A91C2"
+  outline: "#7A6EB5"
+  gold: "#F2C66D"
+  seal: "#FF97A0"
+  teal: "#7FD6C9"
+  indigo: "#231942"
+  sheet: "#FFFFFF"
+  sheet-ground: "#E9ECF4"
+  sheet-rule: "#DDE1EC"
+  sheet-outline: "#8C86A8"
+  sheet-ink-soft: "#5E5880"
+  sheet-ink-muted: "#66617F"
+  sheet-seal: "#B92D37"
+  sheet-teal: "#1B6F63"
 typography:
   display-total:
     fontFamily: "Geist"
@@ -134,8 +129,8 @@ typography:
     lineHeight: 1.45
     letterSpacing: "0.5px"
 rounded:
-  ledger: "14px"
-  seal: "9999px"
+  base: "14px"
+  pill: "9999px"
 spacing:
   xs: "8px"
   sm: "12px"
@@ -145,232 +140,210 @@ spacing:
   xxl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.black}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.night-ground}"
     typography: "{typography.title-medium}"
-    rounded: "{rounded.ledger}"
+    rounded: "{rounded.base}"
     height: "56px"
   button-primary-disabled:
-    backgroundColor: "{colors.rule}"
+    backgroundColor: "{colors.night-rule}"
     textColor: "{colors.ink-muted}"
   button-outlined:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.title-medium}"
-    rounded: "{rounded.ledger}"
+    rounded: "{rounded.base}"
     height: "56px"
   button-text:
     textColor: "{colors.ink}"
     typography: "{typography.label-large}"
   fab:
-    backgroundColor: "{colors.black}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.night-ground}"
+    rounded: "{rounded.base}"
+    size: "56px"
+  card:
+    backgroundColor: "{colors.night-card}"
+    rounded: "{rounded.base}"
+    padding: "16px"
+  pill:
+    backgroundColor: "{colors.night-card}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.ledger}"
-  input-ledger:
-    backgroundColor: "{colors.page}"
+    typography: "{typography.label-large}"
+    rounded: "{rounded.pill}"
+    height: "48px"
+  input:
+    backgroundColor: "{colors.night-card}"
     textColor: "{colors.ink}"
     typography: "{typography.body-large}"
-    rounded: "{rounded.ledger}"
+    rounded: "{rounded.base}"
     padding: "18px 16px"
-  app-bar:
-    backgroundColor: "{colors.band}"
-    textColor: "{colors.ink}"
-    typography: "{typography.headline-small}"
-    height: "72px"
   list-row:
     textColor: "{colors.ink}"
     typography: "{typography.body-large}"
-    padding: "12px 16px"
-  navigation-bar:
-    backgroundColor: "{colors.band}"
-    textColor: "{colors.ink-soft}"
-    typography: "{typography.label-medium}"
+    padding: "12px 0"
   snackbar:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.ground}"
+    textColor: "{colors.night-ground}"
     typography: "{typography.body-medium}"
-  ledger-seal:
-    backgroundColor: "transparent"
-    textColor: "{colors.seal}"
-    rounded: "{rounded.seal}"
-    size: "36px"
 ---
 
 # Design System: viOS
 
 ## Overview
 
-**Creative North Star: "Indigo Ledger"**
+**Creative North Star: "Night, with a glow"**
 
-viOS is a household ledger, modelled on the Japanese kakeibo. Screens that hold data are now night screens under a coloured glow (see Night screens and the glow, which supersedes the paper-and-band description for those screens). The original description follows. It has two kinds of screen. **Shell screens** (settings) stand on the full deep indigo ground: `AppTheme.dark()`. **Ledger screens** that hold data (finance, and later gym and runs) are the kakeibo page: pale indigo-washed paper under an indigo band with rounded lower corners, with white sheets for anything you write on: `AppTheme.paper()`, applied per route in the router. Neither follows the system light/dark setting. **Login** is the paper world's blank sheet: plain white in the paper theme, with no band (see Login below). Structure comes from the ledger itself rather than from cards: a header band, a sheet or page for anything you write on, hairline rules between rows, and a red seal stamped on whatever has gone past its limit.
+viOS is one person's tracker for money first, then gym, runs and the rest of the day. Every screen that holds data is a **night screen**: near-black indigo with a soft violet, blue and pink glow across the very top, the one colourful moment on the page. Content sits on it as quiet cards and hairline-ruled rows. **Login** is the one exception: a plain white sheet. The owner picked the night direction on 24 Oct 2026, inspired by Partiful's home and Klarna's payments screen; it replaced an earlier indigo-and-paper idea.
 
-The page is quiet and typographic. A Playfair Display serif carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts align in columns. Colour is spent sparingly: ink and lavender greys do almost all the work, black marks the single primary action on indigo screens with gold as a quiet accent, teal means income or a positive state, and seal red means over-limit or error.
+The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: ink and lavender greys do most of the work, teal means income or good news, seal red means over-limit or error, and the glow and chart colours are identity, never signals.
 
-Density is phone-first and thumb-led: generous 24px side margins, the primary action and inputs pushed into the lower third, and the headline region left open above. The world explicitly refuses the grey Material card stack with an indigo accent; depth is tonal, never shadowed.
+Density is phone-first and thumb-led: 24px side margins, the main action bottom right or in the bottom third, the headline number left open above. Depth is tonal, never shadowed.
 
-**Key Characteristics:**
-- Two surfaces: full indigo (#231942) for shell screens, kakeibo paper under an indigo band for ledger screens, and a plain white sheet for login. Indigo always marks the brand: the ground, the band, or login's tile and button.
-- Ledger structure: band, page, rule, seal instead of cards and shadows.
-- Serif for titles and the wordmark, sans for reading and all figures; tabular digits.
-- One primary action per screen in the action colour: black on indigo, indigo on paper. Gold is an accent.
-- One corner radius (14px) for every rounded surface; fields open at the top and close on a single underline.
+**Key characteristics:**
+- Night screens (`AppTheme.night()`) for anything with data; a white sheet (`AppTheme.paper()`) for login. Applied per route in `app_router.dart`. Neither follows the system light/dark setting.
+- A big number up top, one plain-language line under it, then cards and rows.
+- Serif for titles, sans for reading and every figure; tabular digits.
+- One primary action per screen, in ink (light) on night.
+- Two shapes: 14px rounded corners for cards, buttons and sheets; full pills for the month and tool pills.
 - Short, strong ease-out motion that drops movement (keeps fades) under reduced motion.
 
 ## Colors
 
-A cool, blue-violet indigo family with one warm accent and two semantic signals.
+A cool blue-violet family on near-black, two signals, and a separate set of identity colours.
 
-### Primary
-- **Ledger Ink** (`ink`): the Material `primary` and every default foreground: body text, titles, focused field rules, text and outlined buttons, progress indicators, selected tabs and date cells. Ink, not gold, is primary so that any un-themed component falls back to ink. 14.6:1 on ground.
+### Night (every data screen)
+- **Night Ground** (`night-ground` #120C26): the scaffold.
+- **Night Card** (`night-card` #1E1640): cards, tiles, pills, sheets, fields, menu rows; anything lifted off the ground.
+- **Night Rule** (`night-rule` #2C2152): hairlines between rows, progress tracks, the lifted "All transactions" card, the unassigned donut slice.
+- **Night Note** (`night-note` #C9B8FF): the one plain-language line under a headline number.
+- **Ink** (`ink` #F4F1FF): text, titles, icons, and the primary action's fill (with a `night-ground` label). Headline numbers on the glow use pure white.
+- **Soft Ink** (`ink-soft` #B9B2D6): subtitles, small text, idle icons, chevrons.
+- **Muted Ink** (`ink-muted` #9A91C2): hints and disabled text only.
+- **Outline** (`outline` #7A6EB5): resting field underlines and outlined-button borders.
 
-### Secondary
-- **Night Black** (`black`): the single primary action on an indigo screen (the filled button or the FAB), with an ink label (20:1).
-- **Lamplight Gold** (`gold`): the accent. The text cursor, selection handles and 30% selection wash, plus small highlights and marks of attention. Never a button fill.
+### The glow
+Violet `#8A5CF6`, blue `#3B6BEB`, pink `#D46BCF` and deep violet `#5B3FD9`, drawn as radial gradients behind the status bar and melting into the ground by about 300px (`GlowBackdrop`). It stays put while content scrolls over it.
 
-### Tertiary
-- **Credit Teal** (`teal`): income, positive change, and the "on" state of switches, checkboxes, radios, sliders, and today's date.
-- **Seal Red** (`seal`): over-limit and errors only: error text, error field rules, the inline sign-in error, and the Ledger Seal. 5.2:1 on ground, 4.6:1 on page.
+### Signals
+- **Teal** (`teal` #7FD6C9): income, positive change, and "on" states (switches, checkboxes, today's date).
+- **Seal Red** (`seal` #FF97A0): over-limit and errors only. Over-budget totals, error text, the inline error row.
+- **Gold** (`gold` #F2C66D): an accent only. The text cursor, selection handles and the 30% selection wash. Never a button fill.
 
-### Neutral
-- **Night Indigo** (`ground`): the scaffold and Material `surface`; the brand colour and the ground of every shell screen.
-- **Header Band** (`band`): the deeper strip behind app bars, the navigation bar and date-picker headers.
-- **Ledger Page** (`page`): the lifted fill of inputs, the navigation indicator, the date-picker body, inactive tracks; anything written on.
-- **Hairline Rule** (`rule`): dividers between ledger rows, disabled field rules and disabled button fill.
-- **Field Outline** (`outline`): resting rules on interactive fields, outlined-button and checkbox borders, switch track outline. 3.3:1 on page.
-- **Soft Ink** (`ink-soft`): secondary text (`onSurfaceVariant`), subtitles, small body text, labels, idle icons and field labels. 8.1:1 on ground, 7.2:1 on page.
-- **Muted Ink** (`ink-muted`): hint text and disabled button text only. 5.0:1 on page.
+### Identity colours
+- **Category tiles** (home): expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender); income uses dark teal `#1B6F63`; bills, savings and debt use the outline lavender.
+- **Chart colours** (`ChartColors`, budget only): savings `#3987E5`, bills `#C98500`, expenses violet `#8A5CF6`, debt `#D55181`; unassigned `night-rule`; empty track `night-card`. Picked with the dataviz validator so neighbouring slices stay apart for colour-blind eyes on `night-ground`. A group's categories are lighter shades of its colour.
 
-### Paper (ledger screens)
-The kakeibo page. Ink is the brand indigo; signals are darkened to stay readable on paper.
-- **Paper** (`paper-ground` #E9ECF4): the scaffold of ledger screens.
-- **Sheet** (`paper-sheet` #FFFFFF): lists, inputs, anything written on. Replaces `page`.
-- **Band**: the brand indigo (#231942) with ink text and icons, rounded 28px at the bottom corners.
-- **Paper Ink** (`paper-ink` #231942): text, primary, and the one primary action (indigo filled button or FAB, light label). 13.8:1 on paper.
-- **Soft / Muted Ink** (`paper-ink-soft` #5E5880, 5.6:1 on paper; `paper-ink-muted` #66617F, 5.2:1 on sheet).
-- **Seal / Teal** (`paper-seal` #B92D37, `paper-teal` #1B6F63): the same meanings, darker for paper.
-- **Rule / Outline** (`paper-rule` #DDE1EC, `paper-outline` #8C86A8, 3.5:1 on sheet).
+### Login sheet
+The paper theme, used only by login: white sheet (`sheet`), the brand indigo (`indigo` #231942) as ink, the Sign in button and the tile, soft and muted ink (`sheet-ink-soft` #5E5880, `sheet-ink-muted` #66617F), and darker signals so they read on white (`sheet-seal` #B92D37, `sheet-teal` #1B6F63).
 
-### Named Rules
-**The One Action Rule.** One primary action per screen (a filled button or a FAB) in the action colour: black on indigo screens, indigo on paper screens. Every other control draws in ink, teal or the page colour.
+Night is also the app's default theme, so new screens (settings included) start as night screens unless decided otherwise.
 
-**The Gold Accent Rule.** Gold is an accent on indigo screens: cursor, selection, small highlights. It never fills a button, and never appears on paper, where it falls to 1.4:1.
+### Named rules
+**The One Action Rule.** One primary action per screen: the ink FAB or a full-width ink button on night (indigo on the login sheet). Everything else is a pill, an outlined or text button, or a row.
 
-**The Surfaces Rule.** Shell screens (settings, anything without data) are full indigo. Screens that hold data are night screens: near-black indigo under the glow (see Night screens). Login is the one plain white sheet. Never add another surface, a neutral grey ground, or follow the system light/dark setting.
+**The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (tiles, glow, chart) never stand in for them.
 
-**The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is used decoratively.
+**The Gold Rule.** Gold is the cursor and selection, nothing else.
 
 ## Typography
 
-**Display Font:** Playfair Display (Google Fonts static instances, weights 700 and 800)
-**Body Font:** Geist (Google Fonts static instances, weights 400, 500, 600, 700; tabular digits switched on in the theme)
+**Display font:** Playfair Display (static instances, weights 700 and 800)
+**Body font:** Geist (static instances, 400, 500, 600, 700; tabular digits switched on in the theme)
 
-**Character:** A high-contrast Playfair serif gives headings a fancier, editorial voice; Geist is a tight, modern sans that keeps entry and numbers crisp. Geist sets its own tight tracking in every role (Material's loose defaults read as stock Android); the owner chose this pair on 24 Oct 2026 over Zen Kaku Gothic and Shippori Mincho. Sizes stay on the Material 3 scale (logical px, scaled by the system font-size setting), so only family, weight, tracking and colour are customised.
+**Character:** a high-contrast serif gives titles an editorial voice; Geist keeps entry and numbers crisp and tight. Chosen by the owner on 24 Oct 2026. Sizes stay on the Material 3 scale (scaled by the system font-size setting); only family, weight, tracking and colour are customised.
 
 ### Hierarchy
-- **Display, total** (sans 700, 57px, 1.05, -1.5px): large money totals.
-- **Display, entry** (sans 700, 76px, 1.05, -2px; tighter crowds the decimal point): the amount being typed on New entry, where it's the only thing on the screen (Family-style). Shrinks to fit rather than clip.
-- **Display, wordmark** (serif 800, 88px, 0.95, -4px): the "viOS" wordmark, set large like a cover title. It scales down to fit rather than clip at large system text.
-- **Display, small** (sans 700, 36px, -1px): secondary totals.
-- **Headline** (serif 800, 32/28/24px, tracking -0.5/-0.3/0px): screen titles and the month; `headline-small` is the app-bar title.
-- **Title, large** (serif 600, 22px): section heads and empty-state lines.
-- **Title, medium** (sans 700, 16px): button labels and list-row amounts (leading and trailing text).
-- **Title, small** (sans 500, 14px): tab labels.
-- **Body** (sans 400, 16/14/12px): field input and labels, row titles, messages; `body-small` is soft ink and serves row subtitles and validation messages.
-- **Label** (sans 500, 14/12/11px): text buttons in ink; navigation labels and small labels in soft ink.
+- **Display, total** (sans 700, 57px, -1.5px): the headline number on Home. Shrinks to fit rather than truncate.
+- **Display, entry** (sans 700, 76px, -2px): the amount being typed on New entry, the only thing on that screen. Shrinks to fit.
+- **Display, wordmark** (serif 800, 88px, -4px): "viOS" on login. Scales down rather than clip.
+- **Display, small** (sans 700, 36px): secondary totals.
+- **Headline** (serif 800, 32/28/24px): screen and group titles ("Bills"), section heads ("Recent"); `headline-small` is the "Finance ▾" module title and sheet titles.
+- **Title, large** (serif 600, 22px): empty-state lines.
+- **Title, medium** (sans 700, 16px): button labels, card names, row amounts.
+- **Body** (sans 400, 16/14/12px): row titles, field text, messages; `body-small` in soft ink for subtitles and notes.
+- **Label** (sans 500, 14/12/11px): pills, menu rows, the month pill (600), small labels.
 
-### Named Rules
-**The Serif Heads, Sans Figures Rule.** Serif is for the wordmark, screen titles and section heads. Every number, control and reading line is sans, so figures stay tabular and align.
+### Named rules
+**Serif heads, sans figures.** Serif for the wordmark, titles and section heads. Every number and control is sans, so figures stay tabular and align.
 
-**The System Scale Rule.** Never hard-code font sizes on screens; pick a theme role so text follows the owner's font-size setting. The one exception is the Ledger Seal's stamped word, which is sized to its ring.
+**Use the system scale.** Never hard-code font sizes on screens; pick a theme role so text follows the owner's font-size setting.
 
 ## Layout
 
-Single-column phone layout. Screens take 24px horizontal margins (`xl`) inside the safe area. Vertical rhythm steps through 8, 12, 16, 20, 24 and 32px: 12px between stacked fields and between a title and its subtitle, 20px before a head rule or before the primary button, 32px of breathing room below the last action. Fields pad 16px horizontally and 18px vertically; list rows pad 16px horizontally with 12px minimum vertical padding.
+Single column. 24px side margins inside the safe area. Vertical rhythm steps through 8, 12, 16, 20, 24 and 32px. Rows are at least 48px tall (64px for rows you tap into); touch targets are at least 48px.
 
-Content is thumb-led: on entry screens the title block sits in the upper third and inputs plus the primary action are pushed to the bottom with flexible space (1:3) between, inside a scroll view so the keyboard and large system text never trap the form. Primary and outlined buttons are full width at 56px tall. App bars are 72px tall.
+Never truncate an amount: shrink it to fit, or move it under its label at large text. Long names wrap. At 320dp and 200% text nothing overflows; side-by-side items wrap onto a second line instead (the top bar's month drops under "Finance", pill labels wrap).
 
-## Elevation & Depth
+## Elevation & depth
 
-Flat, tonal depth only. There are no shadows: app bars and navigation run at elevation 0 with surface tint disabled. On indigo screens depth is a three-step tonal stack: band (deepest, headers) below ground (the screen) below page (the written-on surface). On paper screens the indigo band sits over the paper, and white sheets lift off it. Separate with hairline rules where needed. Floating snackbars invert to ink on ground rather than lifting.
-
-### Named Rules
-**The No-Card Rule.** Do not stack grey elevated cards. Group content as ledger rows on the page tone, divided by rules.
+Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-ground`, and rows are divided by 1px `night-rule` hairlines. Menus and sheets dim what's behind them with a 60% `night-ground` scrim. Snackbars invert to ink on ground.
 
 ## Shapes
 
-One radius, 14px, on every rounded surface: filled and outlined buttons, the FAB, and the top corners of input fields. The one exception is the paper band, whose lower corners round at 28px like a notebook cover. Fields are ledger lines: page fill, rounded top corners, square bottom closed by a single underline (1px at rest, 2px when focused). Dividers are 1px hairlines with no inset styling. The only circle is the Ledger Seal, a 2px ring rotated -8 degrees like a hand-pressed hanko.
+- **14px** on cards, tiles' outer boxes, buttons, the FAB, bottom sheets, menu rows and the top corners of fields. Category icon tiles use 12px.
+- **Pill** (fully rounded) for the month pill and tool pills only.
+- Fields are open at the top and close on a single underline (1px at rest, 2px focused).
 
 ## Components
 
 ### Buttons
-Calm and decisive: one black slab, everything else in ink.
-- **Shape:** gently rounded (14px), full width, 56px tall.
-- **Primary (filled):** black with an ink `title-medium` label (paper: indigo with a light label). Disabled: rule fill with muted ink label. Scales to 0.97 while pressed (140ms, strong ease-out); a loading state cross-fades the label to a 22px spinner in the label colour with a slight blur (180ms).
-- **Outlined:** transparent with ink label and a 1px field-outline border, same size and radius.
-- **Text:** ink `label-large`, no fill.
-- **Icon buttons:** soft ink.
-- **FAB:** black on indigo (indigo on paper), 14px radius; it counts as the screen's one primary action.
+- **Primary:** full width, 56px, ink fill with a `night-ground` `title-medium` label. Disabled: `night-rule` fill, muted ink label. Presses scale to 0.97 (140ms, strong ease-out); a saving state cross-fades the label to a 20px spinner.
+- **Outlined:** transparent, ink label, 1px outline border.
+- **Text:** ink `label-large`; soft ink for quiet secondary actions (Remove, Sign out).
+- **FAB:** 56px, ink fill with a ground-coloured +, bottom right. It's the screen's one primary action.
 
-### Inputs / Fields
-- **Style:** page fill, 14px top corners, 1px outline underline, 16px by 18px padding. Label in soft ink `body-large`, floating label in ink `body-medium`, hint in muted ink, suffix icons in soft ink.
-- **Focus:** the underline turns ink and thickens to 2px. Cursor and selection are gold (the accent).
-- **Error:** underline turns seal red (2px when focused); the message sits below in seal red `body-small` and may wrap to 3 lines so large system text never truncates it. Form-level errors appear inline above the primary action as a seal-red outlined error icon plus `body-medium` text, growing their slot and fading in from 0.97 scale.
-- **Disabled:** underline drops to the rule colour.
+### Pills
+- **Month pill:** a dark wash (`night-ground` at 35%) so ink keeps its contrast on the glow; `label-large` 600.
+- **Tool pills:** `night-card`, 48px tall, an 18px ink icon and a `label-large` 600 label. Home's Budget and Analytics.
 
-### Lists
-- **Rows:** ink `body-large` title, soft ink `body-small` subtitle, `title-medium` leading and trailing text for amounts, soft ink icons; 16px side padding, 12px minimum vertical padding; rows divided by 1px rules.
+### Fields
+A `night-card` fill (white on the login sheet) with 14px top corners and an underline: label in soft ink, focused underline 2px ink, gold cursor. Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
 
-### Navigation
-- **App bar:** header band, flat, 72px tall, serif `headline-small` title in ink. On paper screens the band is brand indigo with 28px rounded lower corners, and its title and icons stay light.
-- **Navigation bar:** header band with a page-coloured selection indicator; selected icons ink, idle icons soft ink, `label-medium` labels.
-- **Tabs:** ink selected label and indicator, soft ink idle labels in `title-small`, rule divider.
+### Rows
+Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `title-medium` amount on the right, a soft-ink chevron when the row opens something. Divided by `night-rule` hairlines.
 
-### Selection controls
-Selected state is teal: switch track (with ground thumb), checkbox fill (with ground check), radio dot, slider. Idle controls use the outline colour; the switch's idle thumb is soft ink on a page track.
+### Sheets
+Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
 
-### Ledger Seal (signature)
-The ledger's red stamp for anything past its limit: a 36px seal-red ring (2px) rotated -8 degrees, holding a short bold word (default "over") at 30% of the ring size. It announces itself to screen readers by label ("Over limit"), not by its stamped text. Built and ready; not yet placed on a shipped screen.
+### Top bar (night screens)
+No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance now; gym, runs and the rest later; sign out at the bottom), and the month pill sits on the right. Inner screens: a back arrow on the left and the month pill in the middle.
 
-### Night screens and the glow (finance home, shipped Oct 2026)
-Replaces the paper-and-band plan for screens that hold data; the owner picked it on 24 Oct 2026 from the mockups (inspired by Partiful's home and Klarna's payments screen). `AppTheme.night()`, applied per route in `app_router.dart`.
-- **Ground:** near-black indigo (`night-ground`). Cards and tiles sit on `night-card` with the 14px radius; tracks and the lifted "All transactions" card use `night-rule`.
-- **The glow:** violet, blue, pink and deep-violet light across the very top (behind the status bar), melting into the ground by about 300px, with no visible edge. Drawn as radial gradients in `GlowBackdrop` (`lib/core/widgets/glow_backdrop.dart`); it stays fixed while content scrolls over it, and content is clipped below the status bar. It's the one colourful moment on the screen. Static for now; motion may come later.
-- **Order, top to bottom (Klarna layout):** the month in a pill (dark wash, so ink keeps its contrast on the glow), a plain label ("Left to spend", or "Over budget"), the big total in `display-total` (seal red when negative, shrinks to fit rather than truncate), then one plain-language line in `night-note` ("7 days to go. Eat Out is $18.40 over, the rest is on track."). Then a sideways row of cards, then "Recent".
-- **Cards:** 148px wide, a 40px colour tile with a white icon, the name in `title-medium`, one or two `body-small` lines, and a 3px bar for categories. The first card is always "All transactions". Over-limit shows as seal-red text and a full seal-red bar, not a stamp; the owner didn't want an "over" tag.
-- **Category colours:** expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender) and keep that colour everywhere; income uses the dark teal tile; bills, savings and debt use the lavender. These are identity colours, so the Signal Rule's teal and seal still mean only positive and over.
-- **Primary action:** a light FAB (ink with a ground-coloured +) bottom right, with the 0.97 press scale. On night screens the action colour is ink, because black vanishes on the ground.
-- **Tool pills** (picked 25 Oct 2026, "Home A6"): under the summary line, a slim wrapping row of `night-card` pills (stadium shape, 48px tall, 18px ink icon, `label-large` 600): **Budget** and **Analytics**. A module's occasional tools live here rather than in tabs.
-- **Hold the + for more:** a tap logs an entry; holding (with a medium haptic) dims Home with a `night-ground` 60% scrim and stacks **Split a bill** and **New entry** above the button as `night-card` rows (14px radius, 48px tall), while the + turns into a close ×. Tap outside or back closes it. Screen readers get it as the button's long-press action ("More ways to log"). The menu only exists while open.
+### Home (finance, shipped Oct 2026)
+Klarna layout, top to bottom: the top bar; "Left to spend" (or "Over budget"); the big total in `display-total` (seal red when negative); one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track."); the tool pills; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); then "Recent".
+- **Hold the + for more:** a tap opens New entry; holding (medium haptic) dims Home and stacks **Split a bill** and **New entry** above the button as `night-card` rows (14px, 48px tall), while the + turns into ×. Tap outside, × or back closes it. Screen readers get it as the button's long-press action ("More ways to log"). The menu only exists while open.
+- **No budget yet:** a `headline-medium` line, a soft explanation and a "Set up budget" button.
 
-### Budget setup and the donut (shipped Oct 2026)
-The owner picked "Budget C" from the mockups on 25 Oct 2026. A night screen reached from Home's Budget pill (or "Set up budget" when there's no budget yet).
-- **Overview:** back, then the month in a pill with previous and next arrows (the plan saves from that month on). It opens on the current month and only goes back, never into future months, and never before November 2026 (the first budget month; until then it shows November). A 280px donut of income by group, with "Left to assign" (or seal-red "Over-planned"), the amount, and "of $income" in the hole. Below it, one ledger row per group (Income first): a 12px colour key, the name, "39% of income", the total, and a chevron. Footer: a `body-small` note on what saving does, then the one ink action, "Save budget" or "Save 3 changes" (disabled with nothing to save).
-- **Group screen:** the group's name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the group total in the hole, category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done" and the note counts the changes waiting. Tapping a row opens a sheet with name, monthly amount and due day, then Done full width with Remove as a soft text button under it (stacked, so neither label is squeezed at large text).
-- **Donut:** 22/240 stroke, a 3px ground gap between slices, slivers drawn as a hairline. Tapping a slice opens that group; the rows below do the same for anyone who can't hit a sliver. The ring is one image to screen readers ("Income by group: Savings $200.00, ...").
-- **Chart colours** (`ChartColors`): savings `#3987E5`, bills `#C98500`, expenses violet `#8A5CF6`, debt `#D55181`, unassigned `night-rule`, track `night-card`. Picked with the dataviz validator so neighbouring slices stay apart for colour-blind eyes on `night-ground`; the glow colours don't. A group's categories are lighter shades of its colour. These are chart identity colours: in the budget only, never for signals.
-- **Leaving with unsaved edits** (back, or another month) asks "Discard 3 changes?" — the one confirmation in the app, because it's the one place work can be lost.
+### Budget (shipped Oct 2026)
+Picked as "Budget C" on 25 Oct 2026; opened from Home's Budget pill.
+- **Overview:** back, then the month pill with previous and next arrows. It shows the current month and earlier, never future months, and never before the earliest month a budget was saved for (read from the data; with nothing saved, only the current month). A 280px donut of income by group with "Left to assign" (or seal-red "Over-planned"), the amount and "of $income" in the hole. Below, one row per group (Income first): a 12px colour key, the name, "39% of income", the total and a chevron. Footer: a `body-small` note on what saving does, then "Save budget" / "Save 3 changes" (disabled with nothing to save).
+- **Group screen:** the group name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the total in the hole, the category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done". Tapping a row opens a sheet: name, monthly amount, due day, then Done with Remove under it.
+- **Donut:** 22/240 stroke, a 3px ground gap between slices, slivers drawn as a hairline. Tapping a slice opens its group; the rows do the same for anyone who can't hit a sliver. One image to screen readers ("Income by group: Savings $200.00, ...").
+- **Leaving with unsaved edits** (back or another month) asks "Discard 3 changes?": the one confirmation in the app, because it's the one place work can be lost.
+
+### New entry (shipped Oct 2026)
+Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad.
 
 ### Login
-Built from the Paper "01 Login" artboard. The page is a white sheet (`PaperColors.sheet`) in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px radius) holding a white forward arrow (decorative, hidden from screen readers); the 88px wordmark; a short soft-ink `body-large` tagline. In the thumb zone: two caps-labelled fields, then the indigo Sign in button with its label on the left and a forward arrow on the right. Caps labels are `label-medium` bold with 1.4px tracking, drawn above an unfilled field that keeps the theme's single underline; they are visual only, and the field carries the name for screen readers. The Sign in label is bold.
+A white sheet in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px) with a white forward arrow (decorative); the 88px wordmark; a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the indigo Sign in button with its label left and an arrow right.
 
 ### Motion
-Shared tokens only: strong ease-out (0.23, 1, 0.32, 1) for entering and press responses, strong ease-in-out (0.77, 0, 0.175, 1) for on-screen movement; durations 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger. Screens enter with a staggered fade plus 8px rise; routes cross-fade. Under the OS reduced-motion setting, fades stay and all movement (rise, shake, press scale, error scale) is dropped.
+Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
 
-## Do's and Don'ts
+## Do's and don'ts
 
-### Do:
-- **Do** put shell screens (settings) on the full indigo ground, data screens on paper under an indigo band, and login on the white sheet, via `AppTheme.dark()` / `AppTheme.paper()`.
-- **Do** give each screen one primary action in the action colour: black on indigo, indigo on paper. Use gold only as an accent.
-- **Do** build fields as ledger lines: page fill, 14px top corners, one underline that turns ink and 2px on focus.
-- **Do** set titles and section heads in Playfair Display and every figure in Geist with tabular digits.
-- **Do** use theme text roles rather than fixed sizes so text follows the system font-size setting, and let validation messages wrap to 3 lines.
-- **Do** mark over-limit rows with the Ledger Seal and its semantic label, not with colour alone.
-- **Do** use the shared Motion curves and durations, and drop movement (keep fades) when reduced motion is on.
+### Do
+- **Do** put every data screen on night (`AppTheme.night()`), with the glow behind the top.
+- **Do** give each screen one primary action in ink; make everything else a pill, row, outlined or text button.
+- **Do** set titles in Playfair Display and every figure in Geist with tabular digits.
+- **Do** use theme text roles, never fixed sizes, and check 320dp at 200% text.
+- **Do** shrink or move amounts rather than truncate them.
+- **Do** use the shared `Motion` tokens and drop movement under reduced motion.
+- **Do** say what happened and what to do in errors; never show raw server text.
 
-### Don't:
-- **Don't** use the action colour for secondary buttons, chips or decoration; don't fill buttons with gold, and never put gold on paper.
-- **Don't** add a third surface, a neutral grey ground, or follow the system light/dark setting.
-- **Don't** use drop shadows or elevated cards; separate with the band/ground/page tones and hairline rules.
-- **Don't** use teal or seal red for anything but positive and over-limit/error meaning.
-- **Don't** introduce a second corner radius beside 14px on buttons, fields or containers (the seal's ring is the only drawn circle).
+### Don't
+- **Don't** add shadows, elevated grey cards or a light/dark switch.
+- **Don't** use teal or seal red for decoration, or identity colours for meaning.
+- **Don't** fill buttons with gold.
+- **Don't** add a third shape beside 14px corners and pills.
 - **Don't** set numbers in the serif.
