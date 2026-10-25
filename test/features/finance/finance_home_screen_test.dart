@@ -131,6 +131,47 @@ void main() {
     expect(find.byTooltip('Add transaction'), findsNothing);
   });
 
+  testWidgets('group cards follow the expense cards and filter Recent', (
+    tester,
+  ) async {
+    await _pump(tester, dueMonth);
+
+    expect(find.text(r'$522.99 of $785.26 paid'), findsOneWidget);
+    expect(find.text(r'$250.00 of $200.00 saved'), findsOneWidget);
+    expect(find.text(r'$50.00 extra'), findsOneWidget);
+    expect(find.text(r'$10.00 extra'), findsOneWidget);
+    expect(find.text(r'$2,000.00 of $2,000.00 in'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Bills'));
+    await tester.tap(find.text('Bills'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'$522.99 paid this month · 1 still due'), findsOneWidget);
+    // What's still due comes first, then what's been paid.
+    final due = tester.getTopLeft(find.text('Car Insurance')).dy;
+    expect(find.text('Not paid yet'), findsOneWidget);
+    expect(find.text(r'$262.27 due'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Car Payment')).dy, greaterThan(due));
+    // Other groups' entries are filtered out.
+    expect(find.text('Pho Saigon'), findsNothing);
+    expect(find.text('Roth IRA · Fri 23'), findsNothing);
+  });
+
+  testWidgets('bills past the plan read as over, in seal red', (tester) async {
+    await _pump(tester, billsOverMonth);
+
+    final over = tester.widget<Text>(find.text(r'$5.00 over'));
+    expect(over.style?.color, AppColors.seal);
+  });
+
+  testWidgets('a group filter on a month without it reads as All', (
+    tester,
+  ) async {
+    await _pump(tester, worstMonth);
+    expect(find.text('Bills'), findsNothing);
+    expect(find.text('Income'), findsOneWidget);
+  });
+
   testWidgets('a failed load says what happened and retries', (tester) async {
     final repository = await _pump(
       tester,

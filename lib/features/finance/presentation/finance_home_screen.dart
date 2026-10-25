@@ -60,10 +60,21 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final today = ref.watch(todayProvider);
     final month = DateTime(today.year, today.month);
     final data = ref.watch(financeMonthProvider(month));
-    // A filter on a category that's no longer in the plan reads as "All".
+    // A filter on a category or group that's no longer in the plan reads
+    // as "All".
+    final value = data.value;
     final filter = switch (ref.watch(homeFilterProvider)) {
-      final id? when data.value?.category(id) != null => id,
+      final CategoryFilter f when value?.category(f.categoryId) != null => f,
+      final GroupFilter f when value?.inGroup(f.group).isNotEmpty ?? false => f,
       _ => null,
+    };
+    // The new entry starts on the category being looked at; on a group,
+    // the first one still due.
+    final entryCategory = switch (filter) {
+      CategoryFilter(:final categoryId) => categoryId,
+      GroupFilter(:final group) =>
+        (value!.unpaid(group).firstOrNull ?? value.inGroup(group).first).id,
+      null => null,
     };
 
     final canAdd = data.hasValue && data.requireValue.hasBudget;
@@ -79,8 +90,9 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
           floatingActionButton: canAdd
               ? _AddButton(
                   open: _moreOpen,
-                  // The new entry starts on the category being looked at.
-                  onTap: _moreOpen ? _closeMore : () => _addEntry(filter),
+                  onTap: _moreOpen
+                      ? _closeMore
+                      : () => _addEntry(entryCategory),
                   onHold: _openMore,
                 )
               : null,
@@ -135,7 +147,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                   open: _moreOpen,
                   onClose: _closeMore,
                   onSplit: () => _comingSoon('Split a bill'),
-                  onEntry: () => _addEntry(filter),
+                  onEntry: () => _addEntry(entryCategory),
                 ),
             ],
           ),
@@ -500,9 +512,9 @@ class _MonthBody extends StatelessWidget {
   final DateTime today;
   final int recentCount;
 
-  /// The category Recent is narrowed to; null shows everything.
-  final String? filter;
-  final ValueChanged<String?> onFilter;
+  /// What Recent is narrowed to; null shows everything.
+  final HomeFilter? filter;
+  final ValueChanged<HomeFilter?> onFilter;
   final VoidCallback onBudget, onAnalytics;
 
   @override
@@ -512,11 +524,27 @@ class _MonthBody extends StatelessWidget {
     final theme = Theme.of(context);
     final left = month.leftToSpendCents;
     final colors = CategoryColors(month.categories);
-    final picked = filter == null ? null : month.category(filter!);
-    final recent = month.newestFirst
-        .where((t) => picked == null || t.categoryId == picked.id)
-        .take(recentCount)
-        .toList();
+    final filter = this.filter;
+    final picked = switch (filter) {
+      CategoryFilter(:final categoryId) => month.category(categoryId),
+      _ => null,
+    };
+    final group = switch (filter) {
+      GroupFilter(:final group) => group,
+      _ => null,
+    };
+    bool shows(Transaction t) => switch (filter) {
+      null => true,
+      CategoryFilter(:final categoryId) => t.categoryId == categoryId,
+      GroupFilter(:final group) => month.category(t.categoryId)?.group == group,
+    };
+    final recent = month.newestFirst.where(shows).take(recentCount).toList();
+    // Income has nothing to pay, so only money going out lists what's due.
+    final due = group == null || group == BudgetGroup.income
+        ? const <Category>[]
+        : month.unpaid(group);
+    final title =
+        picked?.name ?? (group == null ? 'Recent' : _groupName(group));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -582,29 +610,35 @@ class _MonthBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                picked?.name ?? 'Recent',
-                style: theme.textTheme.headlineMedium,
-              ),
+              Text(title, style: theme.textTheme.headlineMedium),
               const SizedBox(height: 4),
               Text(
-                picked == null
-                    ? 'This week · '
-                          '${formatMoney(-month.outThisWeekCents(today))} out'
-                    : '${formatMoney(month.spentCents(picked.id))} spent '
-                          'this month',
+                switch ((picked, group)) {
+                  (final c?, _) =>
+                    '${formatMoney(month.spentCents(c.id))} spent this month',
+                  (_, final g?) => groupStatus(month, g),
+                  _ =>
+                    'This week · '
+                        '${formatMoney(-month.outThisWeekCents(today))} out',
+                },
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: AppColors.inkSoft,
                 ),
               ),
               const SizedBox(height: 4),
-              if (recent.isEmpty)
+              for (final c in due)
+                _DueRow(
+                  category: c,
+                  paidCents: month.spentCents(c.id),
+                  color: colors.of(c),
+                ),
+              if (recent.isEmpty && due.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    picked == null
+                    filter == null
                         ? 'Nothing logged this month yet.'
-                        : 'Nothing in ${picked.name} this month yet.',
+                        : 'Nothing in $title this month yet.',
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: AppColors.inkSoft,
                     ),
@@ -649,8 +683,56 @@ String monthSummary(FinanceMonth month, DateTime today) {
   return '$when $status';
 }
 
-/// The "All transactions" card, then one card per expense category. The
-/// cards filter Recent: one is always selected.
+/// The groups that get a card after the expense cards, in that order.
+const _cardGroups = [
+  BudgetGroup.bills,
+  BudgetGroup.savings,
+  BudgetGroup.debt,
+  BudgetGroup.income,
+];
+
+String _groupName(BudgetGroup group) => switch (group) {
+  BudgetGroup.income => 'Income',
+  BudgetGroup.savings => 'Savings',
+  BudgetGroup.bills => 'Bills',
+  BudgetGroup.expenses => 'Expenses',
+  BudgetGroup.debt => 'Debt',
+};
+
+IconData _groupIcon(BudgetGroup group) => categoryIcon(switch (group) {
+  BudgetGroup.income => CategoryIcon.pay,
+  BudgetGroup.savings => CategoryIcon.savings,
+  BudgetGroup.bills => CategoryIcon.bill,
+  BudgetGroup.expenses => CategoryIcon.shopping,
+  BudgetGroup.debt => CategoryIcon.loan,
+});
+
+/// "paid", "saved" or "in": what reaching the plan is called for [group].
+String _groupVerb(BudgetGroup group) => switch (group) {
+  BudgetGroup.income => 'in',
+  BudgetGroup.savings => 'saved',
+  _ => 'paid',
+};
+
+/// The line under a group's title: "$1,240.00 paid this month · 2 still
+/// due", or for income "$3,200.00 in this month · $800.00 still expected".
+@visibleForTesting
+String groupStatus(FinanceMonth month, BudgetGroup group) {
+  final logged = month.loggedCents(group);
+  final head = '${formatMoney(logged)} ${_groupVerb(group)} this month';
+  if (group == BudgetGroup.income) {
+    final expected = month.plannedCents(group) - logged;
+    return expected > 0
+        ? '$head · ${formatMoney(expected)} still expected'
+        : head;
+  }
+  final due = month.unpaid(group).length;
+  return '$head · ${due == 0 ? 'all done' : '$due still due'}';
+}
+
+/// The "All transactions" card, one card per expense category, then a
+/// divider and one card per group checked monthly (bills, savings, debt,
+/// income). The cards filter Recent: one is always selected.
 class _CardRow extends StatelessWidget {
   const _CardRow({
     required this.month,
@@ -661,8 +743,8 @@ class _CardRow extends StatelessWidget {
 
   final FinanceMonth month;
   final CategoryColors colors;
-  final String? selected;
-  final ValueChanged<String?> onSelect;
+  final HomeFilter? selected;
+  final ValueChanged<HomeFilter?> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -682,8 +764,8 @@ class _CardRow extends StatelessWidget {
               iconColor: NightColors.ground,
               name: 'All transactions',
               lines: [
-                (count == 1 ? '1 this month' : '$count this month', false),
-                ('${formatMoney(-month.outCents)} out', true),
+                (count == 1 ? '1 this month' : '$count this month', null),
+                ('${formatMoney(-month.outCents)} out', AppColors.ink),
               ],
               selected: selected == null,
               onTap: () => onSelect(null),
@@ -692,16 +774,33 @@ class _CardRow extends StatelessWidget {
               const SizedBox(width: 10),
               _expenseCard(c),
             ],
+            if (groups.isNotEmpty)
+              // Sets the monthly cards apart from the daily ones.
+              Container(
+                width: 1,
+                margin: const EdgeInsets.fromLTRB(17, 8, 7, 8),
+                color: NightColors.rule,
+              ),
+            for (final g in groups) ...[
+              const SizedBox(width: 10),
+              _groupCard(g),
+            ],
           ],
         ),
       ),
     );
   }
 
+  List<BudgetGroup> get groups => [
+    for (final g in _cardGroups)
+      if (month.inGroup(g).isNotEmpty) g,
+  ];
+
   Widget _expenseCard(Category c) {
     final spent = month.spentCents(c.id);
     final left = c.budgetCents - spent;
     final over = left < 0;
+    final filter = CategoryFilter(c.id);
     return _Card(
       background: NightColors.card,
       tile: colors.of(c),
@@ -710,18 +809,55 @@ class _CardRow extends StatelessWidget {
       name: c.name,
       lines: [
         if (over)
-          ('${formatMoney(-left)} over', true)
+          ('${formatMoney(-left)} over', AppColors.seal)
         else
-          ('${formatMoney(left)} left of ${formatMoney(c.budgetCents)}', false),
+          ('${formatMoney(left)} left of ${formatMoney(c.budgetCents)}', null),
       ],
-      over: over,
-      selected: selected == c.id,
-      onTap: () => onSelect(c.id),
-      progress: c.budgetCents == 0
-          ? (spent > 0 ? 1 : 0)
-          : (spent / c.budgetCents).clamp(0, 1).toDouble(),
+      selected: selected == filter,
+      onTap: () => onSelect(filter),
+      progress: _share(spent, c.budgetCents),
+      barColor: over ? AppColors.seal : AppColors.inkSoft,
     );
   }
+
+  /// Progress toward the plan. Going past it means overspending on bills,
+  /// but good news on savings, debt and income.
+  Widget _groupCard(BudgetGroup g) {
+    final planned = month.plannedCents(g);
+    final logged = month.loggedCents(g);
+    final past = logged - planned;
+    final income = g == BudgetGroup.income;
+    final overspent = past > 0 && g == BudgetGroup.bills;
+    final filter = GroupFilter(g);
+    return _Card(
+      background: NightColors.card,
+      tile: groupColor(g),
+      icon: _groupIcon(g),
+      iconColor: Colors.white,
+      name: _groupName(g),
+      lines: [
+        (
+          '${formatMoney(logged)} of ${formatMoney(planned)} ${_groupVerb(g)}',
+          income ? AppColors.teal : null,
+        ),
+        if (overspent)
+          ('${formatMoney(past)} over', AppColors.seal)
+        else if (past > 0)
+          ('${formatMoney(past)} extra', AppColors.teal),
+      ],
+      selected: selected == filter,
+      onTap: () => onSelect(filter),
+      progress: _share(logged, planned),
+      barColor: overspent
+          ? AppColors.seal
+          : income || past > 0
+          ? AppColors.teal
+          : AppColors.inkSoft,
+    );
+  }
+
+  static double _share(int part, int whole) =>
+      whole == 0 ? (part > 0 ? 1 : 0) : (part / whole).clamp(0, 1).toDouble();
 }
 
 class _Card extends StatelessWidget {
@@ -735,7 +871,7 @@ class _Card extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.progress,
-    this.over = false,
+    this.barColor = AppColors.inkSoft,
   });
 
   final bool selected;
@@ -745,12 +881,13 @@ class _Card extends StatelessWidget {
   final IconData icon;
   final String name;
 
-  /// Each line's text, and whether it's emphasised.
-  final List<(String, bool)> lines;
+  /// Each line's text, and the colour that emphasises it; null is the
+  /// plain soft line.
+  final List<(String, Color?)> lines;
 
   /// Share of the budget spent, 0 to 1; null for no bar.
   final double? progress;
-  final bool over;
+  final Color barColor;
 
   @override
   Widget build(BuildContext context) {
@@ -793,16 +930,12 @@ class _Card extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(name, style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
-                  for (final (text, strong) in lines)
+                  for (final (text, color) in lines)
                     Text(
                       text,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: over
-                            ? AppColors.seal
-                            : strong
-                            ? AppColors.ink
-                            : AppColors.inkSoft,
-                        fontWeight: strong ? FontWeight.w600 : null,
+                        color: color ?? AppColors.inkSoft,
+                        fontWeight: color == null ? null : FontWeight.w600,
                       ),
                     ),
                   if (p != null) ...[
@@ -814,7 +947,7 @@ class _Card extends StatelessWidget {
                         value: p,
                         minHeight: 3,
                         backgroundColor: NightColors.rule,
-                        color: over ? AppColors.seal : AppColors.inkSoft,
+                        color: barColor,
                         semanticsLabel: '$name budget used',
                       ),
                     ),
@@ -916,6 +1049,72 @@ class _TransactionRow extends StatelessWidget {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// A bill, saving or payment planned this month that hasn't been fully
+/// logged yet. Listed above what's been paid, with an outlined tile.
+class _DueRow extends StatelessWidget {
+  const _DueRow({
+    required this.category,
+    required this.paidCents,
+    required this.color,
+  });
+
+  final Category category;
+  final int paidCents;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = category;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            IconTile(
+              color: color,
+              icon: categoryIcon(c.icon),
+              iconColor: Colors.white,
+              size: 40,
+              outlined: true,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.name, style: theme.textTheme.bodyLarge),
+                  Text(
+                    paidCents == 0
+                        ? 'Not paid yet'
+                        : '${formatMoney(paidCents)} of '
+                              '${formatMoney(c.budgetCents)} paid',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Never cut short: shrinks to fit at large text instead.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${formatMoney(c.budgetCents - paidCents)} due',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: AppColors.inkSoft,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

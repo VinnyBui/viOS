@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/money.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
@@ -61,6 +62,37 @@ void main() {
       expect(
         monthSummary(worstMonth, DateTime(2026, 10, 31)),
         'Last day of the month. 4 categories are over budget.',
+      );
+    });
+  });
+
+  group('groups', () {
+    test('sum the plan and what was logged', () {
+      expect(demoMonth.plannedCents(BudgetGroup.bills), 78526);
+      expect(dueMonth.loggedCents(BudgetGroup.bills), 52299);
+      expect(dueMonth.loggedCents(BudgetGroup.savings), 25000);
+      expect(dueMonth.unpaid(BudgetGroup.bills).map((c) => c.name), [
+        'Car Insurance',
+      ]);
+      expect(demoMonth.unpaid(BudgetGroup.bills), isEmpty);
+    });
+
+    test('status says what is paid and what is still due', () {
+      expect(
+        groupStatus(dueMonth, BudgetGroup.bills),
+        r'$522.99 paid this month · 1 still due',
+      );
+      expect(
+        groupStatus(demoMonth, BudgetGroup.savings),
+        r'$200.00 saved this month · all done',
+      );
+      expect(
+        groupStatus(freshMonth, BudgetGroup.income),
+        r'$0.00 in this month · $2,000.00 still expected',
+      );
+      expect(
+        groupStatus(demoMonth, BudgetGroup.income),
+        r'$2,000.00 in this month',
       );
     });
   });

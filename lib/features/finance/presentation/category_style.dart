@@ -4,8 +4,8 @@ import '../../../core/theme/app_theme.dart';
 import '../domain/finance_month.dart';
 
 /// Each category keeps one tile colour on every finance screen. Expenses
-/// take the glow colours in order; income is teal; everything else that
-/// goes out (bills, savings, debt) shares the quiet lavender.
+/// take the glow colours in order; bills, savings and debt take their
+/// group's colour from the budget donut; income is teal.
 class CategoryColors {
   CategoryColors(List<Category> categories)
     : _byId = {
@@ -13,16 +13,23 @@ class CategoryColors {
             in categories.where((c) => c.group == BudgetGroup.expenses).indexed)
           c.id: NightColors.tiles[i % NightColors.tiles.length],
         for (final c in categories)
-          if (c.group == BudgetGroup.income)
-            c.id: NightColors.incomeTile
-          else if (c.group != BudgetGroup.expenses)
-            c.id: AppColors.outline,
+          if (c.group != BudgetGroup.expenses) c.id: groupColor(c.group),
       };
 
   final Map<String, Color> _byId;
 
   Color of(Category c) => _byId[c.id] ?? NightColors.rule;
 }
+
+/// A group's tile colour: the same as its slice of the budget donut, so a
+/// bill looks like a bill on every screen.
+Color groupColor(BudgetGroup group) => switch (group) {
+  BudgetGroup.income => NightColors.incomeTile,
+  BudgetGroup.savings => ChartColors.savings,
+  BudgetGroup.bills => ChartColors.bills,
+  BudgetGroup.expenses => ChartColors.expenses,
+  BudgetGroup.debt => ChartColors.debt,
+};
 
 IconData categoryIcon(CategoryIcon icon) => switch (icon) {
   CategoryIcon.charging => Icons.bolt,
@@ -46,11 +53,16 @@ class IconTile extends StatelessWidget {
     required this.iconColor,
     required this.size,
     this.radius = 12,
+    this.outlined = false,
   });
 
   final Color color, iconColor;
   final IconData icon;
   final double size, radius;
+
+  /// Drawn as a ring in [color] with a matching icon: something planned
+  /// that hasn't happened yet.
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +71,15 @@ class IconTile extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: color,
+          color: outlined ? null : color,
+          border: outlined ? Border.all(color: color, width: 1.5) : null,
           borderRadius: BorderRadius.circular(radius),
         ),
-        child: Icon(icon, size: size * 0.55, color: iconColor),
+        child: Icon(
+          icon,
+          size: size * 0.55,
+          color: outlined ? color : iconColor,
+        ),
       ),
     );
   }
