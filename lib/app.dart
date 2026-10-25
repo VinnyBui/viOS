@@ -11,6 +11,7 @@ class ViosApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: 'viOS',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.night(),
       themeMode: ThemeMode.dark,
       routerConfig: ref.watch(routerProvider),
