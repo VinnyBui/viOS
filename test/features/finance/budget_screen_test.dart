@@ -148,7 +148,13 @@ void main() {
 
     await _tapRow(tester, 'Bills');
     // The donut's middle is just the group's total.
-    expect(find.bySemanticsLabel(r'Total, $785.26'), findsOneWidget);
+    // TalkBack hears the total after the slices, on the donut itself.
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^Bills by category: .*\. Total, \$785\.26$'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('4 categories'), findsNothing);
     expect(find.text('Due the 11th'), findsNWidgets(2));
     expect(find.text('Tap a category to change it.'), findsNothing);
