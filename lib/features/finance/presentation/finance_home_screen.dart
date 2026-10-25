@@ -631,6 +631,7 @@ class _MonthBody extends StatelessWidget {
                   category: c,
                   paidCents: month.spentCents(c.id),
                   color: colors.of(c),
+                  group: group,
                 ),
               if (recent.isEmpty && due.isEmpty)
                 Padding(
@@ -1062,11 +1063,13 @@ class _DueRow extends StatelessWidget {
     required this.category,
     required this.paidCents,
     required this.color,
+    this.group,
   });
 
   final Category category;
   final int paidCents;
   final Color color;
+  final BudgetGroup? group;
 
   @override
   Widget build(BuildContext context) {
@@ -1092,7 +1095,9 @@ class _DueRow extends StatelessWidget {
                   Text(c.name, style: theme.textTheme.bodyLarge),
                   Text(
                     paidCents == 0
-                        ? 'Not paid yet'
+                        ? (group == BudgetGroup.savings
+                            ? 'No contribute yet'
+                            : 'Not paid yet')
                         : '${formatMoney(paidCents)} of '
                               '${formatMoney(c.budgetCents)} paid',
                     style: theme.textTheme.bodySmall,
