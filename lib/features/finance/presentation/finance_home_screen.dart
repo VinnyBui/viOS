@@ -130,6 +130,12 @@ class _TopBar extends ConsumerWidget {
           ),
           const Spacer(),
           IconButton(
+            tooltip: 'Budget',
+            color: AppColors.ink,
+            icon: const Icon(Icons.donut_large),
+            onPressed: () => context.push(Routes.budget),
+          ),
+          IconButton(
             tooltip: 'Sign out',
             color: AppColors.ink,
             icon: const Icon(Icons.logout),
@@ -579,6 +585,11 @@ class _NoBudgetBody extends StatelessWidget {
             style: theme.textTheme.bodyLarge?.copyWith(
               color: AppColors.inkSoft,
             ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: () => context.push(Routes.budget),
+            child: const Text('Set up budget'),
           ),
         ],
       ),

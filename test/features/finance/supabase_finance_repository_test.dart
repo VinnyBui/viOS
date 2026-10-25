@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vi_os/features/finance/data/supabase_finance_repository.dart';
+import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
 
@@ -220,5 +221,144 @@ void main() {
         contains("didn't respond"),
       );
     });
+  });
+
+  group('loadPlan', () {
+    late BudgetPlan plan;
+
+    setUp(() async {
+      plan = await _repo((request) async {
+        return switch (request.url.pathSegments.last) {
+          'categories' => _json([
+            _category('car', 'bills', 'Car Payment', 2, icon: 'bill'),
+            _category('apple', 'bills', 'Apple', 1, icon: 'bill'),
+            _category('gone', 'expenses', 'Gifts', 1),
+            _category('back', 'expenses', 'Gym', 2),
+          ]),
+          'category_budgets' => _json([
+            {..._budget('car', '2026-09-01', 50000), 'due_day': 11},
+            {..._budget('car', '2026-10-01', 45000), 'due_day': 12},
+            _budget('apple', '2026-01-01', 299),
+            _budget('gone', '2026-01-01', 5000),
+            {..._budget('gone', '2026-10-01', 0), 'removed': true},
+            {..._budget('back', '2026-08-01', 0), 'removed': true},
+            _budget('back', '2026-09-01', 3000),
+          ]),
+          _ => _json([], 404),
+        };
+      }).loadPlan(DateTime(2026, 10, 9));
+    });
+
+    test('takes the latest row, with its due day', () {
+      final car = plan.categories.firstWhere((c) => c.id == 'car');
+      expect(car.amountCents, 45000);
+      expect(car.dueDay, 12);
+      expect(plan.month, DateTime(2026, 10));
+    });
+
+    test('leaves out a category removed from this month on', () {
+      expect(plan.categories.map((c) => c.id), ['apple', 'car', 'back']);
+    });
+  });
+
+  test('loadMonth leaves out removed categories too', () async {
+    final month = await _repo((request) async {
+      return switch (request.url.pathSegments.last) {
+        'categories' => _json([_category('gone', 'expenses', 'Gifts', 1)]),
+        'category_budgets' => _json([
+          _budget('gone', '2026-01-01', 5000),
+          {..._budget('gone', '2026-10-01', 0), 'removed': true},
+        ]),
+        _ => _json([]),
+      };
+    }).loadMonth(DateTime(2026, 10));
+    expect(month.categories, isEmpty);
+  });
+
+  test('savePlan sends one call with every edit', () async {
+    late Uri url;
+    late Map<String, Object?> body;
+    await _repo((request) async {
+      url = request.url;
+      body = jsonDecode(request.body) as Map<String, Object?>;
+      return http.Response('', 204);
+    }).savePlan(DateTime(2026, 11, 20), [
+      const PlanEdit(
+        category: PlanCategory(
+          id: 'car',
+          group: BudgetGroup.bills,
+          name: ' Car Payment ',
+          icon: CategoryIcon.bill,
+          amountCents: 45000,
+          dueDay: 11,
+        ),
+        sortOrder: 2,
+        detailsChanged: false,
+        budgetChanged: true,
+      ),
+      const PlanEdit(
+        category: PlanCategory(
+          group: BudgetGroup.expenses,
+          name: 'Gym',
+          icon: CategoryIcon.misc,
+          amountCents: 3000,
+        ),
+        sortOrder: 6,
+        detailsChanged: true,
+        budgetChanged: true,
+      ),
+    ]);
+    expect(url.path, '/rest/v1/rpc/save_plan');
+    expect(body['p_month'], '2026-11-01');
+    expect(body['p_items'], [
+      {
+        'id': 'car',
+        'group': 'bills',
+        'name': 'Car Payment',
+        'icon': 'bill',
+        'sort_order': 2,
+        'details': false,
+        'budget': true,
+        'amount_cents': 45000,
+        'due_day': 11,
+        'removed': false,
+      },
+      {
+        'id': null,
+        'group': 'expenses',
+        'name': 'Gym',
+        'icon': 'misc',
+        'sort_order': 6,
+        'details': true,
+        'budget': true,
+        'amount_cents': 3000,
+        'due_day': null,
+        'removed': false,
+      },
+    ]);
+  });
+
+  test('savePlan failure never shows raw text', () async {
+    final repo = _repo(
+      (_) async =>
+          _json({'code': 'P0001', 'message': 'category 123 not found'}, 400),
+    );
+    final message = await _failureOf(
+      () => repo.savePlan(DateTime(2026, 10), [
+        const PlanEdit(
+          category: PlanCategory(
+            id: 'x',
+            group: BudgetGroup.bills,
+            name: 'X',
+            icon: CategoryIcon.bill,
+            amountCents: 1,
+          ),
+          sortOrder: 1,
+          detailsChanged: true,
+          budgetChanged: false,
+        ),
+      ]),
+    );
+    expect(message, "Couldn't save the budget. Try again.");
   });
 }

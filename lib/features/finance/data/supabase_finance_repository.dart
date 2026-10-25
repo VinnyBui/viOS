@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 
@@ -35,7 +36,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
             .isFilter('archived_at', null),
         _client
             .from('category_budgets')
-            .select('category_id, effective_month, amount_cents')
+            .select('category_id, effective_month, amount_cents, removed')
             .lte('effective_month', _date(first)),
         _client
             .from('transactions')
@@ -47,41 +48,20 @@ class SupabaseFinanceRepository implements FinanceRepository {
       ]),
     );
 
-    // Latest budget on or before the month wins. A category whose first
-    // budget is later than this month isn't part of this month's plan.
-    final budgetFor = <String, (DateTime, int)>{};
-    for (final row in budgets) {
-      final from = DateTime.parse(row['effective_month'] as String);
-      if (from.isAfter(first)) continue;
-      final id = row['category_id'] as String;
-      final current = budgetFor[id];
-      if (current == null || from.isAfter(current.$1)) {
-        budgetFor[id] = (from, (row['amount_cents'] as num).toInt());
-      }
-    }
-
-    final planned =
-        [
-          for (final row in categories)
-            if (budgetFor[row['id']] case (_, final cents))
-              (
-                sort: (row['sort_order'] as num?)?.toInt() ?? 0,
-                category: Category(
-                  id: row['id'] as String,
-                  name: row['name'] as String,
-                  group: BudgetGroup.values.byName(row['group'] as String),
-                  budgetCents: cents,
-                  icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
-                ),
-              ),
-        ]..sort((a, b) {
-          final byGroup = a.category.group.index - b.category.group.index;
-          return byGroup != 0 ? byGroup : a.sort - b.sort;
-        });
+    final planned = [
+      for (final (row, budget) in _inPlan(categories, budgets, first))
+        Category(
+          id: row['id'] as String,
+          name: row['name'] as String,
+          group: BudgetGroup.values.byName(row['group'] as String),
+          budgetCents: (budget['amount_cents'] as num).toInt(),
+          icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
+        ),
+    ];
 
     return FinanceMonth(
       month: first,
-      categories: [for (final p in planned) p.category],
+      categories: planned,
       transactions: [
         for (final row in transactions)
           Transaction(
@@ -110,6 +90,106 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'note': note.trim(),
     }),
   );
+
+  @override
+  Future<BudgetPlan> loadPlan(DateTime month) async {
+    final first = DateTime(month.year, month.month);
+    final [categories, budgets] = await _guard(
+      "Couldn't load the budget. Try again.",
+      () => Future.wait([
+        _client
+            .from('categories')
+            .select('id, group, name, icon, sort_order')
+            .isFilter('archived_at', null),
+        _client
+            .from('category_budgets')
+            .select(
+              'category_id, effective_month, amount_cents, due_day, removed',
+            )
+            .lte('effective_month', _date(first)),
+      ]),
+    );
+
+    return BudgetPlan(
+      month: first,
+      categories: [
+        for (final (row, budget) in _inPlan(categories, budgets, first))
+          PlanCategory(
+            id: row['id'] as String,
+            group: BudgetGroup.values.byName(row['group'] as String),
+            name: row['name'] as String,
+            icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
+            amountCents: (budget['amount_cents'] as num).toInt(),
+            dueDay: (budget['due_day'] as num?)?.toInt(),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> savePlan(DateTime month, List<PlanEdit> edits) async {
+    if (edits.isEmpty) return;
+    await _guard(
+      "Couldn't save the budget. Try again.",
+      () => _client.rpc<void>(
+        'save_plan',
+        params: {
+          'p_month': _date(DateTime(month.year, month.month)),
+          'p_items': [
+            for (final e in edits)
+              {
+                'id': e.category.id,
+                'group': e.category.group.name,
+                'name': e.category.name.trim(),
+                'icon': e.category.icon.name,
+                'sort_order': e.sortOrder,
+                'details': e.detailsChanged,
+                'budget': e.budgetChanged,
+                'amount_cents': e.category.amountCents,
+                'due_day': e.category.dueDay,
+                'removed': e.category.removed,
+              },
+          ],
+        },
+      ),
+    );
+  }
+
+  /// The categories in the plan for the month starting [first], each with
+  /// its budget row, in group then sheet order.
+  ///
+  /// A month's budget is the row with the latest effective_month on or
+  /// before it. A category whose first row is later than the month, or
+  /// whose latest row says removed, isn't part of that month's plan.
+  static List<(Map<String, dynamic>, Map<String, dynamic>)> _inPlan(
+    List<Map<String, dynamic>> categories,
+    List<Map<String, dynamic>> budgets,
+    DateTime first,
+  ) {
+    final latest = <String, (DateTime, Map<String, dynamic>)>{};
+    for (final row in budgets) {
+      final from = DateTime.parse(row['effective_month'] as String);
+      if (from.isAfter(first)) continue;
+      final id = row['category_id'] as String;
+      final current = latest[id];
+      if (current == null || from.isAfter(current.$1)) latest[id] = (from, row);
+    }
+
+    int sortOf(Map<String, dynamic> row) =>
+        (row['sort_order'] as num?)?.toInt() ?? 0;
+    int groupOf(Map<String, dynamic> row) =>
+        BudgetGroup.values.byName(row['group'] as String).index;
+
+    return [
+      for (final row in categories)
+        if (latest[row['id']] case (_, final budget)
+            when budget['removed'] != true)
+          (row, budget),
+    ]..sort((a, b) {
+      final byGroup = groupOf(a.$1) - groupOf(b.$1);
+      return byGroup != 0 ? byGroup : sortOf(a.$1) - sortOf(b.$1);
+    });
+  }
 
   /// Runs [call] and turns every way it can fail into a [FinanceFailure].
   /// Server wording is never shown; [failed] says what didn't happen.
