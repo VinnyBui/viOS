@@ -892,9 +892,14 @@ class _Donut extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Semantics(
-                  label: shown.isEmpty
-                      ? '$label: nothing yet'
-                      : '$label: $described',
+                  // The figure in the middle is read here, after the ring:
+                  // an empty node of its own never reaches TalkBack.
+                  label: [
+                    shown.isEmpty
+                        ? '$label: nothing yet'
+                        : '$label: $described',
+                    [title ?? 'Total', value, ?caption].join(', '),
+                  ].join('. '),
                   image: true,
                   child: GestureDetector(
                     onTapUp: (details) {
@@ -943,20 +948,20 @@ class _Donut extends StatelessWidget {
                             ),
                           ),
                         ),
+                        // "of $2,000.00" never breaks inside the amount:
+                        // one line, shrunk to fit at large text.
                         if (caption case final caption?)
-                          Text(
-                            caption,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: theme.textTheme.bodySmall,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              caption,
+                              maxLines: 1,
+                              style: theme.textTheme.bodySmall,
+                            ),
                           ),
                       ],
                     ),
                   ),
-                ),
-                // The figure in the middle, read once, after the ring.
-                Semantics(
-                  label: [title ?? 'Total', value, ?caption].join(', '),
                 ),
               ],
             ),
