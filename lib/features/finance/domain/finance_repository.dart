@@ -15,6 +15,7 @@ abstract interface class FinanceRepository {
     required int amountCents,
     required DateTime date,
     String note = '',
+    String? location,
   });
 
   /// The plan as it stands for [month]. Throws [FinanceFailure] with a

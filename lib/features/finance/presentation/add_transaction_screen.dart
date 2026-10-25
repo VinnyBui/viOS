@@ -36,6 +36,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   String? _categoryId;
   late DateTime _date = _today;
   var _note = '';
+  var _location = '';
   var _picking = false;
   var _saving = false;
 
@@ -108,9 +109,32 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _NoteSheet(initial: _note),
+      builder: (_) => _TextSheet(
+        title: 'Note',
+        label: 'What was it?',
+        initial: _note,
+        maxLength: 200,
+        capitalization: TextCapitalization.sentences,
+      ),
     );
     if (note != null) setState(() => _note = note.trim());
+  }
+
+  Future<void> _editLocation() async {
+    final location = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: NightColors.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _TextSheet(
+        title: 'Location',
+        label: 'Where was it?',
+        initial: _location,
+        maxLength: 100,
+        capitalization: TextCapitalization.words,
+      ),
+    );
+    if (location != null) setState(() => _location = location.trim());
   }
 
   Future<void> _save(Category category, {required bool another}) async {
@@ -129,6 +153,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             amountCents: cents,
             date: _date,
             note: _note,
+            location: _location.isEmpty ? null : _location,
           );
     } catch (e) {
       if (!mounted) return;
@@ -158,6 +183,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _saving = false;
       _amount = const AmountEntry();
       _note = '';
+      _location = '';
       _status = (
         text: 'Saved ${formatMoney(cents)} · ${category.name}',
         error: false,
@@ -247,8 +273,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     _ContextChips(
                       day: dayLabel(_date, today),
                       note: _note,
+                      location: _location,
                       onDay: _pickDay,
                       onNote: _editNote,
+                      onLocation: _editLocation,
                     ),
                     Expanded(child: body),
                   ],
@@ -292,18 +320,20 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The day and the note, as two quiet chips: neither is needed most of
-/// the time, so neither takes a row of its own.
+/// The day, the note and the location, as quiet chips: none is needed
+/// most of the time, so none takes a row of its own.
 class _ContextChips extends StatelessWidget {
   const _ContextChips({
     required this.day,
     required this.note,
+    required this.location,
     required this.onDay,
     required this.onNote,
+    required this.onLocation,
   });
 
-  final String day, note;
-  final VoidCallback onDay, onNote;
+  final String day, note, location;
+  final VoidCallback onDay, onNote, onLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -324,6 +354,14 @@ class _ContextChips extends StatelessWidget {
             label: note.isEmpty ? 'Note' : note,
             semantics: note.isEmpty ? 'Add a note' : 'Note, $note. Edit',
             onTap: onNote,
+          ),
+          _Chip(
+            icon: Icons.place_outlined,
+            label: location.isEmpty ? 'Location' : location,
+            semantics: location.isEmpty
+                ? 'Add a location'
+                : 'Location, $location. Edit',
+            onTap: onLocation,
           ),
         ],
       ),
@@ -1272,16 +1310,25 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-class _NoteSheet extends StatefulWidget {
-  const _NoteSheet({required this.initial});
+/// One line of free text, for the note or the location.
+class _TextSheet extends StatefulWidget {
+  const _TextSheet({
+    required this.title,
+    required this.label,
+    required this.initial,
+    required this.maxLength,
+    required this.capitalization,
+  });
 
-  final String initial;
+  final String title, label, initial;
+  final int maxLength;
+  final TextCapitalization capitalization;
 
   @override
-  State<_NoteSheet> createState() => _NoteSheetState();
+  State<_TextSheet> createState() => _TextSheetState();
 }
 
-class _NoteSheetState extends State<_NoteSheet> {
+class _TextSheetState extends State<_TextSheet> {
   late final _controller = TextEditingController(text: widget.initial);
 
   @override
@@ -1306,17 +1353,17 @@ class _NoteSheetState extends State<_NoteSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Note', style: theme.textTheme.headlineSmall),
+          Text(widget.title, style: theme.textTheme.headlineSmall),
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
             autofocus: true,
-            maxLength: 200,
-            textCapitalization: TextCapitalization.sentences,
+            maxLength: widget.maxLength,
+            textCapitalization: widget.capitalization,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _done(),
-            decoration: const InputDecoration(
-              labelText: 'What was it?',
+            decoration: InputDecoration(
+              labelText: widget.label,
               counterText: '',
             ),
           ),
