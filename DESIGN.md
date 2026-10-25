@@ -290,7 +290,7 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 ### Buttons
 - **Primary:** full width, 56px, ink fill with a `night-ground` `title-medium` label. Disabled: `night-rule` fill, muted ink label. Presses scale to 0.97 (140ms, strong ease-out); a saving state cross-fades the label to a 20px spinner.
 - **Outlined:** transparent, ink label, 1px outline border.
-- **Text:** ink `label-large`; soft ink for quiet secondary actions (Remove, Sign out).
+- **Text:** ink `label-large`; soft ink for quiet secondary actions (Sign out).
 - **FAB:** 56px, ink fill with a ground-coloured +, bottom right. It's the screen's one primary action.
 
 ### Pills
@@ -319,7 +319,7 @@ Klarna layout, top to bottom: the top bar; "Left to spend" (or "Over budget"); t
 ### Budget (shipped Oct 2026)
 Picked as "Budget C" on 25 Oct 2026; opened from Home's Budget pill.
 - **Overview:** back, then the month pill with previous and next arrows. It shows the current month and earlier, never future months, and never before the earliest month a budget was saved for (read from the data; with nothing saved, only the current month). A 280px donut of income by group with "Left to assign" (or seal-red "Over-planned"), the amount and "of $income" in the hole. Below, one row per group (Income first): a 12px colour key, the name, "39% of income", the total and a chevron. Footer: a `body-small` note on what saving does, then "Save budget" / "Save 3 changes" (disabled with nothing to save).
-- **Group screen:** the group name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the total in the hole, the category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done". Tapping a row opens a sheet: name, monthly amount, due day, then Done with Remove under it.
+- **Group screen:** the group name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the total in the hole, the category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done". Tapping a row opens a sheet, after Klarna's "Set a budget": the category name centred in `headline-small`; the monthly amount big and centred in `display-total` white with a pencil that puts the cursor in it; "Each month, from October" in `night-note`; then Name and Due day as hairline rows (label left in soft ink, value typed on the right); Save in ink and an outlined "Remove from budget" stacked under it. No close button: swipe it down or tap outside. The pencil hides while the amount is being edited, and entering any field puts the cursor after the last character. The budget and group screens end with the button alone, no note above it.
 - **Donut:** 22/240 stroke, a 3px ground gap between slices, slivers drawn as a hairline. Tapping a slice opens its group; the rows do the same for anyone who can't hit a sliver. One image to screen readers ("Income by group: Savings $200.00, ...").
 - **Leaving with unsaved edits** (back or another month) asks "Discard 3 changes?": the one confirmation in the app, because it's the one place work can be lost.
 

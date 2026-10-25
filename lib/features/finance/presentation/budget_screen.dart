@@ -13,6 +13,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'add_transaction_screen.dart' show groupName;
+import 'category_style.dart' show groupColor;
 
 /// Sets up the monthly plan: what comes in, and the job each dollar has.
 ///
@@ -261,13 +262,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                     ),
                     if (draft != null)
                       _Footer(
-                        note: group != null
-                            ? changes == 0
-                                  ? 'Tap a category to change it.'
-                                  : '${_count(changes, 'change')} waiting. '
-                                        'Save them from the budget.'
-                            : 'Saves from ${monthName(_month)} on. '
-                                  'Earlier months keep theirs.',
                         error: group == null ? _saveError : null,
                         label: group != null
                             ? 'Done'
@@ -894,17 +888,16 @@ class _DonutPainter extends CustomPainter {
       Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 }
 
-/// The note on what saving does, any save error, and the one action.
+/// Any save error, and the one action.
 class _Footer extends StatelessWidget {
   const _Footer({
-    required this.note,
     required this.error,
     required this.label,
     required this.saving,
     required this.onPressed,
   });
 
-  final String note, label;
+  final String label;
   final String? error;
   final bool saving;
   final VoidCallback? onPressed;
@@ -936,12 +929,6 @@ class _Footer extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          Text(
-            note,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
           FilledButton(
             onPressed: saving ? null : onPressed,
             child: AnimatedSwitcher(
@@ -1024,13 +1011,23 @@ class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.category?.name);
   late final _amount = TextEditingController(
     text: switch (widget.category) {
-      final c? => moneyInput(c.amountCents),
+      final c? => _GroupThousands.group(moneyInput(c.amountCents)),
       null => '',
     },
   );
   late final _due = TextEditingController(
     text: widget.category?.dueDay?.toString(),
   );
+  // Rebuilds on focus so the pencil can hide while the amount is edited.
+  late final _amountCursor = _EndCursor(
+    _amount,
+    onFocusChange: () {
+      if (mounted) setState(() {});
+    },
+  );
+  late final _nameCursor = _EndCursor(_name);
+  late final _dueCursor = _EndCursor(_due);
+  FocusNode get _amountFocus => _amountCursor.focus;
   String? _nameError, _amountError, _dueError;
 
   bool get _hasDue =>
@@ -1041,6 +1038,9 @@ class _CategorySheetState extends State<_CategorySheet> {
     _name.dispose();
     _amount.dispose();
     _due.dispose();
+    _amountCursor.dispose();
+    _nameCursor.dispose();
+    _dueCursor.dispose();
     super.dispose();
   }
 
@@ -1081,6 +1081,61 @@ class _CategorySheetState extends State<_CategorySheet> {
     );
   }
 
+  /// The amount field in [style], at most [maxWidth] wide, and its pencil.
+  Widget _amountRow(TextStyle style, double maxWidth) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // Outside the field so it shows even while the field is empty.
+        Text(r'$', style: style),
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: 32, maxWidth: maxWidth),
+          // The field shows only digits, so screen readers get its name.
+          child: IntrinsicWidth(
+            child: Semantics(
+              label: 'Monthly amount in dollars',
+              child: _amountField(style),
+            ),
+          ),
+        ),
+        // Only an invitation to edit: gone while the amount is being edited.
+        if (!_amountFocus.hasFocus)
+          IconButton(
+            tooltip: 'Edit amount',
+            onPressed: _amountFocus.requestFocus,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+      ],
+    );
+  }
+
+  Widget _amountField(TextStyle style) {
+    return TextField(
+      key: const ValueKey('amount'),
+      controller: _amount,
+      focusNode: _amountFocus,
+      onTap: _amountCursor.onTap,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        const _GroupThousands(),
+      ],
+      textInputAction: TextInputAction.next,
+      textAlign: TextAlign.center,
+      style: style,
+      decoration: InputDecoration(
+        filled: false,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        hintText: '0',
+        hintStyle: style.copyWith(color: AppColors.inkMuted),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1098,98 +1153,92 @@ class _CategorySheetState extends State<_CategorySheet> {
         children: [
           Text(
             c?.name ?? 'New in ${groupName(widget.group)}',
+            textAlign: TextAlign.center,
             style: theme.textTheme.headlineSmall,
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            autofocus: c == null,
-            maxLength: PlanCategory.maxNameLength,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: 'Name',
-              errorText: _nameError,
-              errorMaxLines: 3,
-              counterText: '',
+          const SizedBox(height: 20),
+          // The amount is the point of the sheet: big and centred, with a
+          // pencil that puts the cursor in it.
+          LayoutBuilder(
+            builder: (context, constraints) => ListenableBuilder(
+              listenable: _amount,
+              builder: (context, _) {
+                // Never cut an amount short: the type shrinks until the
+                // whole of it fits beside the pencil.
+                final room = constraints.maxWidth - 56;
+                final full = theme.textTheme.displayLarge!.copyWith(
+                  color: Colors.white,
+                );
+                final width = (TextPainter(
+                  text: TextSpan(
+                    text: '\$${_amount.text.isEmpty ? '0' : _amount.text}',
+                    style: full,
+                  ),
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 1,
+                )..layout()).width;
+                final style = width <= room
+                    ? full
+                    : full.copyWith(fontSize: full.fontSize! * room / width);
+                return _amountRow(style, room);
+              },
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  textInputAction: _hasDue
-                      ? TextInputAction.next
-                      : TextInputAction.done,
-                  onSubmitted: _hasDue ? null : (_) => _done(),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: AppFonts.tabular,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Each month',
-                    prefixText: r'$ ',
-                    errorText: _amountError,
-                    errorMaxLines: 3,
-                  ),
-                ),
-              ),
-              if (_hasDue) ...[
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 112,
-                  child: TextField(
-                    controller: _due,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(2),
-                    ],
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _done(),
-                    decoration: InputDecoration(
-                      labelText: 'Due day',
-                      errorText: _dueError,
-                      errorMaxLines: 3,
-                    ),
-                  ),
-                ),
+          Text(
+            'Each month, from ${monthName(widget.month)}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: NightColors.note,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (_amountError case final error?) ...[
+            const SizedBox(height: 8),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.seal),
+            ),
+          ],
+          const SizedBox(height: 24),
+          _SheetField(
+            label: 'Name',
+            cursor: _nameCursor,
+            controller: _name,
+            autofocus: c == null,
+            error: _nameError,
+            maxLength: PlanCategory.maxNameLength,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: _hasDue
+                ? TextInputAction.next
+                : TextInputAction.done,
+            onSubmitted: _hasDue ? null : (_) => _done(),
+          ),
+          if (_hasDue)
+            _SheetField(
+              label: 'Due day',
+              cursor: _dueCursor,
+              controller: _due,
+              error: _dueError,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(2),
               ],
-            ],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _done(),
+            ),
+          const SizedBox(height: 28),
+          FilledButton(
+            onPressed: _done,
+            child: Text(c == null ? 'Add' : 'Save'),
           ),
           if (c != null) ...[
             const SizedBox(height: 12),
-            Text(
-              'Removing takes it out of the plan from '
-              '${monthName(widget.month)}. Its past entries stay.',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          const SizedBox(height: 20),
-          // Stacked, not side by side: a third of the row is too narrow for
-          // "Remove" at large text.
-          FilledButton(
-            onPressed: _done,
-            child: Text(c == null ? 'Add' : 'Done'),
-          ),
-          if (c != null) ...[
-            const SizedBox(height: 4),
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.of(context).pop(const _Removed()),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.inkSoft,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text('Remove'),
+              child: const Text('Remove from budget'),
             ),
           ],
         ],
@@ -1198,14 +1247,157 @@ class _CategorySheetState extends State<_CategorySheet> {
   }
 }
 
-/// Each group's colour in the donut and its rows.
-Color groupColor(BudgetGroup group) => switch (group) {
-  BudgetGroup.income => NightColors.incomeTile,
-  BudgetGroup.savings => ChartColors.savings,
-  BudgetGroup.bills => ChartColors.bills,
-  BudgetGroup.expenses => ChartColors.expenses,
-  BudgetGroup.debt => ChartColors.debt,
-};
+/// Groups thousands with commas as an amount is typed (`1250` reads
+/// `1,250`), keeping the cursor next to the same digit.
+class _GroupThousands extends TextInputFormatter {
+  const _GroupThousands();
+
+  static String group(String text) {
+    final raw = text.replaceAll(',', '');
+    final dot = raw.indexOf('.');
+    final whole = dot < 0 ? raw : raw.substring(0, dot);
+    final grouped = whole.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    return dot < 0 ? grouped : '$grouped${raw.substring(dot)}';
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = group(newValue.text);
+    // Characters before the cursor, not counting commas, stay before it.
+    final cursor = newValue.selection.baseOffset.clamp(0, newValue.text.length);
+    var keep = newValue.text.substring(0, cursor).replaceAll(',', '').length;
+    var offset = 0;
+    while (offset < text.length && keep > 0) {
+      if (text[offset] != ',') keep--;
+      offset++;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
+
+/// Puts the cursor after the last character when a field is entered, so
+/// typing carries on where the value left off. Taps once inside move it
+/// as usual.
+class _EndCursor {
+  _EndCursor(this.controller, {VoidCallback? onFocusChange}) {
+    focus.addListener(() {
+      onFocusChange?.call();
+      if (!focus.hasFocus) return;
+      _entering = true;
+      _toEnd();
+      // The tap that focused the field places its cursor after this; onTap
+      // moves it back. Later taps are left alone.
+      Future.delayed(_tapWindow, () => _entering = false);
+    });
+  }
+
+  /// Long enough for the focusing tap to finish; not an animation.
+  static const _tapWindow = Duration(milliseconds: 300);
+
+  final TextEditingController controller;
+  final focus = FocusNode();
+  bool _entering = false;
+
+  void onTap() {
+    if (!_entering) return;
+    _entering = false;
+    _toEnd();
+  }
+
+  void _toEnd() => controller.selection = TextSelection.collapsed(
+    offset: controller.text.length,
+  );
+
+  void dispose() => focus.dispose();
+}
+
+/// One labelled line of the category sheet: the label on the left, the
+/// value typed on the right, over a hairline.
+class _SheetField extends StatelessWidget {
+  const _SheetField({
+    required this.label,
+    required this.controller,
+    required this.cursor,
+    this.error,
+    this.autofocus = false,
+    this.maxLength,
+    this.textCapitalization = TextCapitalization.none,
+    this.keyboardType,
+    this.inputFormatters,
+    this.textInputAction,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final _EndCursor cursor;
+  final String? error;
+  final bool autofocus;
+  final int? maxLength;
+  final TextCapitalization textCapitalization;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    // The label is drawn as decoration, so screen readers get it here.
+    return Semantics(label: label, child: _field(Theme.of(context)));
+  }
+
+  Widget _field(ThemeData theme) {
+    const line = UnderlineInputBorder(
+      borderSide: BorderSide(color: NightColors.rule),
+    );
+    return TextField(
+      controller: controller,
+      focusNode: cursor.focus,
+      onTap: cursor.onTap,
+      autofocus: autofocus,
+      maxLength: maxLength,
+      textCapitalization: textCapitalization,
+      keyboardType: keyboardType,
+      inputFormatters: inputFormatters,
+      textInputAction: textInputAction,
+      onSubmitted: onSubmitted,
+      textAlign: TextAlign.end,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 16),
+        // The label sits inside the field so tapping it edits the value.
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 4, right: 12),
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.inkSoft,
+            ),
+          ),
+        ),
+        prefixIconConstraints: const BoxConstraints(),
+        border: line,
+        enabledBorder: line,
+        focusedBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: AppColors.ink, width: 2),
+        ),
+        errorText: error,
+        errorMaxLines: 3,
+        counterText: '',
+      ),
+    );
+  }
+}
 
 /// A group's categories are lighter shades of its colour, in order.
 Color categoryShade(BudgetGroup group, int index) {

@@ -1101,8 +1101,12 @@ class _DueRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            // Never cut short: shrinks to fit at large text instead.
-            Flexible(
+            // Never cut short: shrinks to fit at large text instead, so the
+            // name keeps at least half the row.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+              ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,

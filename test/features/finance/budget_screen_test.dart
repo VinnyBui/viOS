@@ -129,18 +129,14 @@ void main() {
 
     await _tapRow(tester, 'Bills');
     expect(find.text('Due the 11th'), findsNWidgets(2));
-    expect(find.text('Tap a category to change it.'), findsOneWidget);
+    expect(find.text('Tap a category to change it.'), findsNothing);
 
     await _tapRow(tester, 'Car Payment');
-    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '450');
-    await tester.tap(find.text('Done').last);
+    await tester.enterText(find.byKey(const ValueKey('amount')), '450');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
     expect(find.text(r'$450.00'), findsOneWidget);
-    expect(
-      find.text('1 change waiting. Save them from the budget.'),
-      findsOneWidget,
-    );
 
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
@@ -171,15 +167,12 @@ void main() {
     expect(find.text('Give it a name.'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Car Loan');
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Each month'),
-      '1.2.3',
-    );
+    await tester.enterText(find.byKey(const ValueKey('amount')), '1.2.3');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Enter an amount like'), findsOneWidget);
 
-    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '99');
+    await tester.enterText(find.byKey(const ValueKey('amount')), '99');
     await tester.enterText(find.widgetWithText(TextField, 'Due day'), '32');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
@@ -207,8 +200,14 @@ void main() {
 
     await _tapRow(tester, 'Expenses');
     await _tapRow(tester, 'Misc');
-    expect(find.textContaining('Its past entries stay.'), findsOneWidget);
-    await tester.tap(find.text('Remove'));
+    expect(find.textContaining('Its past entries stay.'), findsNothing);
+    // Entering a field carries on from the end of what's there.
+    final name = find.widgetWithText(TextField, 'Name');
+    await tester.tapAt(tester.getTopLeft(name) + const Offset(80, 20));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(name);
+    expect(field.controller!.selection.baseOffset, 'Misc'.length);
+    await tester.tap(find.text('Remove from budget'));
     await tester.pumpAndSettle();
     expect(find.text('Misc'), findsNothing);
 
@@ -224,8 +223,8 @@ void main() {
 
     await _tapRow(tester, 'Savings');
     await _tapRow(tester, 'Roth IRA');
-    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '300');
-    await tester.tap(find.text('Done').last);
+    await tester.enterText(find.byKey(const ValueKey('amount')), '300');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
     // Back from a group goes to the overview, no question.
@@ -255,8 +254,8 @@ void main() {
 
     await _tapRow(tester, 'Savings');
     await _tapRow(tester, 'Roth IRA');
-    await tester.enterText(find.widgetWithText(TextField, 'Each month'), '300');
-    await tester.tap(find.text('Done').last);
+    await tester.enterText(find.byKey(const ValueKey('amount')), '300');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
@@ -337,9 +336,54 @@ void main() {
     // The edit sheet's buttons keep their whole labels.
     await _tapRow(tester, 'Apple');
     expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(TextButton, 'Remove'), findsOneWidget);
-    // The sheet's Done, over the group screen's.
-    expect(find.widgetWithText(FilledButton, 'Done'), findsNWidgets(2));
+    expect(
+      find.widgetWithText(OutlinedButton, 'Remove from budget'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
+  });
+
+  testWidgets('edit sheet worst case: longest name, largest amount', (
+    tester,
+  ) async {
+    await _pump(tester, worstPlan, size: const Size(320, 640), textScale: 2);
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Kaiser dental and vision premium, family');
+    expect(tester.takeException(), isNull);
+
+    final amount = find.byKey(const ValueKey('amount'));
+    // Screen readers name the amount, and the pencil goes while it's edited.
+    expect(find.bySemanticsLabel(RegExp('Monthly amount')), findsOneWidget);
+    expect(find.byTooltip('Edit amount'), findsOneWidget);
+    await tester.enterText(amount, '99999.99');
+    await tester.pump();
+    expect(find.byTooltip('Edit amount'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // Typed amounts group their thousands.
+    expect(find.text('99,999.99'), findsOneWidget);
+    // The whole amount shows: the type shrinks instead of scrolling it.
+    final editable = tester
+        .state<EditableTextState>(
+          find.descendant(of: amount, matching: find.byType(EditableText)),
+        )
+        .renderEditable;
+    expect(
+      editable.getMaxIntrinsicWidth(double.infinity),
+      lessThanOrEqualTo(editable.size.width + 1),
+    );
+
+    // Errors at large text keep the buttons reachable.
+    await tester.enterText(find.widgetWithText(TextField, 'Due day'), '32');
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), '');
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Give it a name.'), findsOneWidget);
   });
 
   test('shares and ordinals', () {

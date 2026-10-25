@@ -23,6 +23,7 @@ final _repository = FixtureFinanceRepository(demoMonth);
 final _scenarios = <String, void Function()>{
   'Demo': () => _set(demoMonth),
   'Worst case': () => _set(worstMonth),
+  'Worst groups': () => _set(worstGroupsMonth),
   'Nothing logged': () => _set(freshMonth),
   'No budget': () => _set(emptyMonth),
   'Worst budget plan': () {
