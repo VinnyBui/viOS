@@ -213,6 +213,48 @@ final demoMonth = FinanceMonth(
   ],
 );
 
+/// The demo month before Car Insurance is paid, with an extra Roth IRA
+/// transfer and an extra Discover payment: one bill due, savings and debt
+/// past their plan.
+final dueMonth = FinanceMonth(
+  month: _october,
+  categories: _sheetCategories,
+  transactions: [
+    for (final t in demoMonth.transactions)
+      if (t.categoryId != 'insurance') t,
+    Transaction(
+      id: 'd1',
+      categoryId: 'roth',
+      amountCents: 5000,
+      date: _oct(23),
+      note: 'Extra transfer',
+    ),
+    Transaction(
+      id: 'd2',
+      categoryId: 'discover',
+      amountCents: 1000,
+      date: _oct(23),
+      note: 'Extra payment',
+    ),
+  ],
+);
+
+/// The demo month with a Claude bill higher than planned: bills go over.
+final billsOverMonth = FinanceMonth(
+  month: _october,
+  categories: _sheetCategories,
+  transactions: [
+    ...demoMonth.transactions,
+    Transaction(
+      id: 'b1',
+      categoryId: 'claude',
+      amountCents: 500,
+      date: _oct(20),
+      note: 'Usage over the plan',
+    ),
+  ],
+);
+
 /// Long names, huge amounts, a zero budget, several over, a note with
 /// non-Latin text and emoji, and a transaction whose category was deleted.
 final worstMonth = FinanceMonth(
