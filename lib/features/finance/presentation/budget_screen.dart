@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
@@ -221,44 +222,59 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       canGoForward: _month.isBefore(_thisMonth),
                     ),
                     Expanded(
-                      child: switch (data) {
-                        _ when draft != null => SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                          child: _Switch(
-                            child: group == null
-                                ? _Overview(
-                                    key: const ValueKey('overview'),
-                                    plan: draft,
-                                    onGroup: (g) => setState(() => _group = g),
-                                  )
-                                : _GroupView(
-                                    key: ValueKey(group),
-                                    plan: draft,
-                                    group: group,
-                                    reordering: _reordering,
-                                    onToggleReorder: () => setState(
-                                      () => _reordering = !_reordering,
+                      child: AnimatedSwitcher(
+                        duration: Motion.fast,
+                        // The skeleton clears faster than the plan fades in.
+                        reverseDuration: Motion.exit,
+                        switchInCurve: Motion.easeOut,
+                        child: switch (data) {
+                          _ when draft != null => SingleChildScrollView(
+                            key: const ValueKey('plan'),
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                            child: _Switch(
+                              child: group == null
+                                  ? _Overview(
+                                      key: const ValueKey('overview'),
+                                      plan: draft,
+                                      onGroup: (g) =>
+                                          setState(() => _group = g),
+                                    )
+                                  : _GroupView(
+                                      key: ValueKey(group),
+                                      plan: draft,
+                                      group: group,
+                                      reordering: _reordering,
+                                      onToggleReorder: () => setState(
+                                        () => _reordering = !_reordering,
+                                      ),
+                                      onOpen: (c) => _openCategory(group, c),
+                                      onReorder: (from, to) =>
+                                          _reorder(group, from, to),
                                     ),
-                                    onOpen: (c) => _openCategory(group, c),
-                                    onReorder: (from, to) =>
-                                        _reorder(group, from, to),
-                                  ),
+                            ),
                           ),
-                        ),
-                        AsyncValue(:final error?) => _LoadError(
-                          message: error is FinanceFailure
-                              ? error.message
-                              : "Couldn't load the budget. Try again.",
-                          onRetry: () =>
-                              ref.invalidate(budgetPlanProvider(_month)),
-                        ),
-                        _ => const Center(
-                          child: SizedBox.square(
-                            dimension: 28,
-                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          // A retry shows the skeleton, so the tap visibly
+                          // did something.
+                          AsyncValue(:final error?, isLoading: false) =>
+                            _LoadError(
+                              key: const ValueKey('error'),
+                              message: error is FinanceFailure
+                                  ? error.message
+                                  : "Couldn't load the budget. Try again.",
+                              onRetry: () =>
+                                  ref.invalidate(budgetPlanProvider(_month)),
+                            ),
+                          _ => SingleChildScrollView(
+                            key: const ValueKey('loading'),
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                            child: _OverviewSkeleton(
+                              onRetry: () =>
+                                  ref.invalidate(budgetPlanProvider(_month)),
+                            ),
                           ),
-                        ),
-                      },
+                        },
+                      ),
                     ),
                     if (draft != null)
                       _Footer(
@@ -460,6 +476,117 @@ class _Overview extends StatelessWidget {
             onTap: () => onGroup(g),
           ),
       ],
+    );
+  }
+}
+
+/// The overview's shape while the plan loads: the empty donut track with
+/// its figure, and one row per group.
+class _OverviewSkeleton extends StatelessWidget {
+  const _OverviewSkeleton({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  /// Name and amount widths for each group row.
+  static const _rows = [
+    (64.0, 84.0),
+    (80.0, 72.0),
+    (56.0, 80.0),
+    (72.0, 68.0),
+    (48.0, 76.0),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Skeleton(
+      label: 'Loading the budget',
+      onRetry: onRetry,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 20),
+          // Sized like _Donut, so the ring stays put when the plan arrives.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final size = math.min(280.0, constraints.maxWidth);
+              final stroke = size * 22 / 240;
+              final radius = size * 80 / 240;
+              final hole = size - 2 * (radius + stroke / 2);
+              return Center(
+                child: SizedBox.square(
+                  dimension: size,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CustomPaint(
+                        size: Size.square(size),
+                        painter: _DonutPainter(
+                          values: const [],
+                          colors: const [],
+                          radius: radius,
+                          stroke: stroke,
+                        ),
+                      ),
+                      SizedBox(
+                        width: hole * 0.86,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SkeletonText(
+                              style: text.bodyMedium,
+                              width: 84,
+                              alignment: Alignment.center,
+                            ),
+                            SkeletonText(
+                              style: text.headlineSmall,
+                              width: 120,
+                              alignment: Alignment.center,
+                            ),
+                            SkeletonText(
+                              style: text.bodySmall,
+                              width: 72,
+                              alignment: Alignment.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          for (final (name, amount) in _rows)
+            Container(
+              constraints: const BoxConstraints(minHeight: 64),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: NightColors.rule)),
+              ),
+              child: Row(
+                children: [
+                  const SkeletonBox(width: 12, height: 12, radius: 3),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonText(style: text.bodyLarge, width: name),
+                        SkeletonText(style: text.bodySmall, width: 60),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SkeletonText(style: text.titleMedium, width: amount),
+                  // Where the chevron will be.
+                  const SizedBox(width: 28),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -951,7 +1078,7 @@ class _Footer extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
+  const _LoadError({super.key, required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
