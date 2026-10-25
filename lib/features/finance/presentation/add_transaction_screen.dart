@@ -90,13 +90,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   Future<void> _pickDay() async {
     final today = _today;
-    final picked = await showDatePicker(
+    final picked = await showDialog<DateTime>(
       context: context,
-      initialDate: _date,
-      firstDate: DateTime(today.year - 5),
-      lastDate: today,
-      // No caption over the date; empty also hides Material's "Select date".
-      helpText: '',
+      builder: (_) => _DayDialog(
+        initial: _date,
+        first: DateTime(today.year - 2, today.month, today.day),
+        last: today,
+      ),
     );
     if (picked != null) setState(() => _date = picked);
   }
@@ -1215,6 +1215,280 @@ class _NoteSheetState extends State<_NoteSheet> {
     );
   }
 }
+
+/// Material's date picker, except its typing mode puts the slashes in:
+/// the number pad has no slash key, and Material's field takes no
+/// formatter.
+class _DayDialog extends StatefulWidget {
+  const _DayDialog({
+    required this.initial,
+    required this.first,
+    required this.last,
+  });
+
+  final DateTime initial, first, last;
+
+  @override
+  State<_DayDialog> createState() => _DayDialogState();
+}
+
+class _DayDialogState extends State<_DayDialog> {
+  late var _day = widget.initial;
+  var _typing = false;
+  String? _error;
+  late final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  bool _inRange(DateTime d) =>
+      !d.isBefore(widget.first) && !d.isAfter(widget.last);
+
+  void _toggle() => setState(() {
+    _typing = !_typing;
+    _error = null;
+    if (_typing) _field.text = formatTypedDate(_day);
+  });
+
+  /// The header follows the field once it holds a whole, valid date.
+  void _typed(String text) {
+    final d = parseTypedDate(text);
+    setState(() {
+      _error = null;
+      if (d != null && _inRange(d)) _day = d;
+    });
+  }
+
+  void _ok() {
+    if (!_typing) return Navigator.of(context).pop(_day);
+    final d = parseTypedDate(_field.text);
+    final error = d == null
+        ? 'Enter a date like ${formatTypedDate(widget.last)}.'
+        : !_inRange(d)
+        ? 'Pick a day from ${formatTypedDate(widget.first)} to today.'
+        : null;
+    if (error != null) return setState(() => _error = error);
+    Navigator.of(context).pop(d);
+  }
+
+  // Material's own portrait sizes, so this looks just like its picker.
+  static const _calendarSize = Size(360, 568);
+  static const _typingSize = Size(328, 270);
+
+  @override
+  Widget build(BuildContext context) {
+    final picker = DatePickerTheme.of(context);
+    final defaults = DatePickerTheme.defaults(context);
+    final strings = MaterialLocalizations.of(context);
+    final headerInk =
+        picker.headerForegroundColor ?? defaults.headerForegroundColor;
+    // Material grows the dialog with the text size, up to 3x.
+    final scale =
+        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 3).scale(14) /
+        14;
+    final size = (_typing ? _typingSize : _calendarSize) * scale;
+
+    final header = SizedBox(
+      height: 120 * (scale > 1.3 ? scale - 0.2 : 1),
+      child: Material(
+        color: picker.headerBackgroundColor ?? defaults.headerBackgroundColor,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: 24,
+            end: 12,
+            bottom: 12,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 16),
+              // Empty, as before: no "Select date" caption.
+              Text(
+                '',
+                style: (picker.headerHelpStyle ?? defaults.headerHelpStyle)
+                    ?.copyWith(color: headerInk),
+              ),
+              const Flexible(child: SizedBox(height: 38)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      strings.formatMediumDate(_day),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          (picker.headerHeadlineStyle ??
+                                  defaults.headerHeadlineStyle)
+                              ?.copyWith(color: headerInk),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      _typing ? Icons.calendar_today : Icons.edit_outlined,
+                    ),
+                    color: headerInk,
+                    tooltip: _typing
+                        ? strings.calendarModeButtonLabel
+                        : strings.inputDateModeButtonLabel,
+                    onPressed: _toggle,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final body = _typing
+        ? SizedBox(
+            height: 98,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Center(
+                child: TextField(
+                  controller: _field,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [DateDigitsFormatter()],
+                  onChanged: _typed,
+                  onSubmitted: (_) => _ok(),
+                  decoration: InputDecoration(
+                    labelText: strings.dateInputLabel,
+                    hintText: strings.dateHelpText,
+                    errorText: _error,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : CalendarDatePicker(
+            initialDate: _day,
+            firstDate: widget.first,
+            lastDate: widget.last,
+            onDateChanged: (d) => setState(() => _day = d),
+          );
+
+    final actions = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: OverflowBar(
+            spacing: 8,
+            children: [
+              TextButton(
+                style: picker.cancelButtonStyle ?? defaults.cancelButtonStyle,
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(strings.cancelButtonLabel),
+              ),
+              TextButton(
+                style: picker.confirmButtonStyle ?? defaults.confirmButtonStyle,
+                onPressed: _ok,
+                child: Text(strings.okButtonLabel),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Dialog(
+      backgroundColor: picker.backgroundColor ?? defaults.backgroundColor,
+      elevation: picker.elevation ?? defaults.elevation,
+      shadowColor: picker.shadowColor ?? defaults.shadowColor,
+      surfaceTintColor: picker.surfaceTintColor ?? defaults.surfaceTintColor,
+      shape: picker.shape ?? defaults.shape,
+      clipBehavior: Clip.antiAlias,
+      child: AnimatedContainer(
+        width: size.width,
+        height: size.height,
+        // Material's own resize between the two modes.
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeIn,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 3,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              Divider(height: 0, color: picker.dividerColor),
+              Expanded(child: body),
+              actions,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Digits only, with the slashes put in as they're typed: "01012001"
+/// reads "01/01/2001". Deleting a slash takes the digit before it, or the
+/// slash would just come back.
+@visibleForTesting
+class DateDigitsFormatter extends TextInputFormatter {
+  static final _nonDigit = RegExp(r'\D');
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    final cursor = newValue.selection.baseOffset.clamp(0, text.length);
+    var before = text.substring(0, cursor).replaceAll(_nonDigit, '');
+    final after = text.substring(cursor).replaceAll(_nonDigit, '');
+    final old = oldValue.text;
+    final deletedSlash =
+        old.length == text.length + 1 &&
+        old[cursor] == '/' &&
+        old.replaceRange(cursor, cursor + 1, '') == text;
+    if (deletedSlash && before.isNotEmpty) {
+      before = before.substring(0, before.length - 1);
+    }
+    final digits = before + after;
+    final kept = digits.length > 8 ? digits.substring(0, 8) : digits;
+    final formatted = _slashed(kept);
+    final at = _slashed(before.length > 8 ? before.substring(0, 8) : before);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: at.length),
+    );
+  }
+
+  static String _slashed(String digits) {
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i == 2 || i == 4) out.write('/');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+}
+
+/// "01/31/2026" for Jan 31; null unless it's a whole, real date.
+@visibleForTesting
+DateTime? parseTypedDate(String text) {
+  final m = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$').firstMatch(text);
+  if (m == null) return null;
+  final [month, day, year] = [
+    for (final g in [1, 2, 3]) int.parse(m.group(g)!),
+  ];
+  final date = DateTime(year, month, day);
+  // DateTime rolls Feb 30 into March; a typo shouldn't.
+  return date.month == month && date.day == day ? date : null;
+}
+
+@visibleForTesting
+String formatTypedDate(DateTime d) =>
+    '${d.month.toString().padLeft(2, '0')}/'
+    '${d.day.toString().padLeft(2, '0')}/${d.year}';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
