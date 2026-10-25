@@ -218,6 +218,63 @@ void main() {
     expect(repo.savedEdits!.single.category.removed, isTrue);
   });
 
+  testWidgets('a name already in the group is refused, whatever its case', (
+    tester,
+  ) async {
+    await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Add to Bills');
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), ' APPLE ');
+    await tester.enterText(find.byKey(const ValueKey('amount')), '3');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('You already have Apple. Pick another name.'),
+      findsOneWidget,
+    );
+    // The sheet stays open; let its timers finish.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('adding back one removed in this edit restores it', (
+    tester,
+  ) async {
+    final repo = await _pump(tester, _sheet);
+
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Apple');
+    await tester.tap(find.text('Remove from budget'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apple'), findsNothing);
+
+    await _tapRow(tester, 'Add to Bills');
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'aPpLe');
+    await tester.enterText(find.byKey(const ValueKey('amount')), '3.99');
+    await tester.enterText(find.widgetWithText(TextField, 'Due day'), '4');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    // Back as it was first saved.
+    expect(find.text('Apple'), findsOneWidget);
+    expect(find.text('aPpLe'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+    final edit = repo.savedEdits!.single;
+    expect(edit.category.id, 'apple');
+    expect(edit.category.name, 'Apple');
+    expect(edit.category.removed, isFalse);
+    expect(edit.category.amountCents, 399);
+  });
+
+  test('names match whatever their case', () {
+    expect(sameName('ApPlE', 'Apple'), isTrue);
+    expect(sameName(' apple ', 'APPLE'), isTrue);
+    expect(sameName('Apple Music', 'Apple'), isFalse);
+  });
+
   testWidgets('leaving with unsaved changes asks first', (tester) async {
     await _pump(tester, _sheet, today: DateTime(2027, 1, 10));
 
