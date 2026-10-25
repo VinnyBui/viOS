@@ -34,7 +34,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No budget yet'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.tap(find.bySemanticsLabel('Finance, switch module'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
   });
