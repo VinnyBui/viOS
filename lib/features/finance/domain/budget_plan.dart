@@ -30,6 +30,7 @@ class PlanCategory {
 
   PlanCategory copyWith({
     String? name,
+    CategoryIcon? icon,
     int? amountCents,
     int? Function()? dueDay,
     bool? removed,
@@ -37,7 +38,7 @@ class PlanCategory {
     id: id,
     group: group,
     name: name ?? this.name,
-    icon: icon,
+    icon: icon ?? this.icon,
     amountCents: amountCents ?? this.amountCents,
     dueDay: dueDay == null ? this.dueDay : dueDay(),
     removed: removed ?? this.removed,

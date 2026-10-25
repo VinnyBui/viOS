@@ -8,10 +8,29 @@ enum CategoryIcon {
   care,
   shopping,
   misc,
+  groceries,
+  transport,
+  home,
+  health,
+  fun,
   pay,
   savings,
   bill,
   loan;
+
+  /// The ones any category can pick. The rest are each group's default.
+  static const everyday = [
+    food,
+    groceries,
+    shopping,
+    transport,
+    charging,
+    home,
+    health,
+    care,
+    fun,
+    misc,
+  ];
 
   /// Stored by name; anything unknown falls back to [misc].
   static CategoryIcon fromName(String name) => CategoryIcon.values.firstWhere(
