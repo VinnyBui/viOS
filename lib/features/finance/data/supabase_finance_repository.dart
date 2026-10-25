@@ -30,10 +30,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     final [categories, budgets, transactions] = await _guard(
       "Couldn't load this month. Try again.",
       () => Future.wait([
-        _client
-            .from('categories')
-            .select('id, group, name, icon, sort_order')
-            .isFilter('archived_at', null),
+        _client.from('categories').select('id, group, name, icon, sort_order'),
         _client
             .from('category_budgets')
             .select('category_id, effective_month, amount_cents, removed')
@@ -105,10 +102,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     final [categories, budgets] = await _guard(
       "Couldn't load the budget. Try again.",
       () => Future.wait([
-        _client
-            .from('categories')
-            .select('id, group, name, icon, sort_order')
-            .isFilter('archived_at', null),
+        _client.from('categories').select('id, group, name, icon, sort_order'),
         _client
             .from('category_budgets')
             .select(
