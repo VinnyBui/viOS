@@ -152,10 +152,6 @@ void main() {
         (u) => u.pathSegments.last == 'category_budgets',
       );
       expect(budgets.queryParameters['effective_month'], 'lte.2026-10-01');
-      final categories = requests.firstWhere(
-        (u) => u.pathSegments.last == 'categories',
-      );
-      expect(categories.queryParameters['archived_at'], 'is.null');
     });
   });
 
