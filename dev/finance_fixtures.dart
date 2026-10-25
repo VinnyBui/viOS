@@ -578,6 +578,7 @@ class FixtureFinanceRepository implements FinanceRepository {
     required int amountCents,
     required DateTime date,
     String note = '',
+    String? location,
   }) async {
     final failure = saveFailsWith ?? failWith;
     if (failure != null) throw FinanceFailure(failure);
@@ -592,6 +593,7 @@ class FixtureFinanceRepository implements FinanceRepository {
           amountCents: amountCents,
           date: DateTime(date.year, date.month, date.day),
           note: note,
+          location: location,
         ),
       ],
     );

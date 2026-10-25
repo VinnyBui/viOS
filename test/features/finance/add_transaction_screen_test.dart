@@ -125,6 +125,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pho Saigon'), findsOneWidget);
 
+    await tester.tap(find.bySemanticsLabel('Add a location'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Hayes St');
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hayes St'), findsOneWidget);
+
     await tester.tap(_save);
     await tester.pumpAndSettle();
 
@@ -133,6 +140,7 @@ void main() {
     expect(added.amountCents, 1840);
     expect(added.date, fixtureToday);
     expect(added.note, 'Pho Saigon');
+    expect(added.location, 'Hayes St');
 
     // Back on Home, refreshed.
     expect(find.text('New entry'), findsNothing);
@@ -260,6 +268,23 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(_enabled(tester, _save), isTrue);
+
+    // A long note and location wrap the chips onto more rows.
+    for (final (chip, text) in [
+      ('Add a note', 'Dinner with the whole team after the offsite' * 4),
+      ('Add a location', 'Phở Sài Gòn, 1234 Hayes Street, San Francisco' * 2),
+    ]) {
+      await tester.tap(find.bySemanticsLabel(chip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+    // The entry scrolls under the taller chips; Save is still reachable.
+    await tester.ensureVisible(_save);
+    await tester.pumpAndSettle();
+    expect(_save.hitTestable(), findsOneWidget);
   });
 
   group('card subtitle', () {
