@@ -94,7 +94,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final today = _today;
     final picked = await showDialog<DateTime>(
       context: context,
-      builder: (_) => _DayDialog(
+      builder: (_) => DayDialog(
         initial: _date,
         first: DateTime(today.year - 2, today.month, today.day),
         last: today,
@@ -109,7 +109,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _TextSheet(
+      builder: (_) => TextSheet(
         title: 'Note',
         label: 'What was it?',
         initial: _note,
@@ -126,7 +126,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _TextSheet(
+      builder: (_) => TextSheet(
         title: 'Location',
         label: 'Where was it?',
         initial: _location,
@@ -544,7 +544,7 @@ class _EntryBody extends StatelessWidget {
           ),
           card,
           Expanded(
-            child: _CategoryGrid(
+            child: CategoryGrid(
               month: month,
               colors: colors,
               selectedId: category.id,
@@ -983,8 +983,9 @@ class _CategoryCard extends StatelessWidget {
 }
 
 /// Every category in the keypad's place, in sections by group.
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({
+class CategoryGrid extends StatelessWidget {
+  const CategoryGrid({
+    super.key,
     required this.month,
     required this.colors,
     required this.selectedId,
@@ -1311,8 +1312,9 @@ class _LoadError extends StatelessWidget {
 }
 
 /// One line of free text, for the note or the location.
-class _TextSheet extends StatefulWidget {
-  const _TextSheet({
+class TextSheet extends StatefulWidget {
+  const TextSheet({
+    super.key,
     required this.title,
     required this.label,
     required this.initial,
@@ -1325,10 +1327,10 @@ class _TextSheet extends StatefulWidget {
   final TextCapitalization capitalization;
 
   @override
-  State<_TextSheet> createState() => _TextSheetState();
+  State<TextSheet> createState() => _TextSheetState();
 }
 
-class _TextSheetState extends State<_TextSheet> {
+class _TextSheetState extends State<TextSheet> {
   late final _controller = TextEditingController(text: widget.initial);
 
   @override
@@ -1378,8 +1380,9 @@ class _TextSheetState extends State<_TextSheet> {
 /// Material's date picker, except its typing mode puts the slashes in:
 /// the number pad has no slash key, and Material's field takes no
 /// formatter.
-class _DayDialog extends StatefulWidget {
-  const _DayDialog({
+class DayDialog extends StatefulWidget {
+  const DayDialog({
+    super.key,
     required this.initial,
     required this.first,
     required this.last,
@@ -1388,10 +1391,10 @@ class _DayDialog extends StatefulWidget {
   final DateTime initial, first, last;
 
   @override
-  State<_DayDialog> createState() => _DayDialogState();
+  State<DayDialog> createState() => _DayDialogState();
 }
 
-class _DayDialogState extends State<_DayDialog> {
+class _DayDialogState extends State<DayDialog> {
   late var _day = widget.initial;
   var _typing = false;
   String? _error;
@@ -1656,7 +1659,6 @@ const _months = [
 ];
 
 /// "Today, Sat 24", "Yesterday, Fri 23", "Thu 22 Oct", "Wed 31 Dec 2025".
-@visibleForTesting
 String dayLabel(DateTime date, DateTime today) {
   final day = DateTime(date.year, date.month, date.day);
   final short = '${_weekdays[day.weekday - 1]} ${day.day}';

@@ -602,6 +602,39 @@ class FixtureFinanceRepository implements FinanceRepository {
   }
 
   @override
+  Future<void> updateTransaction(Transaction transaction) async {
+    final failure = saveFailsWith ?? failWith;
+    if (failure != null) throw FinanceFailure(failure);
+    _setTransactions([
+      for (final t in month.transactions)
+        t.id == transaction.id ? transaction : t,
+    ]);
+  }
+
+  @override
+  Future<void> deleteTransaction(String id) async {
+    final failure = saveFailsWith ?? failWith;
+    if (failure != null) throw FinanceFailure(failure);
+    _setTransactions([
+      for (final t in month.transactions)
+        if (t.id != id) t,
+    ]);
+  }
+
+  @override
+  Future<void> restoreTransaction(Transaction transaction) async {
+    final failure = saveFailsWith ?? failWith;
+    if (failure != null) throw FinanceFailure(failure);
+    _setTransactions([...month.transactions, transaction]);
+  }
+
+  void _setTransactions(List<Transaction> transactions) => month = FinanceMonth(
+    month: month.month,
+    categories: month.categories,
+    transactions: transactions,
+  );
+
+  @override
   Future<BudgetPlan> loadPlan(DateTime month) async {
     await hold;
     final failure = failWith;
