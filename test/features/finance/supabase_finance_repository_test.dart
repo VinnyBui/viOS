@@ -193,6 +193,64 @@ void main() {
     expect(body, containsPair('location', null));
   });
 
+  final pho = Transaction(
+    id: 'abc',
+    categoryId: 'eat',
+    amountCents: 2150,
+    date: DateTime(2026, 10, 3),
+    note: ' Pho ',
+    location: '   ',
+  );
+
+  test('updateTransaction patches only that entry', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 204);
+    }).updateTransaction(pho);
+    expect(sent.method, 'PATCH');
+    expect(sent.url.queryParameters['id'], 'eq.abc');
+    expect(jsonDecode(sent.body), {
+      'category_id': 'eat',
+      'amount_cents': 2150,
+      'occurred_on': '2026-10-03',
+      'note': 'Pho',
+      'location': null,
+    });
+  });
+
+  test('deleteTransaction deletes only that entry', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 204);
+    }).deleteTransaction('abc');
+    expect(sent.method, 'DELETE');
+    expect(sent.url.queryParameters['id'], 'eq.abc');
+  });
+
+  test('restoreTransaction puts it back with its id', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 201);
+    }).restoreTransaction(pho);
+    expect(sent.method, 'POST');
+    expect(jsonDecode(sent.body), containsPair('id', 'abc'));
+    expect(jsonDecode(sent.body), containsPair('amount_cents', 2150));
+  });
+
+  test('a failed delete never shows raw text', () async {
+    final repo = _repo(
+      (_) async =>
+          _json({'code': '42501', 'message': 'permission denied'}, 403),
+    );
+    expect(
+      await _failureOf(() => repo.deleteTransaction('abc')),
+      "Couldn't delete it. Try again.",
+    );
+  });
+
   group('failures', () {
     // Reads retry on network errors, so a save shows it straight away.
     test('offline', () async {

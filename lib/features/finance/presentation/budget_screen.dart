@@ -14,6 +14,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'add_transaction_screen.dart' show groupName;
+import 'amount_input.dart';
 import 'category_style.dart';
 
 /// Sets up the monthly plan: what comes in, and the job each dollar has.
@@ -1171,7 +1172,7 @@ class _CategorySheetState extends State<_CategorySheet> {
   late final _name = TextEditingController(text: widget.category?.name);
   late final _amount = TextEditingController(
     text: switch (widget.category) {
-      final c? => _GroupThousands.group(moneyInput(c.amountCents)),
+      final c? => GroupThousands.group(moneyInput(c.amountCents)),
       null => '',
     },
   );
@@ -1179,14 +1180,14 @@ class _CategorySheetState extends State<_CategorySheet> {
     text: widget.category?.dueDay?.toString(),
   );
   // Rebuilds on focus so the pencil can hide while the amount is edited.
-  late final _amountCursor = _EndCursor(
+  late final _amountCursor = EndCursor(
     _amount,
     onFocusChange: () {
       if (mounted) setState(() {});
     },
   );
-  late final _nameCursor = _EndCursor(_name);
-  late final _dueCursor = _EndCursor(_due);
+  late final _nameCursor = EndCursor(_name);
+  late final _dueCursor = EndCursor(_due);
   FocusNode get _amountFocus => _amountCursor.focus;
   String? _nameError, _amountError, _dueError;
   late var _icon = widget.category?.icon ?? defaultIcon(widget.group);
@@ -1285,7 +1286,7 @@ class _CategorySheetState extends State<_CategorySheet> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-        const _GroupThousands(),
+        const GroupThousands(),
       ],
       textInputAction: TextInputAction.next,
       textAlign: TextAlign.center,
@@ -1650,79 +1651,6 @@ class _IconChoice extends StatelessWidget {
   }
 }
 
-/// Groups thousands with commas as an amount is typed (`1250` reads
-/// `1,250`), keeping the cursor next to the same digit.
-class _GroupThousands extends TextInputFormatter {
-  const _GroupThousands();
-
-  static String group(String text) {
-    final raw = text.replaceAll(',', '');
-    final dot = raw.indexOf('.');
-    final whole = dot < 0 ? raw : raw.substring(0, dot);
-    final grouped = whole.replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-    return dot < 0 ? grouped : '$grouped${raw.substring(dot)}';
-  }
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = group(newValue.text);
-    // Characters before the cursor, not counting commas, stay before it.
-    final cursor = newValue.selection.baseOffset.clamp(0, newValue.text.length);
-    var keep = newValue.text.substring(0, cursor).replaceAll(',', '').length;
-    var offset = 0;
-    while (offset < text.length && keep > 0) {
-      if (text[offset] != ',') keep--;
-      offset++;
-    }
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: offset),
-    );
-  }
-}
-
-/// Puts the cursor after the last character when a field is entered, so
-/// typing carries on where the value left off. Taps once inside move it
-/// as usual.
-class _EndCursor {
-  _EndCursor(this.controller, {VoidCallback? onFocusChange}) {
-    focus.addListener(() {
-      onFocusChange?.call();
-      if (!focus.hasFocus) return;
-      _entering = true;
-      _toEnd();
-      // The tap that focused the field places its cursor after this; onTap
-      // moves it back. Later taps are left alone.
-      Future.delayed(_tapWindow, () => _entering = false);
-    });
-  }
-
-  /// Long enough for the focusing tap to finish; not an animation.
-  static const _tapWindow = Duration(milliseconds: 300);
-
-  final TextEditingController controller;
-  final focus = FocusNode();
-  bool _entering = false;
-
-  void onTap() {
-    if (!_entering) return;
-    _entering = false;
-    _toEnd();
-  }
-
-  void _toEnd() => controller.selection = TextSelection.collapsed(
-    offset: controller.text.length,
-  );
-
-  void dispose() => focus.dispose();
-}
-
 /// One labelled line of the category sheet: the label on the left, the
 /// value typed on the right, over a hairline.
 class _SheetField extends StatelessWidget {
@@ -1742,7 +1670,7 @@ class _SheetField extends StatelessWidget {
 
   final String label;
   final TextEditingController controller;
-  final _EndCursor cursor;
+  final EndCursor cursor;
   final String? error;
   final bool autofocus;
   final int? maxLength;
