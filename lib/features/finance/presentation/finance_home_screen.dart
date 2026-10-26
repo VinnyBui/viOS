@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,6 +39,82 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   }
 
   void _closeMore() => setState(() => _moreOpen = false);
+
+  /// Entries on their way out: gone from Home before the server confirms,
+  /// back if it refuses.
+  final _hidden = <String>{};
+
+  Future<void> _open(Transaction t) async {
+    final deleted = await context.push<Transaction>(Routes.entry, extra: t);
+    if (deleted != null && mounted) _delete(deleted);
+  }
+
+  /// Deletes [t] at once and offers Undo, from a swipe or the entry's trash.
+  Future<void> _delete(Transaction t) async {
+    final c = ref
+        .read(financeMonthProvider(_monthOf(t)))
+        .value
+        ?.category(t.categoryId);
+    final place = t.location?.trim() ?? '';
+    final name = place.isNotEmpty ? place : c?.name ?? 'No category';
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(financeRepositoryProvider);
+    setState(() => _hidden.add(t.id));
+    try {
+      await repository.deleteTransaction(t.id);
+    } catch (e) {
+      // A swiped row has to leave the tree before it can come back, even
+      // when the failure is instant.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      setState(() => _hidden.remove(t.id));
+      _tell(
+        messenger,
+        e is FinanceFailure ? e.message : "Couldn't delete it. Try again.",
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref.invalidate(financeMonthProvider(_monthOf(t)));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Deleted ${formatMoney(t.amountCents)} · $name'),
+          duration: _undoFor,
+          // Screen reader users get as long as they need to reach Undo.
+          persist: MediaQuery.accessibleNavigationOf(context),
+          action: SnackBarAction(label: 'Undo', onPressed: () => _restore(t)),
+        ),
+      );
+  }
+
+  /// Long enough to notice a slip and reach Undo; not an animation.
+  static const _undoFor = Duration(seconds: 5);
+
+  Future<void> _restore(Transaction t) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(financeRepositoryProvider).restoreTransaction(t);
+    } catch (e) {
+      if (!mounted) return;
+      _tell(
+        messenger,
+        e is FinanceFailure ? e.message : "Couldn't put it back. Try again.",
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _hidden.remove(t.id));
+    ref.invalidate(financeMonthProvider(_monthOf(t)));
+  }
+
+  static DateTime _monthOf(Transaction t) =>
+      DateTime(t.date.year, t.date.month);
+
+  void _tell(ScaffoldMessengerState messenger, String message) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 
   void _addEntry(String? category) {
     _closeMore();
@@ -127,7 +204,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                         child: switch (data) {
                           AsyncValue(:final value?) => _MonthBody(
                             key: const ValueKey('month'),
-                            month: value,
+                            month: value.without(_hidden),
                             today: today,
                             recentCount: _recentCount,
                             filter: filter,
@@ -136,6 +213,8 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                                 .choose,
                             onBudget: () => context.push(Routes.budget),
                             onAnalytics: () => _comingSoon('Analytics'),
+                            onOpen: _open,
+                            onDelete: _delete,
                           ),
                           // A retry shows the skeleton, so the tap visibly
                           // did something.
@@ -528,6 +607,8 @@ class _MonthBody extends StatelessWidget {
     required this.onFilter,
     required this.onBudget,
     required this.onAnalytics,
+    required this.onOpen,
+    required this.onDelete,
   });
 
   final FinanceMonth month;
@@ -538,6 +619,7 @@ class _MonthBody extends StatelessWidget {
   final HomeFilter? filter;
   final ValueChanged<HomeFilter?> onFilter;
   final VoidCallback onBudget, onAnalytics;
+  final ValueChanged<Transaction> onOpen, onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -674,6 +756,8 @@ class _MonthBody extends StatelessWidget {
                     category: month.category(t.categoryId),
                     income: month.isIncome(t),
                     colors: colors,
+                    onOpen: () => onOpen(t),
+                    onDelete: () => onDelete(t),
                   ),
             ],
           ),
@@ -990,12 +1074,16 @@ class _TransactionRow extends StatelessWidget {
     required this.category,
     required this.income,
     required this.colors,
+    required this.onOpen,
+    required this.onDelete,
   });
 
   final Transaction transaction;
   final Category? category;
   final bool income;
   final CategoryColors colors;
+
+  final VoidCallback onOpen, onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1012,57 +1100,104 @@ class _TransactionRow extends StatelessWidget {
     );
     final amount = Text(amountText, style: amountStyle);
 
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // A big amount at large text would squeeze the note to nothing,
-            // so it moves under the note instead of being cut.
-            final width = (TextPainter(
-              text: TextSpan(text: amountText, style: amountStyle),
-              textDirection: TextDirection.ltr,
-              textScaler: MediaQuery.textScalerOf(context),
-              maxLines: 1,
-            )..layout()).width;
-            final stacked = width > constraints.maxWidth * 0.45;
+    // Swiping left uncovers the delete tile; screen readers get Delete as
+    // an action, since they can't swipe the row.
+    return Dismissible(
+      key: ValueKey(transaction.id),
+      direction: DismissDirection.endToStart,
+      // A buzz as the drag passes the point where letting go deletes.
+      onUpdate: (details) {
+        if (details.reached && !details.previousReached) {
+          HapticFeedback.mediumImpact();
+        }
+      },
+      onDismissed: (_) => onDelete(),
+      background: const _DeleteTile(),
+      child: Semantics(
+        // Screen readers already double-tap to activate, so for them it's
+        // the usual activation.
+        onTap: onOpen,
+        onTapHint: 'Change',
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Delete'): onDelete,
+        },
+        // Opaque, so the delete tile only shows once the row moves.
+        child: Material(
+          color: NightColors.ground,
+          child: InkWell(
+            onTap: onOpen,
+            child: MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // A big amount at large text would squeeze the note to nothing,
+                    // so it moves under the note instead of being cut.
+                    final width = (TextPainter(
+                      text: TextSpan(text: amountText, style: amountStyle),
+                      textDirection: TextDirection.ltr,
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 1,
+                    )..layout()).width;
+                    final stacked = width > constraints.maxWidth * 0.45;
 
-            return Row(
-              crossAxisAlignment: stacked
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
-              children: [
-                IconTile(
-                  color: c == null ? NightColors.rule : colors.of(c),
-                  icon: c == null ? Icons.help_outline : categoryIcon(c.icon),
-                  iconColor: Colors.white,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: theme.textTheme.bodyLarge),
-                      if (location.isNotEmpty)
-                        Text(name, style: theme.textTheme.bodySmall),
-                      if (stacked) ...[
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: amount,
+                    return Row(
+                      crossAxisAlignment: stacked
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
+                      children: [
+                        IconTile(
+                          color: c == null ? NightColors.rule : colors.of(c),
+                          icon: c == null
+                              ? Icons.help_outline
+                              : categoryIcon(c.icon),
+                          iconColor: Colors.white,
+                          size: 40,
                         ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: theme.textTheme.bodyLarge),
+                              if (location.isNotEmpty)
+                                Text(name, style: theme.textTheme.bodySmall),
+                              if (stacked) ...[
+                                const SizedBox(height: 4),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: amount,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (!stacked) ...[const SizedBox(width: 12), amount],
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
-                if (!stacked) ...[const SizedBox(width: 12), amount],
-              ],
-            );
-          },
+              ),
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// What a row uncovers as it's swiped away.
+class _DeleteTile extends StatelessWidget {
+  const _DeleteTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.seal,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 36),
+      child: const Icon(Icons.delete_outline, color: NightColors.ground),
     );
   }
 }
