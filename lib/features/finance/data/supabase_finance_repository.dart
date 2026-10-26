@@ -97,6 +97,42 @@ class SupabaseFinanceRepository implements FinanceRepository {
   }
 
   @override
+  Future<void> updateTransaction(Transaction transaction) => _guard(
+    "Couldn't save the change. Try again.",
+    () => _client
+        .from('transactions')
+        .update(_row(transaction))
+        .eq('id', transaction.id),
+  );
+
+  @override
+  Future<void> deleteTransaction(String id) => _guard(
+    "Couldn't delete it. Try again.",
+    () => _client.from('transactions').delete().eq('id', id),
+  );
+
+  @override
+  Future<void> restoreTransaction(Transaction transaction) => _guard(
+    "Couldn't put it back. Try again.",
+    () => _client.from('transactions').insert({
+      'id': transaction.id,
+      ..._row(transaction),
+    }),
+  );
+
+  /// What the owner can change about an entry, as the table stores it.
+  static Map<String, Object?> _row(Transaction t) {
+    final place = t.location?.trim() ?? '';
+    return {
+      'category_id': t.categoryId,
+      'amount_cents': t.amountCents,
+      'occurred_on': _date(t.date),
+      'note': t.note.trim(),
+      'location': place.isEmpty ? null : place,
+    };
+  }
+
+  @override
   Future<BudgetPlan> loadPlan(DateTime month) async {
     final first = DateTime(month.year, month.month);
     final [categories, budgets] = await _guard(

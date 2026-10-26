@@ -18,6 +18,17 @@ abstract interface class FinanceRepository {
     String? location,
   });
 
+  /// Replaces what was logged as [transaction]'s id with [transaction].
+  /// Throws [FinanceFailure] with a user-facing message on failure.
+  Future<void> updateTransaction(Transaction transaction);
+
+  /// Throws [FinanceFailure] with a user-facing message on failure.
+  Future<void> deleteTransaction(String id);
+
+  /// Puts back a deleted [transaction] as it was, id and all, for Undo.
+  /// Throws [FinanceFailure] with a user-facing message on failure.
+  Future<void> restoreTransaction(Transaction transaction);
+
   /// The plan as it stands for [month]. Throws [FinanceFailure] with a
   /// user-facing message on failure.
   Future<BudgetPlan> loadPlan(DateTime month);

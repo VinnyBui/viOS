@@ -75,6 +75,22 @@ class Transaction {
   final DateTime date;
   final String note;
   final String? location;
+
+  /// [location] takes a function so it can be cleared to null.
+  Transaction copyWith({
+    String? categoryId,
+    int? amountCents,
+    DateTime? date,
+    String? note,
+    String? Function()? location,
+  }) => Transaction(
+    id: id,
+    categoryId: categoryId ?? this.categoryId,
+    amountCents: amountCents ?? this.amountCents,
+    date: date ?? this.date,
+    note: note ?? this.note,
+    location: location == null ? this.location : location(),
+  );
 }
 
 /// One month of the plan and everything logged against it.
@@ -165,6 +181,20 @@ class FinanceMonth {
     return transactions
         .where((t) => !isIncome(t) && !t.date.isBefore(monday))
         .fold(0, (s, t) => s + t.amountCents);
+  }
+
+  /// This month as if [ids] had never been logged; the same month when
+  /// there's nothing to leave out.
+  FinanceMonth without(Set<String> ids) {
+    if (!transactions.any((t) => ids.contains(t.id))) return this;
+    return FinanceMonth(
+      month: month,
+      categories: categories,
+      transactions: [
+        for (final t in transactions)
+          if (!ids.contains(t.id)) t,
+      ],
+    );
   }
 
   /// Days after [today] until the month ends; 0 once it's over.
