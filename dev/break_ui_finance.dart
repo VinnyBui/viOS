@@ -1,4 +1,4 @@
-// Dev-only harness: the real finance home, add and budget screens against
+// Dev-only harness: the real finance home, add, entry and budget screens against
 // demo and worst-case data.
 //
 //   flutter run -t dev/break_ui_finance.dart
@@ -16,6 +16,7 @@ import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
 import 'package:vi_os/features/finance/presentation/budget_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import 'finance_fixtures.dart';
@@ -84,6 +85,11 @@ final _router = GoRouter(
           builder: (_, state) => AddTransactionScreen(
             initialCategoryId: state.uri.queryParameters['category'],
           ),
+        ),
+        GoRoute(
+          path: 'entry',
+          builder: (_, state) =>
+              EntryScreen(transaction: state.extra! as Transaction),
         ),
         GoRoute(path: 'budget', builder: (_, _) => const BudgetScreen()),
       ],
