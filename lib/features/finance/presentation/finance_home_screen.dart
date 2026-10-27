@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -1133,7 +1134,7 @@ class _TransactionRow extends StatelessWidget {
         // Opaque, so the delete tile only shows once the row moves.
         child: Material(
           color: NightColors.ground,
-          child: InkWell(
+          child: _PressIn(
             onTap: onOpen,
             child: MergeSemantics(
               child: Padding(
@@ -1188,6 +1189,78 @@ class _TransactionRow extends StatelessWidget {
                   },
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PressIn extends StatefulWidget {
+  const _PressIn({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_PressIn> createState() => _PressInState();
+}
+
+class _PressInState extends State<_PressIn> {
+  bool _down = false;
+  Offset? _start;
+
+  void _set(bool down) {
+    if (mounted && _down != down) setState(() => _down = down);
+  }
+
+  void _release() => Future.delayed(Motion.fast, () => _set(false));
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    return Listener(
+      onPointerDown: (e) {
+        _start = e.position;
+        _set(true);
+      },
+      onPointerMove: (e) {
+        final start = _start;
+        if (start != null && (e.position - start).distance > kTouchSlop) {
+          _start = null;
+          _set(false);
+        }
+      },
+      onPointerUp: (_) {
+        if (_start != null) _release();
+        _start = null;
+      },
+      onPointerCancel: (_) {
+        _start = null;
+        _set(false);
+      },
+      child: InkWell(
+        onTap: widget.onTap,
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+        child: AnimatedOpacity(
+          opacity: reduced && _down ? 0.7 : 1,
+          duration: Motion.press,
+          curve: Motion.easeOut,
+          child: AnimatedScale(
+            scale: !reduced && _down ? 0.97 : 1,
+            duration: Motion.press,
+            curve: Motion.easeOut,
+            child: AnimatedContainer(
+              duration: Motion.press,
+              curve: Motion.easeOut,
+              decoration: BoxDecoration(
+                color: _down ? NightColors.pressed : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: widget.child,
             ),
           ),
         ),
