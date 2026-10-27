@@ -63,6 +63,8 @@ abstract final class NightColors {
   /// Ruled lines, tracks, and the lifted "All transactions" card.
   static const rule = Color(0xFF2C2152);
 
+  static const pressed = Color(0xFF080414);
+
   /// The month's plain-language summary under the big number.
   static const note = Color(0xFFC9B8FF);
 
