@@ -1100,11 +1100,19 @@ class _TransactionRow extends StatelessWidget {
     );
     final amount = Text(amountText, style: amountStyle);
 
-    // Swiping left uncovers the delete tile; screen readers get Delete as
-    // an action, since they can't swipe the row.
+    // Swiping left uncovers the delete tile; swiping right opens the entry
+    // and the row springs back. Screen readers get Delete as an action,
+    // since they can't swipe the row.
     return Dismissible(
       key: ValueKey(transaction.id),
-      direction: DismissDirection.endToStart,
+      direction: DismissDirection.horizontal,
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onOpen();
+          return false;
+        }
+        return true;
+      },
       // A buzz as the drag passes the point where letting go deletes.
       onUpdate: (details) {
         if (details.reached && !details.previousReached) {
@@ -1112,7 +1120,8 @@ class _TransactionRow extends StatelessWidget {
         }
       },
       onDismissed: (_) => onDelete(),
-      background: const _DeleteTile(),
+      background: const _EditTile(),
+      secondaryBackground: const _DeleteTile(),
       child: Semantics(
         // Screen readers already double-tap to activate, so for them it's
         // the usual activation.
@@ -1188,6 +1197,20 @@ class _TransactionRow extends StatelessWidget {
 }
 
 /// What a row uncovers as it's swiped away.
+class _EditTile extends StatelessWidget {
+  const _EditTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: NightColors.rule,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.only(left: 36),
+      child: const Icon(Icons.edit_outlined, color: NightColors.note),
+    );
+  }
+}
+
 class _DeleteTile extends StatelessWidget {
   const _DeleteTile();
 
