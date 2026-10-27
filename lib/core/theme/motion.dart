@@ -11,6 +11,7 @@ abstract final class Motion {
   static const exit = Duration(milliseconds: 120);
   static const press = Duration(milliseconds: 140);
   static const fast = Duration(milliseconds: 180);
+  static const open = Duration(milliseconds: 160);
   static const medium = Duration(milliseconds: 250);
   static const shake = Duration(milliseconds: 280);
   static const enter = Duration(milliseconds: 300);
