@@ -103,38 +103,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     if (picked != null) setState(() => _date = picked);
   }
 
-  Future<void> _editNote() async {
-    final note = await showModalBottomSheet<String>(
+  Future<void> _editDetails() async {
+    // The sheet reports every keystroke, so swiping it away keeps what was
+    // typed.
+    await showModalBottomSheet<void>(
       context: context,
       backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => TextSheet(
-        title: 'Note',
-        label: 'What was it?',
-        initial: _note,
-        maxLength: 200,
-        capitalization: TextCapitalization.sentences,
+      builder: (_) => DetailsSheet(
+        location: _location,
+        note: _note,
+        onChanged: (location, note) => setState(() {
+          _location = location.trim();
+          _note = note.trim();
+        }),
       ),
     );
-    if (note != null) setState(() => _note = note.trim());
-  }
-
-  Future<void> _editLocation() async {
-    final location = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: NightColors.card,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => TextSheet(
-        title: 'Location',
-        label: 'Where was it?',
-        initial: _location,
-        maxLength: 100,
-        capitalization: TextCapitalization.words,
-      ),
-    );
-    if (location != null) setState(() => _location = location.trim());
   }
 
   Future<void> _save(Category category, {required bool another}) async {
@@ -272,11 +257,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     const _Header(),
                     _ContextChips(
                       day: dayLabel(_date, today),
-                      note: _note,
-                      location: _location,
+                      filled:
+                          (_location.isEmpty ? 0 : 1) + (_note.isEmpty ? 0 : 1),
                       onDay: _pickDay,
-                      onNote: _editNote,
-                      onLocation: _editLocation,
+                      onDetails: _editDetails,
                     ),
                     Expanded(child: body),
                   ],
@@ -320,20 +304,21 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The day, the note and the location, as quiet chips: none is needed
-/// most of the time, so none takes a row of its own.
+/// The day and one Details chip (location and note, rarely needed), as
+/// quiet chips that share a single row.
 class _ContextChips extends StatelessWidget {
   const _ContextChips({
     required this.day,
-    required this.note,
-    required this.location,
+    required this.filled,
     required this.onDay,
-    required this.onNote,
-    required this.onLocation,
+    required this.onDetails,
   });
 
-  final String day, note, location;
-  final VoidCallback onDay, onNote, onLocation;
+  final String day;
+
+  /// How many of location and note have text.
+  final int filled;
+  final VoidCallback onDay, onDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -350,18 +335,13 @@ class _ContextChips extends StatelessWidget {
             onTap: onDay,
           ),
           _Chip(
-            icon: Icons.edit_outlined,
-            label: note.isEmpty ? 'Note' : note,
-            semantics: note.isEmpty ? 'Add a note' : 'Note, $note. Edit',
-            onTap: onNote,
-          ),
-          _Chip(
-            icon: Icons.place_outlined,
-            label: location.isEmpty ? 'Location' : location,
-            semantics: location.isEmpty
-                ? 'Add a location'
-                : 'Location, $location. Edit',
-            onTap: onLocation,
+            icon: Icons.notes,
+            label: 'Details',
+            semantics: filled == 0
+                ? 'Add a location or note'
+                : 'Details, $filled added. Edit',
+            count: filled,
+            onTap: onDetails,
           ),
         ],
       ),
@@ -376,12 +356,16 @@ class _Chip extends StatelessWidget {
     required this.semantics,
     required this.onTap,
     this.trailing,
+    this.count = 0,
   });
 
   final IconData icon;
   final IconData? trailing;
   final String label, semantics;
   final VoidCallback onTap;
+
+  /// A small badge after the label when above zero.
+  final int count;
 
   @override
   Widget build(BuildContext context) {
@@ -418,6 +402,50 @@ class _Chip extends StatelessWidget {
                         color: AppColors.ink,
                       ),
                     ),
+                  ),
+                  // The badge fades in and the chip grows to fit it; under
+                  // reduced motion it only fades.
+                  AnimatedSwitcher(
+                    duration: Motion.fast,
+                    switchInCurve: Motion.easeOut,
+                    transitionBuilder: (child, animation) {
+                      final fade = FadeTransition(
+                        opacity: animation,
+                        child: child,
+                      );
+                      return Motion.reduced(context)
+                          ? fade
+                          : SizeTransition(
+                              sizeFactor: animation,
+                              axis: Axis.horizontal,
+                              alignment: Alignment.centerLeft,
+                              child: fade,
+                            );
+                    },
+                    child: count == 0
+                        ? const SizedBox.shrink(key: ValueKey(0))
+                        : Row(
+                            key: ValueKey(count),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(width: 8),
+                              Container(
+                                constraints: const BoxConstraints(minWidth: 20),
+                                height: 20,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: NightColors.rule,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$count',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                   if (trailing != null) ...[
                     const SizedBox(width: 4),
@@ -1360,7 +1388,7 @@ class _TextSheetState extends State<TextSheet> {
           TextField(
             controller: _controller,
             autofocus: true,
-            maxLength: widget.maxLength,
+            inputFormatters: [RuneLimit(widget.maxLength)],
             textCapitalization: widget.capitalization,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _done(),
@@ -1371,6 +1399,136 @@ class _TextSheetState extends State<TextSheet> {
           ),
           const SizedBox(height: 12),
           FilledButton(onPressed: _done, child: const Text('Done')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Caps text at [max] Unicode code points, which is how the database
+/// counts. Flutter's own limit counts what the eye sees, so a run of
+/// emoji could pass it and still fail the column check.
+class RuneLimit extends TextInputFormatter {
+  const RuneLimit(this.max);
+
+  final int max;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.runes.length <= max) return newValue;
+    final text = String.fromCharCodes(newValue.text.runes.take(max));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
+
+/// The location, then the note, in one sheet. Every change is reported as
+/// it happens, so closing the sheet any way keeps the text.
+class DetailsSheet extends StatefulWidget {
+  const DetailsSheet({
+    super.key,
+    required this.location,
+    required this.note,
+    required this.onChanged,
+  });
+
+  final String location, note;
+  final void Function(String location, String note) onChanged;
+
+  @override
+  State<DetailsSheet> createState() => _DetailsSheetState();
+}
+
+class _DetailsSheetState extends State<DetailsSheet> {
+  static const _locationMax = 100, _noteMax = 200;
+
+  /// The counter shows only this close to a limit.
+  static const _counterFrom = 20;
+
+  late final _location = TextEditingController(text: widget.location);
+  late final _note = TextEditingController(text: widget.note);
+
+  @override
+  void initState() {
+    super.initState();
+    _location.addListener(_changed);
+    _note.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _location.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    widget.onChanged(_location.text, _note.text);
+    setState(() {});
+  }
+
+  void _done() => Navigator.of(context).pop();
+
+  String _counter(TextEditingController c, int max) {
+    final n = c.text.runes.length;
+    return n >= max - _counterFrom ? '$n/$max' : '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Details', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _location,
+            autofocus: true,
+            inputFormatters: const [RuneLimit(_locationMax)],
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: 'Where was it?',
+              prefixIcon: const Icon(Icons.place_outlined),
+              counterText: _counter(_location, _locationMax),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _note,
+            // A few lines so a long note can be read back; text keyboard
+            // keeps Done as the action instead of a new line.
+            minLines: 1,
+            maxLines: 3,
+            keyboardType: TextInputType.text,
+            inputFormatters: const [RuneLimit(_noteMax)],
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _done(),
+            decoration: InputDecoration(
+              labelText: 'What was it?',
+              prefixIcon: const Icon(Icons.edit_outlined),
+              counterText: _counter(_note, _noteMax),
+            ),
+          ),
+          const SizedBox(height: 12),
+          PressScale(
+            child: FilledButton(onPressed: _done, child: const Text('Done')),
+          ),
         ],
       ),
     );
