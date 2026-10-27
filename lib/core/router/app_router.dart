@@ -92,7 +92,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 data: night,
                 child: EntryScreen(transaction: state.extra! as Transaction),
               ),
-              Motion.medium,
+              Motion.open,
+              from: 0.4,
+              scaleFrom: 0.96,
             ),
           ),
           GoRoute(
@@ -114,8 +116,10 @@ final routerProvider = Provider<GoRouter>((ref) {
 CustomTransitionPage<void> _fadePage(
   GoRouterState state,
   Widget child,
-  Duration duration,
-) {
+  Duration duration, {
+  double from = 0,
+  double scaleFrom = 0.98,
+}) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
@@ -124,11 +128,11 @@ CustomTransitionPage<void> _fadePage(
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(parent: animation, curve: Motion.easeOut);
       return FadeTransition(
-        opacity: curved,
+        opacity: Tween(begin: from, end: 1.0).animate(curved),
         child: Motion.reduced(context)
             ? child
             : ScaleTransition(
-                scale: Tween(begin: 0.98, end: 1.0).animate(curved),
+                scale: Tween(begin: scaleFrom, end: 1.0).animate(curved),
                 child: child,
               ),
       );
