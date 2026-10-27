@@ -118,19 +118,14 @@ void main() {
     expect(_amount(tester), r'$18.40');
     expect(find.text(r'$281.60 left after this'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Add a note'));
+    // Location comes first in the sheet, then the note.
+    await tester.tap(find.bySemanticsLabel('Add a location or note'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Pho Saigon');
+    await tester.enterText(find.byType(TextField).at(0), 'Hayes St');
+    await tester.enterText(find.byType(TextField).at(1), 'Pho Saigon');
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
-    expect(find.text('Pho Saigon'), findsOneWidget);
-
-    await tester.tap(find.bySemanticsLabel('Add a location'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Hayes St');
-    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hayes St'), findsOneWidget);
+    expect(find.bySemanticsLabel('Details, 2 added. Edit'), findsOneWidget);
 
     await tester.tap(_save);
     await tester.pumpAndSettle();
@@ -270,22 +265,84 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_enabled(tester, _save), isTrue);
 
-    // A long note and location wrap the chips onto more rows.
-    for (final (chip, text) in [
-      ('Add a note', 'Dinner with the whole team after the offsite' * 4),
-      ('Add a location', 'Phở Sài Gòn, 1234 Hayes Street, San Francisco' * 2),
-    ]) {
-      await tester.tap(find.bySemanticsLabel(chip));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), text);
-      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
-      await tester.pumpAndSettle();
-    }
+    // A long location and note: the chip only shows a count, and the
+    // sheet fits at 320dp and 200% text.
+    await tester.tap(find.bySemanticsLabel('Add a location or note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'Phở Sài Gòn, 1234 Hayes Street, San Francisco' * 2,
+    );
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'Dinner with the whole team after the offsite' * 4,
+    );
     expect(tester.takeException(), isNull);
-    // The entry scrolls under the taller chips; Save is still reachable.
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // The entry scrolls under the chips; Save is still reachable.
     await tester.ensureVisible(_save);
     await tester.pumpAndSettle();
     expect(_save.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('details sheet worst case: keyboard up, 320dp, 200% text, '
+      'longest location and note', (tester) async {
+    await _pump(tester, size: const Size(320, 640), textScale: 2);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+
+    await tester.tap(find.bySemanticsLabel('Add a location or note'));
+    await tester.pumpAndSettle();
+    // The column limits: location 100, note 200.
+    await tester.enterText(find.byType(TextField).at(0), 'Phở Sài Gòn ' * 20);
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'Dinner with the whole team after the offsite ' * 8,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final location = tester.widget<TextField>(find.byType(TextField).at(0));
+    final note = tester.widget<TextField>(find.byType(TextField).at(1));
+    expect(location.controller!.text.characters.length, 100);
+    expect(note.controller!.text.characters.length, 200);
+
+    final done = find.widgetWithText(FilledButton, 'Done');
+    await tester.ensureVisible(done);
+    await tester.pumpAndSettle();
+    expect(done.hitTestable(), findsOneWidget);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Details, 2 added. Edit'), findsOneWidget);
+  });
+
+  testWidgets('details sheet counts code points, like the database', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.bySemanticsLabel('Add a location or note'));
+    await tester.pumpAndSettle();
+    // A family emoji is one character to the eye and five code points.
+    await tester.enterText(find.byType(TextField).at(0), '👨‍👩‍👧' * 30);
+    await tester.pumpAndSettle();
+    final location = tester.widget<TextField>(find.byType(TextField).at(0));
+    expect(location.controller!.text.runes.length, lessThanOrEqualTo(100));
+    // At the limit the counter appears.
+    expect(find.text('100/100'), findsOneWidget);
+  });
+
+  testWidgets('closing the details sheet without Done keeps the text', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.bySemanticsLabel('Add a location or note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'Pho Saigon');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsSheet), findsNothing);
+    expect(find.bySemanticsLabel('Details, 1 added. Edit'), findsOneWidget);
   });
 
   group('card subtitle', () {
