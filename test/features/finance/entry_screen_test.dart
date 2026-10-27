@@ -211,6 +211,20 @@ void main() {
     expect(repository.month.transactions.any((t) => t.id == 't16'), isFalse);
   });
 
+  testWidgets('swiping a row right opens it and the row stays', (tester) async {
+    final repository = await _pump(tester);
+
+    await tester.drag(find.text('Pho Saigon'), const Offset(500, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EntryScreen), findsOneWidget);
+    expect(repository.month.transactions.any((t) => t.id == 't16'), isTrue);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Pho Saigon'), findsOneWidget);
+  });
+
   testWidgets('a delete that fails brings the row back and says so', (
     tester,
   ) async {
