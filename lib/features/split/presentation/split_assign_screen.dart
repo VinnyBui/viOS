@@ -55,8 +55,7 @@ class _SplitAssignScreenState extends ConsumerState<SplitAssignScreen> {
     );
     setState(() => _flash = item);
     _flashTimer?.cancel();
-    // Long enough to find it; not an animation.
-    _flashTimer = Timer(const Duration(milliseconds: 1200), () {
+    _flashTimer = Timer(Motion.flash, () {
       if (mounted) setState(() => _flash = null);
     });
   }
