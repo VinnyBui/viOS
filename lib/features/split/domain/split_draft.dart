@@ -209,10 +209,6 @@ class SplitDraft {
 
   List<int> get evenShares => splitEven(totalCents, people.length);
 
-  /// The owner's part, whichever way it's split.
-  int get myShareCents =>
-      mode == SplitMode.even ? evenShares.first : shares.first.totalCents;
-
   SplitDraft copyWith({
     SplitMode? mode,
     ScanState? scan,
