@@ -164,9 +164,24 @@ void main() {
       expect(uniqueInitials(['', 'Dan', 'Dave']), ['Me', 'Dan', 'Dav']);
     });
 
+    test('first letter of each word when three letters match', () {
+      expect(uniqueInitials(['', 'Vic T', 'Vic B']), ['Me', 'VT', 'VB']);
+      expect(uniqueInitials(['', 'Vic', 'Vic B']), ['Me', 'V', 'VB']);
+    });
+
     test('names that share three letters fall back to letter and place', () {
       expect(uniqueInitials(['', 'Chris', 'Christine']), ['Me', 'C2', 'C3']);
       expect(uniqueInitials(['', 'Sam', 'Sam']), ['Me', 'S2', 'S3']);
+      expect(uniqueInitials(['', 'Vicent T', 'Vicky T']), ['Me', 'V2', 'V3']);
+    });
+
+    test('labels that land on the same letters fall back too', () {
+      expect(uniqueInitials(['', 'Vtor', 'Vic T', 'Vic B']), [
+        'Me',
+        'V2',
+        'V3',
+        'VB',
+      ]);
     });
   });
 
