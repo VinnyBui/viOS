@@ -96,11 +96,17 @@ List<Share> splitByItem({
 int tipAt(int baseCents, int percent) => (baseCents * percent / 100).round();
 
 /// The shortest initials that still tell everyone apart: Anna and Alex
-/// are An and Al, Dan and Dave are Dan and Dav, Ben is B. A blank name shows its place in the list, so
-/// Person 4 is 4. The owner is always Me.
+/// are An and Al, Dan and Dave are Dan and Dav, Ben is B. When three
+/// letters still match, the first letter of each word: Vic T and Vic B are
+/// VT and VB. A blank name shows its place in the list, so Person 4 is 4.
+/// The owner is always Me.
 List<String> uniqueInitials(List<String> names) {
   String key(String s) => s.trim().toLowerCase();
   final keys = [for (final n in names) key(n)];
+  String words(String name) => [
+    for (final w in name.trim().split(RegExp(r'\s+')))
+      if (w.isNotEmpty) w[0].toUpperCase(),
+  ].take(3).join();
   final out = <String>[];
   for (var i = 0; i < names.length; i++) {
     final name = names[i].trim();
@@ -129,14 +135,33 @@ List<String> uniqueInitials(List<String> names) {
     while (length < 3 && length < letters.length && clashes(length)) {
       length++;
     }
-    // Three letters still clash (Chris and Christine): the first letter and
-    // their place in the list, so each face stays one glance.
-    out.add(
-      clashes(length)
-          ? '${letters[0].toUpperCase()}${i + 1}'
-          : letters[0].toUpperCase() +
-                letters.substring(1, length).toLowerCase(),
-    );
+    if (!clashes(length)) {
+      out.add(
+        letters[0].toUpperCase() + letters.substring(1, length).toLowerCase(),
+      );
+      continue;
+    }
+    final mine = words(name);
+    final shared = [
+      for (var j = 1; j < names.length; j++)
+        if (j != i && keys[j].isNotEmpty && words(names[j]) == mine) j,
+    ].isNotEmpty;
+    // Even the first letters of each word match (Chris and Christine, or
+    // Vicent T and Vicky T): the first letter and their place in the list,
+    // so each face stays one glance.
+    out.add(shared ? '${letters[0].toUpperCase()}${i + 1}' : mine);
+  }
+  // Two different rules can still land on the same letters (Vt and VT):
+  // those fall back to letter and place too.
+  for (var i = 1; i < out.length; i++) {
+    final same = [
+      for (var j = 1; j < out.length; j++)
+        if (out[j].toLowerCase() == out[i].toLowerCase()) j,
+    ];
+    if (same.length < 2) continue;
+    for (final j in same) {
+      out[j] = '${names[j].trim()[0].toUpperCase()}${j + 1}';
+    }
   }
   return out;
 }
