@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -9,14 +8,15 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../../auth/data/supabase_auth_repository.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
+import 'module_title.dart';
 
 /// The month at a glance: what's left to spend, each expense category, and
 /// the latest transactions.
@@ -29,17 +29,6 @@ class FinanceHomeScreen extends ConsumerStatefulWidget {
 
 class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   static const _recentCount = 5;
-
-  /// Holding the add button opens more ways to log.
-  bool _moreOpen = false;
-
-  void _openMore() {
-    if (_moreOpen) return;
-    HapticFeedback.mediumImpact();
-    setState(() => _moreOpen = true);
-  }
-
-  void _closeMore() => setState(() => _moreOpen = false);
 
   /// Entries on their way out: gone from Home before the server confirms,
   /// back if it refuses.
@@ -118,7 +107,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     ..showSnackBar(SnackBar(content: Text(message)));
 
   void _addEntry(String? category) {
-    _closeMore();
     context.push(
       Uri(
         path: Routes.addTransaction,
@@ -128,7 +116,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   }
 
   void _comingSoon(String what) {
-    _closeMore();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('$what is coming soon.')));
@@ -158,262 +145,92 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
 
     final canAdd = data.hasValue && data.requireValue.hasBudget;
 
-    return PopScope(
-      canPop: !_moreOpen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeMore();
-      },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: Scaffold(
-          floatingActionButton: canAdd
-              ? _AddButton(
-                  open: _moreOpen,
-                  onTap: _moreOpen
-                      ? _closeMore
-                      : () => _addEntry(entryCategory),
-                  onHold: _openMore,
-                )
-              : null,
-          // The glow stays put behind the status bar; content scrolls over it
-          // and is clipped below the bar so it never runs under the clock.
-          body: Stack(
-            children: [
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: GlowBackdrop(),
-              ),
-              SafeArea(
-                bottom: false,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _TopBar(month: month),
-                      AnimatedSwitcher(
-                        duration: Motion.fast,
-                        // The skeleton clears faster than the month fades
-                        // in, so blocks never sit over the real text.
-                        reverseDuration: Motion.exit,
-                        switchInCurve: Motion.easeOut,
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: Alignment.topCenter,
-                          children: [...previous, ?current],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        floatingActionButton: canAdd
+            ? _AddButton(onTap: () => _addEntry(entryCategory))
+            : null,
+        // The glow stays put behind the status bar; content scrolls over it
+        // and is clipped below the bar so it never runs under the clock.
+        body: Stack(
+          children: [
+            const Positioned(top: 0, left: 0, right: 0, child: GlowBackdrop()),
+            SafeArea(
+              bottom: false,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopBar(month: month),
+                    AnimatedSwitcher(
+                      duration: Motion.fast,
+                      // The skeleton clears faster than the month fades
+                      // in, so blocks never sit over the real text.
+                      reverseDuration: Motion.exit,
+                      switchInCurve: Motion.easeOut,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previous, ?current],
+                      ),
+                      child: switch (data) {
+                        AsyncValue(:final value?) => _MonthBody(
+                          key: const ValueKey('month'),
+                          month: value.without(_hidden),
+                          today: today,
+                          recentCount: _recentCount,
+                          filter: filter,
+                          onFilter: ref
+                              .read(homeFilterProvider.notifier)
+                              .choose,
+                          onAnalytics: () => _comingSoon('Analytics'),
+                          onOpen: _open,
+                          onDelete: _delete,
                         ),
-                        child: switch (data) {
-                          AsyncValue(:final value?) => _MonthBody(
-                            key: const ValueKey('month'),
-                            month: value.without(_hidden),
-                            today: today,
-                            recentCount: _recentCount,
-                            filter: filter,
-                            onFilter: ref
-                                .read(homeFilterProvider.notifier)
-                                .choose,
-                            onBudget: () => context.push(Routes.budget),
-                            onAnalytics: () => _comingSoon('Analytics'),
-                            onOpen: _open,
-                            onDelete: _delete,
-                          ),
-                          // A retry shows the skeleton, so the tap visibly
-                          // did something.
-                          AsyncValue(:final error?, isLoading: false) =>
-                            _ErrorBody(
-                              key: const ValueKey('error'),
-                              message: error is FinanceFailure
-                                  ? error.message
-                                  : "Couldn't load this month. Try again.",
-                              onRetry: () =>
-                                  ref.invalidate(financeMonthProvider(month)),
-                            ),
-                          _ => _LoadingBody(
-                            key: const ValueKey('loading'),
+                        // A retry shows the skeleton, so the tap visibly
+                        // did something.
+                        AsyncValue(:final error?, isLoading: false) =>
+                          _ErrorBody(
+                            key: const ValueKey('error'),
+                            message: error is FinanceFailure
+                                ? error.message
+                                : "Couldn't load this month. Try again.",
                             onRetry: () =>
                                 ref.invalidate(financeMonthProvider(month)),
                           ),
-                        },
-                      ),
-                      // Clears the floating add button and the system bar.
-                      SizedBox(
-                        height: 96 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                    ],
-                  ),
+                        _ => _LoadingBody(
+                          key: const ValueKey('loading'),
+                          onRetry: () =>
+                              ref.invalidate(financeMonthProvider(month)),
+                        ),
+                      },
+                    ),
+                    // Clears the floating add button.
+                    const SizedBox(height: 96),
+                  ],
                 ),
               ),
-              if (canAdd)
-                _MoreMenu(
-                  open: _moreOpen,
-                  onClose: _closeMore,
-                  onSplit: () => _comingSoon('Split a bill'),
-                  onEntry: () => _addEntry(entryCategory),
-                ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Tap to log an entry; hold for more ways to log. Holding buzzes, and
-/// screen readers get the hold as a long-press action.
+/// Logs an entry.
 class _AddButton extends StatelessWidget {
-  const _AddButton({
-    required this.open,
-    required this.onTap,
-    required this.onHold,
-  });
+  const _AddButton({required this.onTap});
 
-  final bool open;
-  final VoidCallback onTap, onHold;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      onLongPressHint: 'More ways to log',
-      onLongPress: open ? null : onHold,
-      child: GestureDetector(
-        onLongPress: open ? null : onHold,
-        child: PressScale(
-          // A tooltip would claim the long press for itself.
-          child: TooltipTheme(
-            data: const TooltipThemeData(
-              triggerMode: TooltipTriggerMode.manual,
-            ),
-            child: FloatingActionButton(
-              tooltip: open ? 'Close' : 'Add transaction',
-              onPressed: onTap,
-              child: AnimatedSwitcher(
-                duration: Motion.fast,
-                transitionBuilder: (child, animation) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: Icon(
-                  open ? Icons.close : Icons.add,
-                  key: ValueKey(open),
-                  size: open ? 24 : 28,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The ways to log behind a held add button, stacked above it over a dim
-/// scrim that closes them.
-class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({
-    required this.open,
-    required this.onClose,
-    required this.onSplit,
-    required this.onEntry,
-  });
-
-  final bool open;
-  final VoidCallback onClose, onSplit, onEntry;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = Motion.reduced(context);
-    // Just above the add button: 16 from the edge, 56 tall.
-    final bottom = MediaQuery.paddingOf(context).bottom + 16 + 56 + 16;
-
-    // Only there while open, so nothing hidden lingers for taps or screen
-    // readers; it still fades out on close.
-    return Positioned.fill(
-      child: AnimatedSwitcher(
-        duration: Motion.fast,
-        reverseDuration: Motion.exit,
-        switchInCurve: Motion.easeOut,
-        child: !open
-            ? const SizedBox.shrink()
-            : Stack(
-                children: [
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: onClose,
-                      child: ColoredBox(
-                        color: NightColors.ground.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 16,
-                    bottom: bottom,
-                    // Rises a few px as it fades in.
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: reduced ? 0 : 8, end: 0),
-                      duration: Motion.fast,
-                      curve: Motion.easeOut,
-                      builder: (context, dy, child) => Transform.translate(
-                        offset: Offset(0, dy),
-                        child: child,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _MenuButton(
-                            icon: Icons.call_split,
-                            label: 'Split a bill',
-                            onTap: onSplit,
-                          ),
-                          const SizedBox(height: 12),
-                          _MenuButton(
-                            icon: Icons.add,
-                            label: 'New entry',
-                            onTap: onEntry,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-class _MenuButton extends StatelessWidget {
-  const _MenuButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: NightColors.card,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20, color: AppColors.ink),
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
+    return PressScale(
+      child: FloatingActionButton(
+        tooltip: 'Add transaction',
+        onPressed: onTap,
+        child: const Icon(Icons.add, size: 28),
       ),
     );
   }
@@ -465,8 +282,8 @@ class _ToolPill extends StatelessWidget {
   }
 }
 
-/// The module (tap to switch, or sign out) and the month.
-class _TopBar extends ConsumerWidget {
+/// The module and the month.
+class _TopBar extends StatelessWidget {
   const _TopBar({required this.month});
 
   final DateTime month;
@@ -477,7 +294,7 @@ class _TopBar extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 24, 0),
@@ -489,34 +306,7 @@ class _TopBar extends ConsumerWidget {
         spacing: 12,
         runSpacing: 4,
         children: [
-          Semantics(
-            button: true,
-            label: 'Finance, switch module',
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: () => _showModules(context, ref),
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Finance',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(Icons.expand_more, color: Colors.white),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          const ModuleTitle(),
           Container(
             margin: const EdgeInsets.only(left: 8),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -537,65 +327,6 @@ class _TopBar extends ConsumerWidget {
       ),
     );
   }
-
-  /// Every module, to switch between. Only Finance exists so far; sign out
-  /// waits at the bottom until there's a settings page for it.
-  void _showModules(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: NightColors.card,
-      showDragHandle: true,
-      builder: (context) {
-        final theme = Theme.of(context);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Modules', style: theme.textTheme.headlineSmall),
-                const SizedBox(height: 8),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: const Text('Finance'),
-                  trailing: const Icon(Icons.check, color: AppColors.teal),
-                  selected: true,
-                  selectedColor: AppColors.ink,
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-                Text(
-                  'Gym, runs and the rest will show up here.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.inkSoft,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 48),
-                    ),
-                    icon: const Icon(Icons.logout, size: 20),
-                    label: const Text('Sign out'),
-                    // The router redirect sends us to login once the
-                    // session clears.
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      ref.read(authRepositoryProvider).signOut();
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 class _MonthBody extends StatelessWidget {
@@ -606,7 +337,6 @@ class _MonthBody extends StatelessWidget {
     required this.recentCount,
     required this.filter,
     required this.onFilter,
-    required this.onBudget,
     required this.onAnalytics,
     required this.onOpen,
     required this.onDelete,
@@ -619,7 +349,7 @@ class _MonthBody extends StatelessWidget {
   /// What Recent is narrowed to; null shows everything.
   final HomeFilter? filter;
   final ValueChanged<HomeFilter?> onFilter;
-  final VoidCallback onBudget, onAnalytics;
+  final VoidCallback onAnalytics;
   final ValueChanged<Transaction> onOpen, onDelete;
 
   @override
@@ -688,11 +418,6 @@ class _MonthBody extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _ToolPill(
-                    icon: Icons.donut_large,
-                    label: 'Budget',
-                    onTap: onBudget,
-                  ),
                   _ToolPill(
                     icon: Icons.bar_chart_rounded,
                     label: 'Analytics',
@@ -1122,7 +847,7 @@ class _TransactionRow extends StatelessWidget {
       },
       onDismissed: (_) => onDelete(),
       background: const _EditTile(),
-      secondaryBackground: const _DeleteTile(),
+      secondaryBackground: const DeleteTile(),
       child: Semantics(
         // Screen readers already double-tap to activate, so for them it's
         // the usual activation.
@@ -1134,7 +859,7 @@ class _TransactionRow extends StatelessWidget {
         // Opaque, so the delete tile only shows once the row moves.
         child: Material(
           color: NightColors.ground,
-          child: _PressIn(
+          child: PressIn(
             onTap: onOpen,
             child: MergeSemantics(
               child: Padding(
@@ -1197,78 +922,6 @@ class _TransactionRow extends StatelessWidget {
   }
 }
 
-class _PressIn extends StatefulWidget {
-  const _PressIn({required this.onTap, required this.child});
-
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  State<_PressIn> createState() => _PressInState();
-}
-
-class _PressInState extends State<_PressIn> {
-  bool _down = false;
-  Offset? _start;
-
-  void _set(bool down) {
-    if (mounted && _down != down) setState(() => _down = down);
-  }
-
-  void _release() => Future.delayed(Motion.fast, () => _set(false));
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = Motion.reduced(context);
-    return Listener(
-      onPointerDown: (e) {
-        _start = e.position;
-        _set(true);
-      },
-      onPointerMove: (e) {
-        final start = _start;
-        if (start != null && (e.position - start).distance > kTouchSlop) {
-          _start = null;
-          _set(false);
-        }
-      },
-      onPointerUp: (_) {
-        if (_start != null) _release();
-        _start = null;
-      },
-      onPointerCancel: (_) {
-        _start = null;
-        _set(false);
-      },
-      child: InkWell(
-        onTap: widget.onTap,
-        highlightColor: Colors.transparent,
-        splashColor: Colors.transparent,
-        splashFactory: NoSplash.splashFactory,
-        child: AnimatedOpacity(
-          opacity: reduced && _down ? 0.7 : 1,
-          duration: Motion.press,
-          curve: Motion.easeOut,
-          child: AnimatedScale(
-            scale: !reduced && _down ? 0.97 : 1,
-            duration: Motion.press,
-            curve: Motion.easeOut,
-            child: AnimatedContainer(
-              duration: Motion.press,
-              curve: Motion.easeOut,
-              decoration: BoxDecoration(
-                color: _down ? NightColors.pressed : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: widget.child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// What a row uncovers as it's swiped away.
 class _EditTile extends StatelessWidget {
   const _EditTile();
@@ -1280,20 +933,6 @@ class _EditTile extends StatelessWidget {
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.only(left: 36),
       child: const Icon(Icons.edit_outlined, color: NightColors.note),
-    );
-  }
-}
-
-class _DeleteTile extends StatelessWidget {
-  const _DeleteTile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.seal,
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.only(right: 36),
-      child: const Icon(Icons.delete_outline, color: NightColors.ground),
     );
   }
 }
@@ -1395,7 +1034,7 @@ class _NoBudgetBody extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: () => context.push(Routes.budget),
+            onPressed: () => context.go(Routes.budget),
             child: const Text('Set up budget'),
           ),
         ],
@@ -1442,13 +1081,7 @@ class _LoadingBody extends StatelessWidget {
                 SkeletonText(style: text.bodyLarge, width: 300),
                 SkeletonText(style: text.bodyLarge, width: 180),
                 const SizedBox(height: 20),
-                const Row(
-                  children: [
-                    SkeletonBox(width: 104, height: 48, radius: 9999),
-                    SizedBox(width: 8),
-                    SkeletonBox(width: 116, height: 48, radius: 9999),
-                  ],
-                ),
+                const SkeletonBox(width: 116, height: 48, radius: 9999),
               ],
             ),
           ),
