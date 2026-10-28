@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/glow_backdrop.dart';
@@ -95,9 +97,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     if (_reordering) return setState(() => _reordering = false);
     if (_group != null) return setState(() => _group = null);
     if (_saving || !await _discardOk() || !mounted) return;
-    // Nothing left to keep, so the guard no longer applies.
+    // Nothing left to keep, so the guard no longer applies. Budget is a
+    // tab, so back from the overview goes Home.
     setState(() => _draft = _saved);
-    Navigator.of(context).pop();
+    if (GoRouter.maybeOf(context) case final router?) {
+      router.go(Routes.finance);
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   Future<void> _changeMonth(int delta) async {
@@ -139,7 +146,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       _saving = false;
       _draft = _saved = null;
     });
-    Navigator.of(context).maybePop();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Budget saved.')));
   }
 
   Future<void> _openCategory(BudgetGroup group, PlanCategory? category) async {
@@ -233,8 +242,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                   children: [
                     _TopBar(
                       month: _month,
-                      backLabel: group == null ? 'Back' : 'Back to budget',
-                      onBack: _back,
+                      // The overview is a tab, so only a group has a back.
+                      onBack: group == null ? null : _back,
                       onMonth: _saving ? null : _changeMonth,
                       canGoBack: switch (draft?.firstMonth) {
                         final first? => _month.isAfter(first),
@@ -323,11 +332,10 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   }
 }
 
-/// Back, and the month the plan applies from.
+/// Back from a group, and the month the plan applies from.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.month,
-    required this.backLabel,
     required this.onBack,
     required this.onMonth,
     required this.canGoBack,
@@ -335,8 +343,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final DateTime month;
-  final String backLabel;
-  final VoidCallback onBack;
+
+  /// Back to the overview, from a group; null on the overview.
+  final VoidCallback? onBack;
 
   /// Moves the month by -1 or +1; null while saving.
   final ValueChanged<int>? onMonth;
@@ -355,12 +364,15 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Row(
         children: [
-          IconButton(
-            tooltip: backLabel,
-            color: AppColors.ink,
-            icon: const Icon(Icons.arrow_back),
-            onPressed: onBack,
-          ),
+          if (onBack case final back?)
+            IconButton(
+              tooltip: 'Back to budget',
+              color: AppColors.ink,
+              icon: const Icon(Icons.arrow_back),
+              onPressed: back,
+            )
+          else
+            const SizedBox(width: 48),
           Expanded(
             child: Center(
               child: Container(
