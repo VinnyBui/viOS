@@ -30,6 +30,13 @@ abstract final class Motion {
   /// One fade of a loading skeleton under reduced motion.
   static const pulse = Duration(milliseconds: 1200);
 
+  /// One pass of the line moving over a receipt being read.
+  static const scanLine = Duration(milliseconds: 1600);
+
+  /// About how long a receipt takes to read. The waiting bar fills toward
+  /// nine tenths over this, so it never claims to be done before it is.
+  static const scanEstimate = Duration(seconds: 10);
+
   /// How long a skeleton shows before it says it's still loading.
   static const stillLoading = Duration(seconds: 5);
 

@@ -177,8 +177,9 @@ void main() {
     expect(edit.category.id, 'car');
     expect(edit.category.amountCents, 45000);
     expect(edit.budgetChanged, isTrue);
-    // Saved, so the screen is gone.
-    expect(find.text('Open budget'), findsOneWidget);
+    // Budget is a tab, so it stays, says so and has nothing left to save.
+    expect(find.text('Budget saved.'), findsOneWidget);
+    expect(find.text('Save budget'), findsOneWidget);
   });
 
   testWidgets('add a category to a group', (tester) async {
@@ -364,7 +365,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Save 1 change'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    // The overview is a tab with no back button; system back asks.
+    expect(find.byTooltip('Back'), findsNothing);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Discard 1 change?'), findsOneWidget);
     await tester.tap(find.text('Keep editing'));

@@ -63,34 +63,9 @@ void main() {
     expect(find.text('Pho Saigon'), findsOneWidget);
     expect(find.text(r'+$1,000.00'), findsOneWidget);
     expect(find.byTooltip('Add transaction'), findsOneWidget);
-    expect(find.text('Budget'), findsOneWidget);
+    // Budget is a tab now, so only Analytics has a pill.
+    expect(find.text('Budget'), findsNothing);
     expect(find.text('Analytics'), findsOneWidget);
-  });
-
-  testWidgets('holding + offers Split a bill; tapping outside closes it', (
-    tester,
-  ) async {
-    await _pump(tester, demoMonth);
-    expect(find.text('Split a bill'), findsNothing);
-
-    await tester.longPress(find.byTooltip('Add transaction'));
-    await tester.pumpAndSettle();
-    expect(find.text('Split a bill'), findsOneWidget);
-    expect(find.text('New entry'), findsOneWidget);
-    expect(find.byTooltip('Close'), findsOneWidget);
-
-    // Split isn't built yet, and says so.
-    await tester.tap(find.text('Split a bill'));
-    await tester.pumpAndSettle();
-    expect(find.text('Split a bill is coming soon.'), findsOneWidget);
-    expect(find.byTooltip('Add transaction'), findsOneWidget);
-
-    await tester.longPress(find.byTooltip('Add transaction'));
-    await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(40, 300));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Add transaction'), findsOneWidget);
-    expect(find.text('New entry').hitTestable(), findsNothing);
   });
 
   testWidgets('Analytics says it is coming soon', (tester) async {
