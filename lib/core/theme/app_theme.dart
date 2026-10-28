@@ -358,7 +358,14 @@ abstract final class AppTheme {
             color: s.contains(WidgetState.selected) ? c.ink : c.inkSoft,
           ),
         ),
-        labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? text.labelMedium?.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w700,
+                )
+              : text.labelMedium,
+        ),
       ),
       datePickerTheme: DatePickerThemeData(
         backgroundColor: c.page,
