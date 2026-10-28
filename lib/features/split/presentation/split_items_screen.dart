@@ -66,7 +66,7 @@ class SplitItemsScreen extends ConsumerWidget {
       ..showSnackBar(
         SnackBar(
           content: Text('Removed ${item.name} · ${formatMoney(item.cents)}'),
-          duration: _undoFor,
+          duration: Motion.undo,
           // Screen reader users get as long as they need to reach Undo.
           persist: MediaQuery.accessibleNavigationOf(context),
           action: SnackBarAction(
@@ -76,9 +76,6 @@ class SplitItemsScreen extends ConsumerWidget {
         ),
       );
   }
-
-  /// Long enough to notice a slip and reach Undo; not an animation.
-  static const _undoFor = Duration(seconds: 5);
 
   Future<void> _editTax(BuildContext context, WidgetRef ref) async {
     final cents = await showAmountSheet(

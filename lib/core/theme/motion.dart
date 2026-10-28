@@ -40,6 +40,14 @@ abstract final class Motion {
   /// How long a skeleton shows before it says it's still loading.
   static const stillLoading = Duration(seconds: 5);
 
+  /// How long an Undo snackbar stays: long enough to notice a slip and reach
+  /// Undo. Not an animation.
+  static const undo = Duration(seconds: 5);
+
+  /// How long a row stays highlighted after jumping to it: long enough to
+  /// find it. Not an animation.
+  static const flash = Duration(milliseconds: 1200);
+
   /// True when the OS asks for reduced motion: keep fades, drop movement.
   static bool reduced(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
