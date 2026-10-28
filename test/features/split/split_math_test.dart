@@ -155,7 +155,16 @@ void main() {
       ]);
     });
 
-    test('names that share two letters fall back to letter and place', () {
+    test('up to three letters before falling back', () {
+      expect(uniqueInitials(['', 'Vicent T', 'Veronica T']), [
+        'Me',
+        'Vi',
+        'Ve',
+      ]);
+      expect(uniqueInitials(['', 'Dan', 'Dave']), ['Me', 'Dan', 'Dav']);
+    });
+
+    test('names that share three letters fall back to letter and place', () {
       expect(uniqueInitials(['', 'Chris', 'Christine']), ['Me', 'C2', 'C3']);
       expect(uniqueInitials(['', 'Sam', 'Sam']), ['Me', 'S2', 'S3']);
     });
