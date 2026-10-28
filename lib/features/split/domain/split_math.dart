@@ -96,7 +96,7 @@ List<Share> splitByItem({
 int tipAt(int baseCents, int percent) => (baseCents * percent / 100).round();
 
 /// The shortest initials that still tell everyone apart: Anna and Alex
-/// are An and Al, Ben is B. A blank name shows its place in the list, so
+/// are An and Al, Dan and Dave are Dan and Dav, Ben is B. A blank name shows its place in the list, so
 /// Person 4 is 4. The owner is always Me.
 List<String> uniqueInitials(List<String> names) {
   String key(String s) => s.trim().toLowerCase();
@@ -126,10 +126,10 @@ List<String> uniqueInitials(List<String> names) {
       return false;
     }
 
-    while (length < 2 && length < letters.length && clashes(length)) {
+    while (length < 3 && length < letters.length && clashes(length)) {
       length++;
     }
-    // Two letters still clash (Chris and Christine): the first letter and
+    // Three letters still clash (Chris and Christine): the first letter and
     // their place in the list, so each face stays one glance.
     out.add(
       clashes(length)
