@@ -71,16 +71,13 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text('Deleted ${formatMoney(t.amountCents)} · $name'),
-          duration: _undoFor,
+          duration: Motion.undo,
           // Screen reader users get as long as they need to reach Undo.
           persist: MediaQuery.accessibleNavigationOf(context),
           action: SnackBarAction(label: 'Undo', onPressed: () => _restore(t)),
         ),
       );
   }
-
-  /// Long enough to notice a slip and reach Undo; not an animation.
-  static const _undoFor = Duration(seconds: 5);
 
   Future<void> _restore(Transaction t) async {
     final messenger = ScaffoldMessenger.of(context);
