@@ -86,7 +86,7 @@ Report what each step found before calling the change done.
 
 **New screens, or any screen that shows data** (amounts, lists, totals, names):
 1. **Ask** the owner what they want to see, one question at a time.
-2. **Research** 5–10 Mobbin screens that solve the same problem.
+2. **Research** 3–6 Mobbin screens that solve the same problem.
 3. **Brief with `impeccable`,** following `DESIGN.md`.
 4. **Mock 2–3 versions** on the module's canvas as `· Draft`, with realistic and worst-case-ish data.
 5. **Owner picks one;** `impeccable` critiques it and the mock is fixed. Rename it `· Approved`.
