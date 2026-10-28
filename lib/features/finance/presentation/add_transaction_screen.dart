@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/glow_backdrop.dart';
@@ -21,22 +23,42 @@ import 'category_style.dart';
 /// category card, and the day and note as chips. Tapping the card swaps
 /// the keypad for every category, in sections by group.
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({super.key, this.initialCategoryId});
+  const AddTransactionScreen({super.key, this.initialCategoryId, this.prefill});
 
   /// The category Home was filtered to, if any; the entry starts on it.
   final String? initialCategoryId;
+
+  /// An entry worked out elsewhere, like the owner's share of a split bill.
+  /// Saving it goes back Home.
+  final EntryPrefill? prefill;
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
       _AddTransactionScreenState();
 }
 
+/// What a new entry starts with when it comes from somewhere else.
+class EntryPrefill {
+  const EntryPrefill({
+    required this.amountCents,
+    this.note = '',
+    this.location = '',
+  });
+
+  final int amountCents;
+  final String note, location;
+}
+
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
-  var _amount = const AmountEntry();
+  late var _amount = switch (widget.prefill) {
+    final p? when p.amountCents > 0 && p.amountCents <= AmountEntry.maxCents =>
+      AmountEntry(moneyInput(p.amountCents)),
+    _ => const AmountEntry(),
+  };
   String? _categoryId;
   late DateTime _date = _today;
-  var _note = '';
-  var _location = '';
+  late var _note = widget.prefill?.note.trim() ?? '';
+  late var _location = widget.prefill?.location.trim() ?? '';
   var _picking = false;
   var _saving = false;
 
@@ -159,7 +181,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     ref.invalidate(financeMonthProvider(DateTime(_date.year, _date.month)));
     if (!mounted) return;
     if (!another) {
-      Navigator.of(context).pop();
+      // A split's share is the end of the split: back Home, which drops
+      // the split's screens too.
+      if (widget.prefill != null) {
+        context.go(Routes.finance);
+      } else {
+        Navigator.of(context).pop();
+      }
       return;
     }
     // Same category and day: catching up is usually a run of similar
