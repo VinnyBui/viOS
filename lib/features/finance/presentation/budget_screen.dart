@@ -157,6 +157,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
+      useRootNavigator: true,
       builder: (_) => _CategorySheet(
         group: group,
         category: category,
