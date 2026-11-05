@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
 import '../domain/budget_plan.dart';
@@ -231,12 +231,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         child: Scaffold(
           body: Stack(
             children: [
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: GlowBackdrop(),
-              ),
+              const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
               SafeArea(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -491,7 +486,7 @@ class _Overview extends StatelessWidget {
           ],
           title: left < 0 ? 'Over-planned' : 'Left to assign',
           value: formatMoney(left),
-          valueColor: left < 0 ? AppColors.seal : Colors.white,
+          valueColor: left < 0 ? AppColors.seal : AppColors.ink,
           caption: income > 0
               ? 'of ${formatMoney(income)}'
               : 'Add income to start',
@@ -713,7 +708,7 @@ class _GroupView extends StatelessWidget {
           ],
           // The group's name is already the heading: just its total here.
           value: formatMoney(total),
-          valueColor: Colors.white,
+          valueColor: AppColors.ink,
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
@@ -1348,7 +1343,7 @@ class _CategorySheetState extends State<_CategorySheet> {
                 // whole of it fits beside the pencil.
                 final room = constraints.maxWidth - 56;
                 final full = theme.textTheme.displayLarge!.copyWith(
-                  color: Colors.white,
+                  color: AppColors.ink,
                 );
                 final width = (TextPainter(
                   text: TextSpan(
@@ -1656,7 +1651,7 @@ class _IconChoice extends StatelessWidget {
           child: Icon(
             categoryIcon(icon),
             size: math.min(size * 0.5, 26),
-            color: selected ? Colors.white : AppColors.inkSoft,
+            color: selected ? AppColors.ink : AppColors.inkSoft,
           ),
         ),
       ),

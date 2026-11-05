@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../finance/domain/money.dart';
 import '../../finance/presentation/amount_input.dart';
 import '../domain/split_draft.dart';
@@ -54,7 +54,7 @@ class SplitPage extends StatelessWidget {
       child: Scaffold(
         body: Stack(
           children: [
-            const Positioned(top: 0, left: 0, right: 0, child: GlowBackdrop()),
+            const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
             // Taps' ink paints on the nearest Material; without this one it
             // would be the Scaffold's, under the glow, and half hidden.
             Material(
@@ -87,7 +87,7 @@ class SplitPage extends StatelessWidget {
                                   status,
                                   textAlign: TextAlign.end,
                                   style: theme.textTheme.labelLarge?.copyWith(
-                                    color: Colors.white,
+                                    color: AppColors.ink,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -180,15 +180,15 @@ class SplitFooter extends StatelessWidget {
 }
 
 /// Each person's colour, so a face reads the same on every screen. The
-/// owner is ink; everyone else takes the glow and chart colours in turn,
+/// owner is ink; everyone else takes the tile and chart colours in turn,
 /// each with whichever label colour stays readable on it.
 ({Color fill, Color label}) personColors(int person) {
   if (person == 0) return (fill: AppColors.ink, label: NightColors.ground);
   const others = [
-    (fill: NightColors.pink, label: NightColors.ground),
-    (fill: NightColors.blue, label: Colors.white),
+    (fill: NightColors.azure, label: NightColors.ground),
+    (fill: NightColors.steel, label: AppColors.ink),
     (fill: ChartColors.bills, label: NightColors.ground),
-    (fill: NightColors.deep, label: Colors.white),
+    (fill: NightColors.iris, label: AppColors.ink),
   ];
   return others[(person - 1) % others.length];
 }
