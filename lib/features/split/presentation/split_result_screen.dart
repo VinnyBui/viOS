@@ -9,6 +9,7 @@ import '../../finance/data/finance_providers.dart';
 import '../../finance/domain/money.dart';
 import '../../finance/presentation/add_transaction_screen.dart';
 import '../domain/split_draft.dart';
+import 'group_bill.dart';
 import 'split_controller.dart';
 import 'split_share.dart';
 import 'split_widgets.dart';
@@ -55,6 +56,8 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
     final owed = draft.totalCents - mine;
     final others = shares.length - 1;
     final place = draft.place.trim();
+    final target = ref.watch(billTargetProvider);
+    final payer = target == null ? null : payerName(draft, target);
 
     return Stack(
       children: [
@@ -78,7 +81,7 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    formatMoney(owed),
+                    formatMoney(payer == null ? owed : mine),
                     style: theme.textTheme.displayLarge?.copyWith(
                       color: Colors.white,
                     ),
@@ -86,7 +89,8 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Owed to you by $others ${others == 1 ? 'person' : 'people'}. '
+                  '${payer == null ? 'Owed to you by $others '
+                            '${others == 1 ? 'person' : 'people'}' : 'You owe $payer'}. '
                   'The bill was ${formatMoney(draft.totalCents)}.',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: NightColors.note,
@@ -142,32 +146,39 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
               style: theme.textTheme.bodySmall,
             ),
           ],
-          footer: SplitFooter(
-            ruled: false,
-            children: [
-              FilledButton.icon(
-                onPressed: _sharing ? null : () => _share(draft),
-                icon: const Icon(Icons.ios_share),
-                label: const Text('Share totals'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: mine == 0
-                    ? null
-                    : () => context.push(
-                        Routes.addTransaction,
-                        extra: EntryPrefill(
-                          amountCents: mine,
-                          location: place,
-                          note:
-                              'My share of ${formatMoney(draft.totalCents)}, '
-                              'split ${shares.length} ways',
-                        ),
-                      ),
-                child: Text('Add my ${formatMoney(mine)} to expenses'),
-              ),
-            ],
-          ),
+          footer: target != null
+              ? GroupBillFooter(
+                  target: target,
+                  draft: draft,
+                  onShare: _sharing ? null : () => _share(draft),
+                )
+              : SplitFooter(
+                  ruled: false,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _sharing ? null : () => _share(draft),
+                      icon: const Icon(Icons.ios_share),
+                      label: const Text('Share totals'),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: mine == 0
+                          ? null
+                          : () => context.push(
+                              Routes.addTransaction,
+                              extra: EntryPrefill(
+                                amountCents: mine,
+                                location: place,
+                                note:
+                                    'My share of '
+                                    '${formatMoney(draft.totalCents)}, '
+                                    'split ${shares.length} ways',
+                              ),
+                            ),
+                      child: Text('Add my ${formatMoney(mine)} to expenses'),
+                    ),
+                  ],
+                ),
         ),
       ],
     );
