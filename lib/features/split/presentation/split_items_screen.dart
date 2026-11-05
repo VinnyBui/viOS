@@ -115,6 +115,10 @@ class SplitItemsScreen extends ConsumerWidget {
     };
     final scanned = draft.scan is Read;
     final place = draft.place.trim();
+    void evenly() {
+      split.useEvenly();
+      context.push(Routes.splitEven);
+    }
 
     // Still reading: watch it happen, or give up and type.
     if (reading) {
@@ -139,7 +143,9 @@ class SplitItemsScreen extends ConsumerWidget {
       return SplitPage(
         title: 'What did you order?',
         subtitle: 'Add each item from the receipt. Tax and tip come after.',
-        content: [_FirstItem(error: failed, onAdd: split.addItem)],
+        content: [
+          _FirstItem(error: failed, onAdd: split.addItem, onEvenly: evenly),
+        ],
       );
     }
 
@@ -229,6 +235,12 @@ class SplitItemsScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () => context.push(Routes.splitAssign),
             child: const Text('Next: who had what'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: evenly,
+            child: const Text('Split evenly'),
           ),
         ],
       ),
@@ -484,11 +496,16 @@ class _ReadingRows extends StatelessWidget {
 /// The first item and its price, typed straight onto the screen. The
 /// place goes in on the next screen.
 class _FirstItem extends StatefulWidget {
-  const _FirstItem({required this.error, required this.onAdd});
+  const _FirstItem({
+    required this.error,
+    required this.onAdd,
+    required this.onEvenly,
+  });
 
   /// Why the scan didn't fill this in, if it tried.
   final String? error;
   final void Function(String name, int cents) onAdd;
+  final VoidCallback onEvenly;
 
   @override
   State<_FirstItem> createState() => _FirstItemState();
@@ -561,6 +578,14 @@ class _FirstItemState extends State<_FirstItem> {
         ),
         const SizedBox(height: 24),
         FilledButton(onPressed: _add, child: const Text('Add item')),
+        const SizedBox(height: 4),
+        // In the page, not a pinned footer: over the keyboard a footer
+        // would cut off Add item.
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: widget.onEvenly,
+          child: const Text('Split evenly'),
+        ),
       ],
     );
   }
