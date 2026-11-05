@@ -89,6 +89,16 @@ export function gap(bill: Bill, tax: number, tip: number, total: number | null):
   return items - bill.billOff + tax + tip - total;
 }
 
+/// How far the items are from the printed subtotal: positive when they
+/// come to more. Stores print the subtotal before or after a whole-bill
+/// discount, so the closer of the two counts. 0 when none is printed.
+export function subtotalGap(bill: Bill, subtotal: number | null): number {
+  if (subtotal === null) return 0;
+  const items = bill.items.reduce((a, i) => a + i.gross - i.off, 0);
+  const before = items - subtotal, after = items - bill.billOff - subtotal;
+  return Math.abs(before) <= Math.abs(after) ? before : after;
+}
+
 /// A discount printed as a plain amount and read as an item puts the lines
 /// over the total by twice its price. When exactly one item fits that, it
 /// was the discount: it comes off the item above it instead.

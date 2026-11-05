@@ -8,7 +8,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 
-import { type Bill, finish, gap, MAX_CENTS, readLines, reconcile } from "./receipt_math.ts";
+import { type Bill, finish, gap, MAX_CENTS, readLines, reconcile, subtotalGap } from "./receipt_math.ts";
 
 // One place to change the model.
 const MODEL = "claude-haiku-5-5";
@@ -20,7 +20,7 @@ const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["is_receipt", "merchant", "lines", "tax_cents", "tip_cents", "total_cents"],
+  required: ["is_receipt", "merchant", "lines", "subtotal_cents", "tax_cents", "tip_cents", "total_cents"],
   properties: {
     is_receipt: { type: "boolean" },
     merchant: { type: ["string", "null"] },
@@ -40,6 +40,7 @@ const SCHEMA = {
         },
       },
     },
+    subtotal_cents: { type: ["integer", "null"] },
     tax_cents: { type: "integer" },
     tip_cents: { type: ["integer", "null"] },
     total_cents: { type: ["integer", "null"] },
@@ -61,6 +62,7 @@ Rules:
   - mark: "+" or "-" when the line's words start with that sign, otherwise "". Not the sign on the amount.
   - kind is "item" for anything bought, including modifiers and extras, "item_discount" for money taken off the item above, and "bill_discount" for money taken off the whole order.
 - Discounts are easy to miss. Stores print them many ways: with a minus, in brackets, as a percent, as a member or loyalty price, a coupon, promo, comp or void, or as a plain positive amount. Whatever the format, money taken off is a discount, never an item. A comped or voided item is its full price as an item_discount.
+- subtotal_cents is the subtotal printed before tax and tip, or null when there isn't one.
 - tax_cents is all tax lines added together, in whole cents (12.50 is 1250); 0 when there is none.
 - tip_cents is a tip or service charge printed on the receipt, or null when there isn't one. Ignore blank tip lines.
 - total_cents is the final total printed, or null when you can't see one.
@@ -137,11 +139,26 @@ function check(parsed: Record<string, unknown>) {
   const tax = cents(parsed.tax_cents) ?? 0;
   const tip = cents(parsed.tip_cents);
   const total = cents(parsed.total_cents);
+  const subtotal = cents(parsed.subtotal_cents);
   const bill: Bill = reconcile(readLines(parsed.lines), tax, tip ?? 0, total);
-  return { parsed, bill, tax, tip, total, off: gap(bill, tax, tip ?? 0, total) };
+  const off = gap(bill, tax, tip ?? 0, total);
+  const subOff = subtotalGap(bill, subtotal);
+  return { parsed, bill, tax, tip, total, subtotal, off, subOff, miss: Math.abs(off) + Math.abs(subOff) };
 }
 
 const money = (c: number) => (c / 100).toFixed(2);
+
+/// What a read got wrong, in words for the second look.
+function describeMiss(r: ReturnType<typeof check>): string {
+  const parts: string[] = [];
+  if (r.off !== 0 && r.total !== null) {
+    parts.push(`it came to ${money(r.total + r.off)} but the total is ${money(r.total)}`);
+  }
+  if (r.subOff !== 0 && r.subtotal !== null) {
+    parts.push(`its items came to ${money(r.subtotal + r.subOff)} but the subtotal is ${money(r.subtotal)}`);
+  }
+  return parts.join(", and ");
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -179,32 +196,30 @@ Deno.serve(async (req) => {
   // total, so the same two reads always give the same answer.
   if (!("error" in other) && other.is_receipt === true) {
     const alt = check(other);
-    if (Math.abs(alt.off) < Math.abs(best.off)) best = alt;
+    if (alt.miss < best.miss) best = alt;
   }
-  if (best.off !== 0 && best.total !== null) {
-    const shown = money(best.total);
-    const came = money(best.total + best.off);
+  if (best.miss !== 0) {
     const second = await read(
       client,
       image,
       mediaType as MediaType,
-      `Read this receipt. A first read came to ${came} but the receipt's total is ${shown}. ` +
+      `Read this receipt. A first read did not add up to the receipt: ${describeMiss(best)}. ` +
         "Read every line again, and check each one for a discount or a line read twice or missed.",
     );
     // A failed second look keeps the first read rather than losing it.
     if (!("error" in second) && second.is_receipt === true) {
       const again = check(second);
-      if (Math.abs(again.off) < Math.abs(best.off)) best = again;
+      if (again.miss < best.miss) best = again;
     }
   }
 
-  const { parsed, bill, tax, tip, total, off } = best;
+  const { parsed, bill, tax, tip, total, miss } = best;
   return json({
     merchant: typeof parsed.merchant === "string" ? parsed.merchant.trim().slice(0, 80) || null : null,
     ...finish(bill),
     tax_cents: tax,
     tip_cents: tip,
     total_cents: total,
-    mismatch: off !== 0,
+    mismatch: miss !== 0,
   });
 });
