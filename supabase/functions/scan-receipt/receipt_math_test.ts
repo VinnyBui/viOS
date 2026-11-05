@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { finish, gap, parseAmount, readLines, reconcile, tidyName } from "./receipt_math.ts";
+import { finish, gap, parseAmount, readLines, reconcile, subtotalGap, tidyName } from "./receipt_math.ts";
 
 const item = (text: string, amount_text: string, kind = "item") => ({ text, amount_text, kind });
 
@@ -82,6 +82,27 @@ test("a discount read as an item is found by the printed total", () => {
   const fixed = reconcile(bill, 273, 0, 3681);
   assert.equal(gap(fixed, 273, 0, 3681), 0);
   assert.deepEqual(finish(fixed).items, [{ name: "Salmon roll", price_cents: 3408 }]);
+});
+
+test("a missed line shows against the printed subtotal even when the total still fits", () => {
+  const bill = readLines([item("Burger", "12.00"), item("Iced tea", "3.00")]);
+  // The fries were missed and tax read high, so the total still matches...
+  assert.equal(gap(bill, 550, 300, 2350), 0);
+  // ...but the items are 4.00 short of the printed subtotal.
+  assert.equal(subtotalGap(bill, 1900), -400);
+  assert.equal(subtotalGap(bill, 1500), 0);
+  assert.equal(subtotalGap(bill, null), 0);
+});
+
+test("a subtotal printed after a whole-bill discount still fits", () => {
+  const bill = readLines([
+    item("Pasta", "20.00"),
+    item("Salad", "10.00"),
+    item("10% off order", "3.00", "bill_discount"),
+  ]);
+  assert.equal(subtotalGap(bill, 3000), 0);
+  assert.equal(subtotalGap(bill, 2700), 0);
+  assert.equal(subtotalGap(bill, 2800), -100);
 });
 
 test("totals that can't be explained are left as read", () => {
