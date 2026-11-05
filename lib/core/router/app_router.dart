@@ -12,6 +12,9 @@ import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
+import '../../features/split/presentation/group_bills_screen.dart';
+import '../../features/split/presentation/group_new_screen.dart';
+import '../../features/split/presentation/group_screen.dart';
 import '../../features/split/presentation/split_assign_screen.dart';
 import '../../features/split/presentation/split_even_result_screen.dart';
 import '../../features/split/presentation/split_even_screen.dart';
@@ -45,6 +48,12 @@ abstract final class Routes {
   static const splitResult = '/split/result';
   static const splitEven = '/split/even';
   static const splitEvenResult = '/split/even/result';
+
+  /// Groups of bills, over the tabs.
+  static const splitGroupNew = '/split/group-new';
+  static String splitGroup(String id) => '/split/group/$id';
+  static String splitGroupBills(String id) => '/split/group/$id/bills';
+  static String splitGroupEdit(String id) => '/split/group/$id/edit';
 }
 
 /// Signed out → login. Signed in on login → finance. Otherwise stay.
@@ -178,6 +187,51 @@ final routerProvider = Provider<GoRouter>((ref) {
                   step('result', const SplitResultScreen()),
                   step('even', const SplitEvenScreen()),
                   step('even/result', const SplitEvenResultScreen()),
+                  step('group-new', const GroupNewScreen()),
+                  GoRoute(
+                    path: 'group/:id',
+                    parentNavigatorKey: root,
+                    pageBuilder: (context, state) => _fadePage(
+                      state,
+                      Theme(
+                        data: night,
+                        child: GroupScreen(
+                          groupId: state.pathParameters['id']!,
+                        ),
+                      ),
+                      Motion.medium,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'bills',
+                        parentNavigatorKey: root,
+                        pageBuilder: (context, state) => _fadePage(
+                          state,
+                          Theme(
+                            data: night,
+                            child: GroupBillsScreen(
+                              groupId: state.pathParameters['id']!,
+                            ),
+                          ),
+                          Motion.medium,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'edit',
+                        parentNavigatorKey: root,
+                        pageBuilder: (context, state) => _fadePage(
+                          state,
+                          Theme(
+                            data: night,
+                            child: GroupEditScreen(
+                              groupId: state.pathParameters['id']!,
+                            ),
+                          ),
+                          Motion.medium,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],

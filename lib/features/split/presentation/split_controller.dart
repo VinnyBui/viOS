@@ -12,6 +12,42 @@ final splitProvider = NotifierProvider<SplitController, SplitDraft>(
   SplitController.new,
 );
 
+/// The group a split in progress is going into. Without one, a split is
+/// just the math and nothing is saved.
+class BillTarget {
+  const BillTarget({
+    required this.groupId,
+    required this.groupName,
+    required this.personIds,
+    required this.paidBy,
+    this.billId,
+    this.date,
+  });
+
+  final String groupId, groupName;
+
+  /// The group person behind each index in [SplitDraft.people].
+  final List<String> personIds;
+
+  /// A [personIds] entry.
+  final String paidBy;
+
+  /// The bill being edited, with the [date] it keeps; null for a new one.
+  final String? billId;
+  final DateTime? date;
+}
+
+final billTargetProvider = NotifierProvider<BillTargetChoice, BillTarget?>(
+  BillTargetChoice.new,
+);
+
+class BillTargetChoice extends Notifier<BillTarget?> {
+  @override
+  BillTarget? build() => null;
+
+  void choose(BillTarget? target) => state = target;
+}
+
 class SplitController extends Notifier<SplitDraft> {
   /// Bumped on every new split, so a slow scan from an earlier one can't
   /// land in this one.
@@ -20,17 +56,48 @@ class SplitController extends Notifier<SplitDraft> {
   @override
   SplitDraft build() => const SplitDraft();
 
-  /// A fresh split, typed in.
-  void start(SplitMode mode) {
+  /// A fresh split, typed in. A group's bill starts with its [people].
+  void start(SplitMode mode, {List<String>? people}) {
     _run++;
-    state = SplitDraft(mode: mode);
+    state = SplitDraft(mode: mode, people: people ?? const ['', '']);
+  }
+
+  /// Splits the bill so far evenly instead of by item. Any items already
+  /// there become the bill, and the tip stays what it came to.
+  void useEvenly() {
+    final draft = state;
+    state = draft.items.isEmpty
+        ? draft.copyWith(mode: SplitMode.even)
+        : draft.copyWith(
+            mode: SplitMode.even,
+            billCents: draft.beforeTipCents,
+            tip: draft.tipCents == 0
+                ? const NoTip()
+                : TipAmount(draft.tipCents),
+          );
+  }
+
+  /// Back to splitting by item; the items were never touched.
+  void useByItem() => state = state.copyWith(mode: SplitMode.byItem);
+
+  void load(SplitDraft draft) {
+    _run++;
+    state = draft;
   }
 
   /// A fresh split from a photo. The receipt is read in the background
   /// while the people are typed in.
-  Future<void> startScan(SplitMode mode, Uint8List jpeg) async {
+  Future<void> startScan(
+    SplitMode mode,
+    Uint8List jpeg, {
+    List<String>? people,
+  }) async {
     final run = ++_run;
-    state = SplitDraft(mode: mode, scan: const Reading());
+    state = SplitDraft(
+      mode: mode,
+      scan: const Reading(),
+      people: people ?? const ['', ''],
+    );
     try {
       final receipt = await ref.read(receiptScannerProvider).scan(jpeg);
       if (run == _run) state = state.withReceipt(receipt);

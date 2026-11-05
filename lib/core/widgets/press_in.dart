@@ -80,6 +80,21 @@ class _PressInState extends State<PressIn> {
   }
 }
 
+/// What a row uncovers as it's swiped right to edit it.
+class EditTile extends StatelessWidget {
+  const EditTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: NightColors.rule,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.only(left: 36),
+      child: const Icon(Icons.edit_outlined, color: NightColors.note),
+    );
+  }
+}
+
 /// What a row uncovers as it's swiped left to delete it.
 class DeleteTile extends StatelessWidget {
   const DeleteTile({super.key});

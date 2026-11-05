@@ -843,7 +843,7 @@ class _TransactionRow extends StatelessWidget {
         }
       },
       onDismissed: (_) => onDelete(),
-      background: const _EditTile(),
+      background: const EditTile(),
       secondaryBackground: const DeleteTile(),
       child: Semantics(
         // Screen readers already double-tap to activate, so for them it's
@@ -915,21 +915,6 @@ class _TransactionRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// What a row uncovers as it's swiped away.
-class _EditTile extends StatelessWidget {
-  const _EditTile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: NightColors.rule,
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.only(left: 36),
-      child: const Icon(Icons.edit_outlined, color: NightColors.note),
     );
   }
 }

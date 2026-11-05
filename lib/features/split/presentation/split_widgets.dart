@@ -18,6 +18,7 @@ class SplitPage extends StatelessWidget {
     this.title,
     this.subtitle,
     this.status,
+    this.action,
     this.header,
     required this.content,
     this.footer,
@@ -28,6 +29,9 @@ class SplitPage extends StatelessWidget {
 
   /// A short live line across from back, like "Reading the receipt…".
   final String? status;
+
+  /// A menu across from back, for what's rarely needed.
+  final Widget? action;
 
   /// Replaces the title block, for screens that lead with a number.
   final Widget? header;
@@ -60,12 +64,22 @@ class SplitPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 24, 0),
+                      // An icon button is inset, so 12 lines its icon up with
+                      // the content, as it does for back.
+                      padding: EdgeInsets.fromLTRB(
+                        12,
+                        8,
+                        action == null ? 24 : 12,
+                        0,
+                      ),
                       child: Row(
                         children: [
                           const BackButton(color: AppColors.ink),
                           const SizedBox(width: 8),
-                          if (status != null)
+                          if (action case final action?) ...[
+                            const Spacer(),
+                            action,
+                          ] else if (status != null)
                             Expanded(
                               child: Semantics(
                                 liveRegion: true,
@@ -179,6 +193,48 @@ class SplitFooter extends StatelessWidget {
   return others[(person - 1) % others.length];
 }
 
+/// A face and a name on a card with a field's underline.
+class NameRow extends StatelessWidget {
+  const NameRow({
+    super.key,
+    required this.face,
+    required this.child,
+    this.editable = true,
+    this.trailing,
+  });
+
+  final Widget face, child;
+  final bool editable;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: trailing == null
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+          : const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: NightColors.card,
+        borderRadius: editable
+            ? const BorderRadius.vertical(top: Radius.circular(14))
+            : BorderRadius.circular(14),
+        border: editable
+            ? const Border(bottom: BorderSide(color: AppColors.outline))
+            : null,
+      ),
+      child: Row(
+        children: [
+          face,
+          const SizedBox(width: 12),
+          Expanded(child: child),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
 /// A person's initials in their colour. Off, it's a quiet card circle.
 class Face extends StatelessWidget {
   const Face({
@@ -188,12 +244,16 @@ class Face extends StatelessWidget {
     this.on = true,
     this.size = 40,
     this.ring = false,
+    this.offFill = NightColors.card,
   });
 
   final int person;
   final String initials;
   final bool on;
   final double size;
+
+  /// Its colour while off; a sheet is already the card colour.
+  final Color offFill;
 
   /// A ground-coloured ring, for faces that overlap in a stack.
   final bool ring;
@@ -208,7 +268,7 @@ class Face extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: on ? colors.fill : NightColors.card,
+          color: on ? colors.fill : offFill,
           shape: BoxShape.circle,
           border: ring ? Border.all(color: NightColors.ground, width: 2) : null,
         ),

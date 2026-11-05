@@ -1,0 +1,235 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../domain/split_group.dart';
+import '../domain/split_group_repository.dart';
+
+class SupabaseSplitGroupRepository implements SplitGroupRepository {
+  SupabaseSplitGroupRepository(
+    this._client, {
+    this.timeout = const Duration(seconds: 15),
+  });
+
+  final SupabaseClient _client;
+
+  /// A request that never returns gives up after this, so screens don't
+  /// sit on a skeleton.
+  final Duration timeout;
+
+  static const _offline = 'No connection. Check your internet and try again.';
+  static const _noResponse = "Supabase didn't respond. Try again.";
+
+  @override
+  Future<List<SplitGroup>> loadGroups() async {
+    final [groups, people, bills, shares] = await _guard(
+      "Couldn't load your groups. Try again.",
+      () => Future.wait([
+        _client
+            .from('split_groups')
+            .select('id, name, settled_at')
+            .order('created_at', ascending: false),
+        _client
+            .from('split_people')
+            .select('id, group_id, is_me, name')
+            .order('sort_order', ascending: true)
+            .order('created_at', ascending: true),
+        _client
+            .from('split_bills')
+            .select('id, group_id, paid_by, place, occurred_on, draft')
+            .order('occurred_on', ascending: true)
+            .order('created_at', ascending: true),
+        _client.from('split_bill_shares').select('bill_id, person_id, cents'),
+      ]),
+    );
+
+    final sharesByBill = <String, Map<String, int>>{};
+    for (final row in shares) {
+      (sharesByBill[row['bill_id'] as String] ??= {})[row['person_id']
+          as String] = (row['cents'] as num)
+          .toInt();
+    }
+
+    return [
+      for (final g in groups)
+        SplitGroup(
+          id: g['id'] as String,
+          name: g['name'] as String,
+          settledAt: g['settled_at'] == null
+              ? null
+              : DateTime.parse(g['settled_at'] as String),
+          people: [
+            for (final p in people)
+              if (p['group_id'] == g['id'])
+                GroupPerson(
+                  id: p['id'] as String,
+                  name: p['name'] as String? ?? '',
+                  isMe: p['is_me'] == true,
+                ),
+          ],
+          bills: [
+            for (final b in bills)
+              if (b['group_id'] == g['id'])
+                GroupBill(
+                  id: b['id'] as String,
+                  paidBy: b['paid_by'] as String,
+                  place: b['place'] as String? ?? '',
+                  date: DateTime.parse(b['occurred_on'] as String),
+                  shares: sharesByBill[b['id']] ?? const {},
+                  draft: (b['draft'] as Map? ?? const {})
+                      .cast<String, Object?>(),
+                ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Future<String> createGroup(String name, List<String> others) async {
+    final id = await _guard("Couldn't start the group. Try again.", () async {
+      final group = await _client
+          .from('split_groups')
+          .insert({'name': name.trim()})
+          .select('id')
+          .single();
+      final id = group['id'] as String;
+      try {
+        // A bulk insert stores a key missing from one row as null, so every
+        // row spells out every key.
+        await _client.from('split_people').insert([
+          {'group_id': id, 'is_me': true, 'name': '', 'sort_order': 0},
+          for (final (i, other) in others.indexed)
+            {
+              'group_id': id,
+              'is_me': false,
+              'name': other.trim(),
+              'sort_order': i + 1,
+            },
+        ]);
+      } catch (_) {
+        // Don't leave a group nobody is in.
+        await _client.from('split_groups').delete().eq('id', id);
+        rethrow;
+      }
+      return id;
+    });
+    return id;
+  }
+
+  @override
+  Future<void> updateGroup(
+    String id, {
+    required String name,
+    required Map<String, String> renamed,
+    required List<String> added,
+    required int addAt,
+    required List<String> removed,
+  }) => _guard("Couldn't save the group. Try again.", () async {
+    await _client
+        .from('split_groups')
+        .update({'name': name.trim()})
+        .eq('id', id);
+    for (final MapEntry(:key, :value) in renamed.entries) {
+      await _client
+          .from('split_people')
+          .update({'name': value.trim()})
+          .eq('id', key);
+    }
+    if (removed.isNotEmpty) {
+      await _client.from('split_people').delete().inFilter('id', removed);
+    }
+    if (added.isNotEmpty) {
+      await _client.from('split_people').insert([
+        for (final (i, other) in added.indexed)
+          {'group_id': id, 'name': other.trim(), 'sort_order': addAt + i},
+      ]);
+    }
+  });
+
+  @override
+  Future<void> deleteGroup(String id) =>
+      _guard("Couldn't delete the group. Try again.", () async {
+        // Bills first: people can't go while a bill still points at them.
+        await _client.from('split_bills').delete().eq('group_id', id);
+        await _client.from('split_groups').delete().eq('id', id);
+      });
+
+  @override
+  Future<String> saveBill({
+    String? id,
+    required String groupId,
+    required String paidBy,
+    required String place,
+    required DateTime date,
+    required Map<String, int> shares,
+    required Map<String, Object?> draft,
+  }) async {
+    final saved = await _guard<dynamic>(
+      "Couldn't save the bill. Try again.",
+      () => _client.rpc<dynamic>(
+        'save_split_bill',
+        params: {
+          'p_id': id,
+          'p_group': groupId,
+          'p_paid_by': paidBy,
+          'p_place': place.trim(),
+          'p_date': _date(date),
+          'p_draft': draft,
+          'p_shares': [
+            for (final MapEntry(:key, :value) in shares.entries)
+              {'person': key, 'cents': value},
+          ],
+        },
+      ),
+    );
+    return saved as String;
+  }
+
+  @override
+  Future<void> deleteBill(String id) => _guard(
+    "Couldn't delete the bill. Try again.",
+    () => _client.from('split_bills').delete().eq('id', id),
+  );
+
+  @override
+  Future<void> setSettled(String groupId, {required bool settled}) => _guard(
+    settled
+        ? "Couldn't settle the group. Try again."
+        : "Couldn't reopen the group. Try again.",
+    () => _client
+        .from('split_groups')
+        .update({
+          'settled_at': settled
+              ? DateTime.now().toUtc().toIso8601String()
+              : null,
+        })
+        .eq('id', groupId),
+  );
+
+  static String _date(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  /// Runs [call] and turns every way it can fail into a
+  /// [SplitGroupFailure]. Server wording is never shown; [failed] says what
+  /// didn't happen.
+  Future<T> _guard<T>(String failed, Future<T> Function() call) async {
+    try {
+      return await call().timeout(timeout);
+    } on TimeoutException {
+      throw const SplitGroupFailure(_noResponse);
+    } on SocketException {
+      throw const SplitGroupFailure(_offline);
+    } on AuthException {
+      throw const SplitGroupFailure('Your session ended. Sign in again.');
+    } on PostgrestException {
+      throw SplitGroupFailure(failed);
+    } on FormatException {
+      throw SplitGroupFailure(failed);
+    } on TypeError {
+      throw SplitGroupFailure(failed);
+    }
+  }
+}

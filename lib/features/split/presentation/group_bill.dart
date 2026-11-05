@@ -1,0 +1,271 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/skeleton.dart';
+import '../../finance/data/finance_providers.dart';
+import '../../finance/domain/money.dart';
+import '../../finance/presentation/add_transaction_screen.dart';
+import '../data/split_group_providers.dart';
+import '../domain/split_draft.dart';
+import '../domain/split_draft_json.dart';
+import '../domain/split_group.dart';
+import '../domain/split_group_repository.dart';
+import '../domain/split_math.dart';
+import 'split_controller.dart';
+import 'split_share.dart';
+import 'split_widgets.dart';
+
+/// Everyone's initials, in [SplitGroup.people] order.
+List<String> groupInitials(SplitGroup group) =>
+    uniqueInitials([for (final p in group.people) p.name]);
+
+String personLabel(SplitGroup group, String id) {
+  final person = group.person(id);
+  return person.isMe ? 'You' : person.name;
+}
+
+String dayLabel(DateTime day, DateTime today) =>
+    day.year == today.year && day.month == today.month && day.day == today.day
+    ? 'Today'
+    : shareDate(day);
+
+/// Asks before deleting [group], since a deleted group has no Undo.
+Future<bool> confirmDeleteGroup(BuildContext context, SplitGroup group) async {
+  final n = group.bills.length;
+  final sure = await showModalBottomSheet<bool>(
+    context: context,
+    // Over the tab bar, which would otherwise stay tappable under it.
+    useRootNavigator: true,
+    backgroundColor: NightColors.card,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) {
+      final text = Theme.of(context).textTheme;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Delete ${group.name}?', style: text.headlineSmall),
+              const SizedBox(height: 8),
+              Text(switch (n) {
+                0 => "This can't be undone.",
+                1 => "Its bill goes with it. This can't be undone.",
+                _ => "Its $n bills go with it. This can't be undone.",
+              }, style: text.bodyLarge?.copyWith(color: NightColors.note)),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.seal,
+                  foregroundColor: NightColors.ground,
+                ),
+                child: const Text('Delete group'),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.inkSoft,
+                  minimumSize: const Size(48, 48),
+                ),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+  return sure ?? false;
+}
+
+/// Finds one group, showing the skeleton or a retry until it's there.
+class GroupLoader extends ConsumerWidget {
+  const GroupLoader({super.key, required this.groupId, required this.builder});
+
+  final String groupId;
+  final Widget Function(SplitGroup group) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = ref.watch(splitGroupsProvider);
+    void retry() => ref.invalidate(splitGroupsProvider);
+    if (groups.value case final list?) {
+      for (final group in list) {
+        if (group.id == groupId) return builder(group);
+      }
+      return SplitPage(
+        title: 'This group is gone',
+        subtitle: 'Go back and pick another.',
+        content: const [],
+      );
+    }
+    if (groups.hasError) {
+      final error = groups.error;
+      return SplitPage(
+        title: 'Your group',
+        subtitle: error is SplitGroupFailure
+            ? error.message
+            : "Couldn't load your groups. Try again.",
+        content: [
+          const SizedBox(height: 16),
+          OutlinedButton(onPressed: retry, child: const Text('Try again')),
+        ],
+      );
+    }
+    return SplitPage(
+      content: [
+        Skeleton(
+          label: 'Loading your group',
+          onRetry: retry,
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: 16),
+              SkeletonBox(width: 180, height: 32),
+              SizedBox(height: 12),
+              SkeletonBox(width: 160, height: 56),
+              SizedBox(height: 24),
+              SkeletonBox(height: 216, radius: 14),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Each person's part of [draft], by the group person behind each index.
+Map<String, int> billShares(SplitDraft draft, List<String> personIds) {
+  final cents = draft.mode == SplitMode.even
+      ? draft.evenShares
+      : [for (final s in draft.shares) s.totalCents];
+  return {for (final (i, id) in personIds.indexed) id: cents[i]};
+}
+
+/// Who fronted the bill, when it wasn't the owner.
+String? payerName(SplitDraft draft, BillTarget target) {
+  final at = target.personIds.indexOf(target.paidBy);
+  return at <= 0 ? null : draft.names[at];
+}
+
+/// [draft] with the people changed to [ids] and [names]: anyone taken off
+/// comes off their items, and everyone's items follow them to their new
+/// place in the list.
+SplitDraft withPeople(
+  SplitDraft draft, {
+  required List<String> oldIds,
+  required List<String> ids,
+  required List<String> names,
+}) {
+  final moved = {
+    for (final (i, id) in oldIds.indexed)
+      if (ids.contains(id)) i: ids.indexOf(id),
+  };
+  return draft.copyWith(
+    people: names,
+    items: [
+      for (final item in draft.items)
+        item.copyWith(owners: {for (final o in item.owners) ?moved[o]}),
+    ],
+  );
+}
+
+/// The foot of who owes what for a group's bill: saving it is the one
+/// action; sharing and logging the owner's part stay on hand.
+class GroupBillFooter extends ConsumerStatefulWidget {
+  const GroupBillFooter({
+    super.key,
+    required this.target,
+    required this.draft,
+    required this.onShare,
+  });
+
+  final BillTarget target;
+  final SplitDraft draft;
+  final VoidCallback? onShare;
+
+  @override
+  ConsumerState<GroupBillFooter> createState() => _GroupBillFooterState();
+}
+
+class _GroupBillFooterState extends ConsumerState<GroupBillFooter> {
+  var _saving = false;
+
+  Future<void> _save() async {
+    final target = widget.target, draft = widget.draft;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(splitGroupRepositoryProvider)
+          .saveBill(
+            id: target.billId,
+            groupId: target.groupId,
+            paidBy: target.paidBy,
+            place: draft.place,
+            date: target.date ?? ref.read(todayProvider),
+            shares: billShares(draft, target.personIds),
+            draft: {...draft.toJson(), 'personIds': target.personIds},
+          );
+    } on SplitGroupFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!mounted) return;
+    ref.invalidate(splitGroupsProvider);
+    ref.read(billTargetProvider.notifier).choose(null);
+    context.go(Routes.splitGroup(target.groupId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.target, draft = widget.draft;
+    final mine = billShares(draft, target.personIds)[target.personIds.first]!;
+    return SplitFooter(
+      ruled: false,
+      children: [
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(
+            target.billId == null
+                ? 'Add to ${target.groupName}'
+                : 'Save changes',
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          children: [
+            TextButton(
+              onPressed: widget.onShare,
+              child: const Text('Share totals'),
+            ),
+            if (mine > 0)
+              TextButton(
+                onPressed: () => context.push(
+                  Routes.addTransaction,
+                  extra: EntryPrefill(
+                    amountCents: mine,
+                    location: draft.place.trim(),
+                    note:
+                        'My share of ${formatMoney(draft.totalCents)}, '
+                        'split ${draft.people.length} ways',
+                  ),
+                ),
+                child: Text('Add my ${formatMoney(mine)}'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

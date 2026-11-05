@@ -123,7 +123,7 @@ class _SplitPeopleScreenState extends ConsumerState<SplitPeopleScreen> {
           ],
         ),
         const SizedBox(height: 28),
-        _NameRow(
+        NameRow(
           // The owner is always first and can't be renamed, so no field
           // underline.
           editable: false,
@@ -132,7 +132,7 @@ class _SplitPeopleScreenState extends ConsumerState<SplitPeopleScreen> {
         ),
         for (var i = 1; i < n; i++) ...[
           const SizedBox(height: 8),
-          _NameRow(
+          NameRow(
             face: Face(person: i, initials: initials[i], size: 28),
             child: TextField(
               controller: _names[i - 1],
@@ -215,42 +215,6 @@ class _StepButton extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       icon: Icon(icon),
-    );
-  }
-}
-
-/// A face and a name on a card with a field's underline.
-class _NameRow extends StatelessWidget {
-  const _NameRow({
-    required this.face,
-    required this.child,
-    this.editable = true,
-  });
-
-  final Widget face, child;
-  final bool editable;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: NightColors.card,
-        borderRadius: editable
-            ? const BorderRadius.vertical(top: Radius.circular(14))
-            : BorderRadius.circular(14),
-        border: editable
-            ? const Border(bottom: BorderSide(color: AppColors.outline))
-            : null,
-      ),
-      child: Row(
-        children: [
-          face,
-          const SizedBox(width: 12),
-          Expanded(child: child),
-        ],
-      ),
     );
   }
 }
