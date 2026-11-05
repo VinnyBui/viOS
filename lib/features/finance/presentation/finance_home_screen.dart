@@ -555,7 +555,7 @@ class _MonthBody extends StatelessWidget {
           byDay: month.expensesByDay(today),
           days: month.length,
           planCents: month.expenseBudgetCents,
-          monthName: _TopBar._months[today.month - 1].substring(0, 3),
+          month: DateTime(today.year, today.month),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -1402,29 +1402,56 @@ class _ErrorBody extends StatelessWidget {
 }
 
 /// What went to expenses on each day so far, as a jagged line over a dotted
-/// fill, edge to edge. Days still to come are left empty on the right.
-class _SpendLine extends StatelessWidget {
+/// fill. Holding it puts a line on a day and says what went out that day.
+/// Days still to come are left empty on the right.
+class _SpendLine extends StatefulWidget {
   const _SpendLine({
     required this.byDay,
     required this.days,
     required this.planCents,
-    required this.monthName,
+    required this.month,
   });
 
   /// What's gone to expenses by the end of each day so far.
   final List<int> byDay;
   final int days;
   final int planCents;
-  final String monthName;
+
+  /// The 1st of the month shown.
+  final DateTime month;
+
+  @override
+  State<_SpendLine> createState() => _SpendLineState();
+}
+
+class _SpendLineState extends State<_SpendLine> {
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  int? _picked;
+
+  void _pick(double x, double width, int count) {
+    final span = widget.days > 1 ? widget.days - 1 : 1;
+    final inset = _SpendLinePainter.inset;
+    final i = ((x - inset) / (width - inset * 2) * span).round().clamp(
+      0,
+      count - 1,
+    );
+    if (i == _picked) return;
+    HapticFeedback.selectionClick();
+    setState(() => _picked = i);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final byDay = widget.byDay;
+    final days = widget.days;
     final daily = [
       for (var i = 0; i < byDay.length; i++)
         byDay[i] - (i == 0 ? 0 : byDay[i - 1]),
     ];
     // Today isn't over, so nothing logged yet isn't a $0 day.
     if (daily.length > 1 && daily.last == 0) daily.removeLast();
+    final picked = _picked != null && _picked! < daily.length ? _picked : null;
     final scope = _SettleScope.of(context);
     final draw = scope == null || scope.reduced
         ? null
@@ -1432,38 +1459,62 @@ class _SpendLine extends StatelessWidget {
     return Semantics(
       label:
           '${formatMoney(byDay.isEmpty ? 0 : byDay.last)} spent this month, '
-          'against ${formatMoney(days == 0 ? 0 : planCents ~/ days)} a day',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 140,
-            child: CustomPaint(
-              painter: _SpendLinePainter(
-                daily: daily,
-                days: days,
-                perDay: days == 0 ? 0 : planCents ~/ days,
-                draw: draw,
+          'against ${formatMoney(days == 0 ? 0 : widget.planCents ~/ days)} '
+          'a day',
+      child: SizedBox(
+        height: 160,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final span = days > 1 ? days - 1 : 1;
+            final inset = _SpendLinePainter.inset;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPressStart: daily.isEmpty
+                  ? null
+                  : (d) => _pick(d.localPosition.dx, width, daily.length),
+              onLongPressMoveUpdate: daily.isEmpty
+                  ? null
+                  : (d) => _pick(d.localPosition.dx, width, daily.length),
+              onLongPressEnd: (_) => setState(() => _picked = null),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CustomPaint(
+                    painter: _SpendLinePainter(
+                      daily: daily,
+                      days: days,
+                      perDay: days == 0 ? 0 : widget.planCents ~/ days,
+                      picked: picked,
+                      draw: draw,
+                    ),
+                  ),
+                  if (picked != null)
+                    Align(
+                      alignment: FractionalOffset(
+                        (inset + (width - inset * 2) * picked / span) / width,
+                        0,
+                      ),
+                      child: Text(
+                        _label(picked, daily[picked]),
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                ],
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ExcludeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: DefaultTextStyle.merge(
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: AppColors.inkSoft),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [Text('$monthName 1'), Text('$monthName $days')],
-                ),
-              ),
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
+  }
+
+  String _label(int i, int cents) {
+    final date = DateTime(widget.month.year, widget.month.month, i + 1);
+    final month = _TopBar._months[date.month - 1].substring(0, 3);
+    return '${_weekdays[date.weekday - 1]}, $month ${date.day} · '
+        '${formatMoney(cents)}';
   }
 }
 
@@ -1472,6 +1523,7 @@ class _SpendLinePainter extends CustomPainter {
     required this.daily,
     required this.days,
     required this.perDay,
+    this.picked,
     this.draw,
   }) : super(repaint: draw);
 
@@ -1482,20 +1534,28 @@ class _SpendLinePainter extends CustomPainter {
   /// this sits halfway up, and only a day over it reaches higher.
   final int perDay;
 
+  /// The day being held, which gets a line down through it.
+  final int? picked;
+
   final Animation<double>? draw;
 
   static const _dotGap = 5.0;
 
-  /// Matches the date labels' margins, so each day sits above its date.
-  static const _inset = 24.0;
+  /// The page margin, so the line lines up with the content around it.
+  static const inset = 24.0;
+
+  /// Room above the line for the held day's label.
+  static const _labelRoom = 28.0;
 
   @override
   void paint(Canvas canvas, Size size) {
     final top = daily.fold(perDay * 2, (m, v) => v > m ? v : m);
     if (daily.isEmpty || top <= 0) return;
     const pad = 6.0;
+    double yOf(int cents) =>
+        _labelRoom + (size.height - _labelRoom - pad) * (1 - cents / top);
     if (perDay > 0) {
-      final y = pad + (size.height - pad * 2) * (1 - perDay / top);
+      final y = yOf(perDay);
       final dash = Paint()
         ..color = AppColors.inkMuted.withValues(alpha: 0.5)
         ..strokeWidth = 1;
@@ -1504,10 +1564,8 @@ class _SpendLinePainter extends CustomPainter {
       }
     }
     final span = days > 1 ? days - 1 : 1;
-    Offset at(int i) => Offset(
-      _inset + (size.width - _inset * 2) * i / span,
-      pad + (size.height - pad * 2) * (1 - daily[i] / top),
-    );
+    Offset at(int i) =>
+        Offset(inset + (size.width - inset * 2) * i / span, yOf(daily[i]));
     final line = Path()..moveTo(at(0).dx, at(0).dy);
     for (var i = 1; i < daily.length; i++) {
       line.lineTo(at(i).dx, at(i).dy);
@@ -1515,7 +1573,7 @@ class _SpendLinePainter extends CustomPainter {
     final last = at(daily.length - 1);
     final area = Path.from(line)
       ..lineTo(last.dx, size.height)
-      ..lineTo(_inset, size.height)
+      ..lineTo(inset, size.height)
       ..close();
     var shown = line;
     var tip = last;
@@ -1556,6 +1614,18 @@ class _SpendLinePainter extends CustomPainter {
           ..strokeCap = StrokeCap.round,
       )
       ..drawCircle(tip, 4, Paint()..color = color);
+    final p = picked;
+    if (p == null) return;
+    final held = at(p);
+    canvas
+      ..drawLine(
+        Offset(held.dx, _labelRoom - 4),
+        Offset(held.dx, size.height),
+        Paint()
+          ..color = AppColors.inkSoft
+          ..strokeWidth = 1,
+      )
+      ..drawCircle(held, 5, Paint()..color = AppColors.ink);
   }
 
   @override
@@ -1563,5 +1633,6 @@ class _SpendLinePainter extends CustomPainter {
       oldDelegate.daily != daily ||
       oldDelegate.days != days ||
       oldDelegate.perDay != perDay ||
+      oldDelegate.picked != picked ||
       oldDelegate.draw != draw;
 }

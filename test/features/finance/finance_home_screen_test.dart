@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,6 +101,20 @@ void main() {
     await tester.pump(Motion.settle);
     expect(find.text(r'$192.54'), findsOneWidget);
     expect(HomeSettle.played, isTrue);
+  });
+
+  testWidgets('holding the chart says what went out that day', (tester) async {
+    await _pump(tester, demoMonth);
+    final chart = find.bySemanticsLabel(RegExp('spent this month, against'));
+    expect(find.textContaining(' · \$'), findsNothing);
+
+    final gesture = await tester.startGesture(tester.getCenter(chart));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    expect(find.textContaining('Oct 16 · \$'), findsOneWidget);
+
+    await gesture.up();
+    await tester.pump();
+    expect(find.textContaining('Oct 16 · \$'), findsNothing);
   });
 
   testWidgets('Analytics says it is coming soon', (tester) async {
