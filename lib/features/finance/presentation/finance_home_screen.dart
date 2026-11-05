@@ -168,16 +168,18 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                     children: [...previous, ?current],
                   ),
                   child: switch (data) {
-                    AsyncValue(:final value?) => _MonthBody(
+                    AsyncValue(:final value?) => HomeSettle(
                       key: const ValueKey('month'),
-                      month: value.without(_hidden),
-                      today: today,
-                      recentCount: _recentCount,
-                      filter: filter,
-                      onFilter: ref.read(homeFilterProvider.notifier).choose,
-                      onAnalytics: () => _comingSoon('Analytics'),
-                      onOpen: _open,
-                      onDelete: _delete,
+                      child: _MonthBody(
+                        month: value.without(_hidden),
+                        today: today,
+                        recentCount: _recentCount,
+                        filter: filter,
+                        onFilter: ref.read(homeFilterProvider.notifier).choose,
+                        onAnalytics: () => _comingSoon('Analytics'),
+                        onOpen: _open,
+                        onDelete: _delete,
+                      ),
                     ),
                     // A retry shows the skeleton, so the tap visibly
                     // did something.
@@ -316,9 +318,148 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// Plays once per app launch, never on tab, month or filter changes.
+class HomeSettle extends StatefulWidget {
+  const HomeSettle({super.key, required this.child});
+
+  final Widget child;
+
+  @visibleForTesting
+  static bool played = false;
+
+  @override
+  State<HomeSettle> createState() => _HomeSettleState();
+}
+
+class _HomeSettleState extends State<HomeSettle>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.settle,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (HomeSettle.played) {
+      _controller.value = 1;
+    } else {
+      HomeSettle.played = true;
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _SettleScope(
+    animation: _controller,
+    reduced: Motion.reduced(context),
+    child: widget.child,
+  );
+}
+
+class _SettleScope extends InheritedWidget {
+  const _SettleScope({
+    required this.animation,
+    required this.reduced,
+    required super.child,
+  });
+
+  final Animation<double> animation;
+
+  final bool reduced;
+
+  static _SettleScope? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SettleScope>();
+
+  /// The timings in this file add up to this; [Motion.settle] stretches them.
+  static const timeline = Duration(milliseconds: 1150);
+
+  Animation<double> span(
+    Duration from,
+    Duration to, [
+    Curve curve = Motion.easeOut,
+  ]) {
+    final total = timeline.inMicroseconds;
+    return animation.drive(
+      CurveTween(
+        curve: Interval(
+          from.inMicroseconds / total,
+          to.inMicroseconds / total,
+          curve: curve,
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool updateShouldNotify(_SettleScope oldWidget) =>
+      animation != oldWidget.animation || reduced != oldWidget.reduced;
+}
+
+class _Rise extends StatelessWidget {
+  const _Rise({super.key, required this.delay, required this.child});
+
+  final Duration delay;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = _SettleScope.of(context);
+    if (scope == null) return child;
+    final t = scope.span(delay, delay + Motion.enter);
+    final faded = FadeTransition(opacity: t, child: child);
+    if (scope.reduced) return faded;
+    return AnimatedBuilder(
+      animation: t,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, 8 * (1 - t.value)),
+        child: child,
+      ),
+      child: faded,
+    );
+  }
+}
+
+class _CountUp extends StatelessWidget {
+  const _CountUp({required this.cents, required this.style});
+
+  final int cents;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = _SettleScope.of(context);
+    final text = formatMoney(cents);
+    if (scope == null || scope.reduced) return Text(text, style: style);
+    final t = scope.span(
+      const Duration(milliseconds: 150),
+      const Duration(milliseconds: 950),
+      Curves.easeOutQuart,
+    );
+    return Semantics(
+      label: text,
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: t,
+          builder: (context, _) =>
+              Text(formatMoney((cents * t.value).round()), style: style),
+        ),
+      ),
+    );
+  }
+}
+
+/// Capped so a long list still finishes inside [Motion.settle].
+Duration _rowDelay(int i) => Duration(milliseconds: 300 + 50 * (i < 6 ? i : 6));
+
 class _MonthBody extends StatelessWidget {
   const _MonthBody({
-    super.key,
     required this.month,
     required this.today,
     required this.recentCount,
@@ -376,92 +517,113 @@ class _MonthBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CobaltCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      left < 0 ? 'Over budget' : 'Left to spend',
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: 4),
-                    // Never truncate an amount: shrink it to fit instead.
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        formatMoney(left),
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          color: left < 0 ? AppColors.seal : AppColors.ink,
+              _Rise(
+                delay: Duration.zero,
+                child: CobaltCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        left < 0 ? 'Over budget' : 'Left to spend',
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      // Never truncate an amount: shrink it to fit instead.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _CountUp(
+                          cents: left,
+                          style: theme.textTheme.displayLarge?.copyWith(
+                            color: left < 0 ? AppColors.seal : AppColors.ink,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      monthSummary(month, today),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: NightColors.note,
-                        fontWeight: FontWeight.w500,
+                      const SizedBox(height: 8),
+                      Text(
+                        monthSummary(month, today),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: NightColors.note,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    _SpendLine(
-                      byDay: month.expensesByDay(today),
-                      days: month.length,
-                      planCents: month.expenseBudgetCents,
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      _SpendLine(
+                        byDay: month.expensesByDay(today),
+                        days: month.length,
+                        planCents: month.expenseBudgetCents,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _ToolPill(
-                    icon: Icons.bar_chart_rounded,
-                    label: 'Analytics',
-                    onTap: onAnalytics,
-                  ),
-                ],
+              _Rise(
+                delay: const Duration(milliseconds: 150),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _ToolPill(
+                      icon: Icons.bar_chart_rounded,
+                      label: 'Analytics',
+                      onTap: onAnalytics,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 28),
-        _CardRow(
-          month: month,
-          colors: colors,
-          selected: filter,
-          onSelect: onFilter,
+        _Rise(
+          delay: const Duration(milliseconds: 200),
+          child: _CardRow(
+            month: month,
+            colors: colors,
+            selected: filter,
+            onSelect: onFilter,
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: theme.textTheme.headlineMedium),
-              const SizedBox(height: 4),
-              Text(
-                switch ((picked, group)) {
-                  (final c?, _) =>
-                    '${formatMoney(month.spentCents(c.id))} spent this month',
-                  (_, final g?) => groupStatus(month, g),
-                  _ =>
-                    'This week · '
-                        '${formatMoney(-month.outThisWeekCents(today))} out',
-                },
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.inkSoft,
+              _Rise(
+                delay: const Duration(milliseconds: 250),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(title, style: theme.textTheme.headlineMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      switch ((picked, group)) {
+                        (final c?, _) =>
+                          '${formatMoney(month.spentCents(c.id))} spent this month',
+                        (_, final g?) => groupStatus(month, g),
+                        _ =>
+                          'This week · '
+                              '${formatMoney(-month.outThisWeekCents(today))} out',
+                      },
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 4),
-              for (final c in due)
-                _DueRow(
-                  category: c,
-                  paidCents: month.spentCents(c.id),
-                  color: colors.of(c),
-                  group: group,
+              for (final (i, c) in due.indexed)
+                _Rise(
+                  key: ValueKey('due ${c.id}'),
+                  delay: _rowDelay(i),
+                  child: _DueRow(
+                    category: c,
+                    paidCents: month.spentCents(c.id),
+                    color: colors.of(c),
+                    group: group,
+                  ),
                 ),
               if (recent.isEmpty && due.isEmpty)
                 Padding(
@@ -476,14 +638,18 @@ class _MonthBody extends StatelessWidget {
                   ),
                 )
               else
-                for (final t in recent)
-                  _TransactionRow(
-                    transaction: t,
-                    category: month.category(t.categoryId),
-                    income: month.isIncome(t),
-                    colors: colors,
-                    onOpen: () => onOpen(t),
-                    onDelete: () => onDelete(t),
+                for (final (i, t) in recent.indexed)
+                  _Rise(
+                    key: ValueKey(t.id),
+                    delay: _rowDelay(due.length + i),
+                    child: _TransactionRow(
+                      transaction: t,
+                      category: month.category(t.categoryId),
+                      income: month.isIncome(t),
+                      colors: colors,
+                      onOpen: () => onOpen(t),
+                      onDelete: () => onDelete(t),
+                    ),
                   ),
             ],
           ),

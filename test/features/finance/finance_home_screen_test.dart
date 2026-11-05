@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
+import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
@@ -66,6 +67,39 @@ void main() {
     // Budget is a tab now, so only Analytics has a pill.
     expect(find.text('Budget'), findsNothing);
     expect(find.text('Analytics'), findsOneWidget);
+  });
+
+  testWidgets('settles once: the total counts up to what is left', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    HomeSettle.played = false;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          financeRepositoryProvider.overrideWithValue(
+            FixtureFinanceRepository(demoMonth),
+          ),
+          todayProvider.overrideWithValue(fixtureToday),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.night(),
+          home: const FinanceHomeScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(r'$192.54'), findsNothing);
+
+    await tester.pump(Motion.settle);
+    expect(find.text(r'$192.54'), findsOneWidget);
+    expect(HomeSettle.played, isTrue);
   });
 
   testWidgets('Analytics says it is coming soon', (tester) async {
