@@ -120,7 +120,7 @@ class _GroupState extends ConsumerState<_Group> {
 
   Future<void> _share() async {
     setState(() => _busy = true);
-    final ok = await shareCard(_card, _shareText(group));
+    final ok = await shareCard(_card, groupShareText(group));
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) _say("Couldn't make the picture. Try again.");
@@ -547,7 +547,7 @@ class _GroupShareCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$date · ${formatMoney(group.billsCents)}',
+                      '$date · ${formatMoney(_transfersCents(transfers))}',
                       style: text.bodyMedium?.copyWith(color: NightColors.note),
                     ),
                     const SizedBox(height: 12),
@@ -613,22 +613,25 @@ class _GroupShareCard extends StatelessWidget {
 
   int _indexOf(String id) => group.people.indexWhere((p) => p.id == id);
 
-  String _name(String id) {
-    final person = group.person(id);
-    return person.isMe ? 'Me' : person.name;
-  }
+  String _name(String id) => _shareName(group, id);
 }
 
-/// The same totals in words, for apps that only take text.
-String _shareText(SplitGroup group) {
-  String name(String id) {
-    final person = group.person(id);
-    return person.isMe ? 'Me' : person.name;
-  }
+String _shareName(SplitGroup group, String id) {
+  final person = group.person(id);
+  return person.isMe ? 'V' : person.name;
+}
 
+/// What changes hands to settle the group, not the bills behind it.
+int _transfersCents(List<Transfer> transfers) =>
+    transfers.fold(0, (a, t) => a + t.cents);
+
+/// The same lines in words, for apps that only take text.
+String groupShareText(SplitGroup group) {
+  final transfers = group.transfers;
   final lines = [
-    for (final t in group.transfers)
-      '${name(t.from)} pays ${name(t.to)} ${formatMoney(t.cents)}',
-  ].join(', ');
-  return '${group.name}: $lines. Total ${formatMoney(group.billsCents)}.';
+    for (final t in transfers)
+      '${_shareName(group, t.from)} pays ${_shareName(group, t.to)} '
+          '${formatMoney(t.cents)}',
+  ].join('\n');
+  return '${group.name}:\n$lines\nTotal ${formatMoney(_transfersCents(transfers))}';
 }
