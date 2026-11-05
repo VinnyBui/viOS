@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { finish, gap, parseAmount, readLines, reconcile } from "./receipt_math.ts";
+import { finish, gap, parseAmount, readLines, reconcile, tidyName } from "./receipt_math.ts";
 
 const item = (text: string, amount_text: string, kind = "item") => ({ text, amount_text, kind });
 
@@ -30,9 +30,32 @@ test("a discount labelled as one counts even printed positive", () => {
   assert.deepEqual(finish(bill).items, [{ name: "Burger", price_cents: 1200 }]);
 });
 
-test("an add-on joins the item above", () => {
-  const bill = readLines([item("Burger", "15.00"), item("Extra cheese", "1.50", "addon")]);
+test("an indented line joins the item above, whatever the model labelled it", () => {
+  const bill = readLines([item("Burger", "15.00"), { ...item("Extra cheese", "1.50"), indented: true }]);
   assert.deepEqual(finish(bill).items, [{ name: "Burger", price_cents: 1650 }]);
+});
+
+test("a line starting with a plus joins the item above", () => {
+  const bill = readLines([item("Burger", "15.00"), { ...item("Add bacon", "2.00"), mark: "+" }]);
+  assert.deepEqual(finish(bill).items, [{ name: "Burger", price_cents: 1700 }]);
+});
+
+test("an indented line with nothing above it is an item", () => {
+  const bill = readLines([{ ...item("Fries", "4.00"), indented: true }]);
+  assert.deepEqual(finish(bill).items, [{ name: "Fries", price_cents: 400 }]);
+});
+
+test("names come out the same however the model cased them", () => {
+  assert.equal(tidyName("ICED TEA", 2), "Iced tea ×2");
+  assert.equal(tidyName("  Iced   tea "), "Iced tea");
+  assert.equal(tidyName("00123 LATTE"), "Latte");
+  assert.equal(tidyName("BLT sandwich"), "BLT sandwich");
+  assert.equal(tidyName("iced tea"), "Iced tea");
+});
+
+test("a quantity is shown on the name", () => {
+  const bill = readLines([{ ...item("ICED TEA", "6.00"), qty: 2 }]);
+  assert.deepEqual(finish(bill).items, [{ name: "Iced tea ×2", price_cents: 600 }]);
 });
 
 test("a coupon on the whole bill stays apart from the items", () => {
