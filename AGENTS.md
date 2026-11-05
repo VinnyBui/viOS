@@ -102,5 +102,6 @@ Report what each step found before calling the change done.
 Also run `impeccable audit` across the app before building a release APK.
 
 ### Code style
-- Match the surrounding code: Riverpod providers next to their implementation, small private widgets in the same file, comments only where the why isn't obvious.
+- Match the surrounding code: Riverpod providers next to their implementation, small private widgets in the same file.
+- Comments only where the why isn't obvious. Don't add one that repeats a name or describes what the code plainly does.
 - `dart format` before finishing.
