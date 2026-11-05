@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/app.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/split/data/split_group_providers.dart';
 import 'package:vi_os/features/split/data/supabase_receipt_scanner.dart';
 import 'package:vi_os/features/split/domain/receipt.dart';
 import 'package:vi_os/features/split/domain/receipt_scanner.dart';
@@ -14,6 +15,7 @@ import 'package:vi_os/features/split/presentation/split_tab_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
 import '../../fake_auth_repository.dart';
+import '../../fake_split_group_repository.dart';
 
 /// Reads every photo as [receipt], or fails with [failure].
 class _FakeScanner implements ReceiptScanner {
@@ -65,6 +67,9 @@ Future<FixtureFinanceRepository> _pump(
         ),
         financeRepositoryProvider.overrideWithValue(repository),
         todayProvider.overrideWithValue(fixtureToday),
+        splitGroupRepositoryProvider.overrideWithValue(
+          FakeSplitGroupRepository(),
+        ),
         receiptScannerProvider.overrideWithValue(
           scanner ?? _FakeScanner(receipt: _bistro),
         ),
@@ -361,8 +366,9 @@ void main() {
 
   testWidgets('evenly: the owner covers the odd cent', (tester) async {
     await _pump(tester);
-    await _tap(tester, find.text('Evenly'));
     await _tap(tester, find.text('Type it in'));
+    await _tap(tester, find.text('Next: add the items'));
+    await _tap(tester, find.text('Split evenly'));
     expect(find.text('Enter the bill to see it.'), findsOneWidget);
 
     await _tap(tester, find.text('Bill, with tax'));

@@ -8,6 +8,7 @@ import '../../finance/data/finance_providers.dart';
 import '../../finance/domain/money.dart';
 import '../../finance/presentation/add_transaction_screen.dart';
 import '../domain/split_draft.dart';
+import 'group_bill.dart';
 import 'split_controller.dart';
 import 'split_share.dart';
 import 'split_widgets.dart';
@@ -74,6 +75,8 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
     final owed = draft.totalCents - mine;
     final n = shares.length;
     final place = draft.place.trim();
+    final target = ref.watch(billTargetProvider);
+    final payer = target == null ? null : payerName(draft, target);
 
     return Stack(
       children: [
@@ -98,7 +101,7 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    formatMoney(owed),
+                    formatMoney(payer == null ? owed : mine),
                     style: theme.textTheme.displayLarge?.copyWith(
                       color: Colors.white,
                     ),
@@ -106,7 +109,8 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Owed to you by ${n - 1} ${n == 2 ? 'person' : 'people'}. '
+                  '${payer == null ? 'Owed to you by ${n - 1} '
+                            '${n == 2 ? 'person' : 'people'}' : 'You owe $payer'}. '
                   'The bill was ${formatMoney(draft.totalCents)}.',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: NightColors.note,
@@ -135,7 +139,9 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
                       named: draft.people[p].trim().isNotEmpty,
                       cents: shares[p],
                       editing: _naming == p,
-                      onTap: _naming == null ? () => _name(p) : null,
+                      onTap: _naming == null && target == null
+                          ? () => _name(p)
+                          : null,
                     ),
                   _PersonRow(
                     person: 0,
@@ -148,33 +154,44 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
-            Text('Tap anyone to name them.', style: theme.textTheme.bodySmall),
-          ],
-          footer: SplitFooter(
-            ruled: false,
-            children: [
-              FilledButton.icon(
-                onPressed: _sharing ? null : () => _share(draft),
-                icon: const Icon(Icons.ios_share),
-                label: const Text('Share totals'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => context.push(
-                  Routes.addTransaction,
-                  extra: EntryPrefill(
-                    amountCents: mine,
-                    location: place,
-                    note:
-                        'My share of ${formatMoney(draft.totalCents)}, '
-                        'split $n ways',
-                  ),
-                ),
-                child: Text('Add my ${formatMoney(mine)} to expenses'),
+            if (target == null) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Tap anyone to name them.',
+                style: theme.textTheme.bodySmall,
               ),
             ],
-          ),
+          ],
+          footer: target != null
+              ? GroupBillFooter(
+                  target: target,
+                  draft: draft,
+                  onShare: _sharing ? null : () => _share(draft),
+                )
+              : SplitFooter(
+                  ruled: false,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _sharing ? null : () => _share(draft),
+                      icon: const Icon(Icons.ios_share),
+                      label: const Text('Share totals'),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => context.push(
+                        Routes.addTransaction,
+                        extra: EntryPrefill(
+                          amountCents: mine,
+                          location: place,
+                          note:
+                              'My share of ${formatMoney(draft.totalCents)}, '
+                              'split $n ways',
+                        ),
+                      ),
+                      child: Text('Add my ${formatMoney(mine)} to expenses'),
+                    ),
+                  ],
+                ),
         ),
       ],
     );

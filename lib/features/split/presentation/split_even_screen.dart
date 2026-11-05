@@ -46,12 +46,14 @@ class _SplitEvenScreenState extends ConsumerState<SplitEvenScreen> {
     final mine = shares.first;
     final owed = draft.totalCents - mine;
     final ready = draft.billCents > 0;
+    // A group's bill already knows who's on it.
+    final grouped = ref.watch(billTargetProvider) != null;
     final failed = switch (draft.scan) {
       ScanFailed(:final message) => message,
       _ => null,
     };
 
-    return SplitPage(
+    final page = SplitPage(
       status: switch (draft.scan) {
         Reading() => 'Reading the receipt…',
         _ => null,
@@ -133,52 +135,53 @@ class _SplitEvenScreenState extends ConsumerState<SplitEvenScreen> {
                 baseCents: draft.tipBaseCents,
                 onChanged: ref.read(splitProvider.notifier).setTip,
               ),
-              const Divider(),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 64),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'People, with you',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: AppColors.inkSoft,
-                        ),
-                      ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'One fewer person',
-                      onPressed: n > 2 ? () => _count(-1) : null,
-                      icon: const Icon(Icons.remove),
-                      style: _stepStyle,
-                    ),
-                    Semantics(
-                      liveRegion: true,
-                      label: '$n people',
-                      excludeSemantics: true,
-                      child: SizedBox(
-                        width: 44,
+              if (!grouped) const Divider(),
+              if (!grouped)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  child: Row(
+                    children: [
+                      Expanded(
                         child: Text(
-                          '$n',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontFamily: AppFonts.sans,
-                            fontFeatures: AppFonts.tabular,
+                          'People, with you',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.inkSoft,
                           ),
                         ),
                       ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'One more person',
-                      onPressed: n < SplitDraft.maxPeople
-                          ? () => _count(1)
-                          : null,
-                      icon: const Icon(Icons.add),
-                      style: _stepStyle,
-                    ),
-                  ],
+                      IconButton.filledTonal(
+                        tooltip: 'One fewer person',
+                        onPressed: n > 2 ? () => _count(-1) : null,
+                        icon: const Icon(Icons.remove),
+                        style: _stepStyle,
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        label: '$n people',
+                        excludeSemantics: true,
+                        child: SizedBox(
+                          width: 44,
+                          child: Text(
+                            '$n',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontFamily: AppFonts.sans,
+                              fontFeatures: AppFonts.tabular,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton.filledTonal(
+                        tooltip: 'One more person',
+                        onPressed: n < SplitDraft.maxPeople
+                            ? () => _count(1)
+                            : null,
+                        icon: const Icon(Icons.add),
+                        style: _stepStyle,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -194,6 +197,13 @@ class _SplitEvenScreenState extends ConsumerState<SplitEvenScreen> {
           ),
         ],
       ),
+    );
+    // Back lands on the items, which read the draft as a by-item bill.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) ref.read(splitProvider.notifier).useByItem();
+      },
+      child: page,
     );
   }
 }
