@@ -1468,15 +1468,33 @@ class _SpendLineState extends State<_SpendLine> {
             final width = constraints.maxWidth;
             final span = days > 1 ? days - 1 : 1;
             final inset = _SpendLinePainter.inset;
+            void pick(Offset at) => _pick(at.dx, width, daily.length);
+            void drop() {
+              if (_picked != null) setState(() => _picked = null);
+            }
+
+            // Shows from the moment a finger lands, follows it, and goes
+            // when it lifts.
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
+              onTapDown: daily.isEmpty ? null : (d) => pick(d.localPosition),
+              onTapUp: (_) => drop(),
+              onTapCancel: drop,
+              onHorizontalDragStart: daily.isEmpty
+                  ? null
+                  : (d) => pick(d.localPosition),
+              onHorizontalDragUpdate: daily.isEmpty
+                  ? null
+                  : (d) => pick(d.localPosition),
+              onHorizontalDragEnd: (_) => drop(),
+              onHorizontalDragCancel: drop,
               onLongPressStart: daily.isEmpty
                   ? null
-                  : (d) => _pick(d.localPosition.dx, width, daily.length),
+                  : (d) => pick(d.localPosition),
               onLongPressMoveUpdate: daily.isEmpty
                   ? null
-                  : (d) => _pick(d.localPosition.dx, width, daily.length),
-              onLongPressEnd: (_) => setState(() => _picked = null),
+                  : (d) => pick(d.localPosition),
+              onLongPressEnd: (_) => drop(),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -1497,8 +1515,10 @@ class _SpendLineState extends State<_SpendLine> {
                       ),
                       child: Text(
                         _label(picked, daily[picked]),
-                        style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: NightColors.note,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                 ],
@@ -1585,7 +1605,8 @@ class _SpendLinePainter extends CustomPainter {
       shown = metric.extractPath(0, length);
       tip = metric.getTangentForOffset(length)?.position ?? Offset.zero;
     }
-    final color = NightColors.lightBright;
+    const dotColor = NightColors.lightBright;
+    const lineColor = NightColors.azure;
 
     canvas
       ..save()
@@ -1598,7 +1619,7 @@ class _SpendLinePainter extends CustomPainter {
           for (var y = _dotGap / 2; y < size.height; y += _dotGap) Offset(x, y),
       ],
       Paint()
-        ..color = color.withValues(alpha: 0.7)
+        ..color = dotColor.withValues(alpha: 0.7)
         ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
@@ -1607,13 +1628,13 @@ class _SpendLinePainter extends CustomPainter {
       ..drawPath(
         shown,
         Paint()
-          ..color = color
+          ..color = lineColor
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round,
       )
-      ..drawCircle(tip, 4, Paint()..color = color);
+      ..drawCircle(tip, 4, Paint()..color = lineColor);
     final p = picked;
     if (p == null) return;
     final held = at(p);
