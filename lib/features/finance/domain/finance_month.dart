@@ -183,6 +183,21 @@ class FinanceMonth {
         .fold(0, (s, t) => s + t.amountCents);
   }
 
+  /// What's gone to expenses by the end of each day of the month, from the
+  /// 1st through [today] (or the whole month once it's past).
+  List<int> expensesByDay(DateTime today) {
+    final last = today.year == month.year && today.month == month.month
+        ? today.day
+        : length;
+    final perDay = List.filled(last, 0);
+    for (final t in transactions) {
+      if (_byId[t.categoryId]?.group != BudgetGroup.expenses) continue;
+      if (t.date.day <= last) perDay[t.date.day - 1] += t.amountCents;
+    }
+    var total = 0;
+    return [for (final d in perDay) total += d];
+  }
+
   /// This month as if [ids] had never been logged; the same month when
   /// there's nothing to leave out.
   FinanceMonth without(Set<String> ids) {
@@ -197,9 +212,12 @@ class FinanceMonth {
     );
   }
 
+  /// How many days the month has.
+  int get length => DateTime(month.year, month.month + 1, 0).day;
+
   /// Days after [today] until the month ends; 0 once it's over.
   int daysLeft(DateTime today) {
-    final last = DateTime(month.year, month.month + 1, 0).day;
+    final last = length;
     final day = DateTime(today.year, today.month, today.day);
     if (day.isBefore(month)) return last;
     if (day.year != month.year || day.month != month.month) return 0;
