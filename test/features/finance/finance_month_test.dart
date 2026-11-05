@@ -35,6 +35,16 @@ void main() {
       expect(ids, ['t16', 't15', 't14']);
     });
 
+    test('expenses by day run from the 1st to today and add up', () {
+      final days = demoMonth.expensesByDay(fixtureToday);
+      expect(days, hasLength(fixtureToday.day));
+      expect(days.last, 77000 - 19254);
+      for (var i = 1; i < days.length; i++) {
+        expect(days[i], greaterThanOrEqualTo(days[i - 1]));
+      }
+      expect(demoMonth.expensesByDay(DateTime(2026, 11, 2)), hasLength(31));
+    });
+
     test('days left counts to the end of the month', () {
       expect(demoMonth.daysLeft(fixtureToday), 7);
       expect(demoMonth.daysLeft(DateTime(2026, 10, 31)), 0);
