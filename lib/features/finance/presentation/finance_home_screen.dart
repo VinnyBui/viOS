@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -513,51 +514,54 @@ class _MonthBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          child: _Rise(
+            delay: Duration.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  left < 0 ? 'Over budget' : 'Left to spend',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: AppColors.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // Never truncate an amount: shrink it to fit instead.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _CountUp(
+                    cents: left,
+                    style: theme.textTheme.displayLarge?.copyWith(
+                      color: left < 0 ? AppColors.seal : AppColors.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  monthSummary(month, today),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: NightColors.note,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        _SpendLine(
+          byDay: month.expensesByDay(today),
+          days: month.length,
+          planCents: month.expenseBudgetCents,
+          monthName: _TopBar._months[today.month - 1].substring(0, 3),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Rise(
-                delay: Duration.zero,
-                child: CobaltCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        left < 0 ? 'Over budget' : 'Left to spend',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      // Never truncate an amount: shrink it to fit instead.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: _CountUp(
-                          cents: left,
-                          style: theme.textTheme.displayLarge?.copyWith(
-                            color: left < 0 ? AppColors.seal : AppColors.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        monthSummary(month, today),
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: NightColors.note,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _SpendLine(
-                        byDay: month.expensesByDay(today),
-                        days: month.length,
-                        planCents: month.expenseBudgetCents,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
               _Rise(
                 delay: const Duration(milliseconds: 150),
                 child: Wrap(
@@ -1397,99 +1401,167 @@ class _ErrorBody extends StatelessWidget {
   }
 }
 
-/// The month's spending so far as a rising line across the hero card, scaled
-/// to the plan so it reads against what's set aside. Days still to come are
-/// left empty on the right.
+/// What went to expenses on each day so far, as a jagged line over a dotted
+/// fill, edge to edge. Days still to come are left empty on the right.
 class _SpendLine extends StatelessWidget {
   const _SpendLine({
     required this.byDay,
     required this.days,
     required this.planCents,
+    required this.monthName,
   });
 
   /// What's gone to expenses by the end of each day so far.
   final List<int> byDay;
   final int days;
   final int planCents;
+  final String monthName;
 
   @override
   Widget build(BuildContext context) {
-    final spent = byDay.isEmpty ? 0 : byDay.last;
+    final daily = [
+      for (var i = 0; i < byDay.length; i++)
+        byDay[i] - (i == 0 ? 0 : byDay[i - 1]),
+    ];
+    // Today isn't over, so nothing logged yet isn't a $0 day.
+    if (daily.length > 1 && daily.last == 0) daily.removeLast();
+    final scope = _SettleScope.of(context);
+    final draw = scope == null || scope.reduced
+        ? null
+        : scope.span(const Duration(milliseconds: 250), _SettleScope.timeline);
     return Semantics(
       label:
-          '${formatMoney(spent)} spent of ${formatMoney(planCents)} '
-          'planned so far',
-      child: SizedBox(
-        height: 56,
-        width: double.infinity,
-        child: CustomPaint(
-          painter: _SpendLinePainter(
-            byDay: byDay,
-            days: days,
-            top: byDay.fold(planCents, (m, v) => v > m ? v : m),
+          '${formatMoney(byDay.isEmpty ? 0 : byDay.last)} spent this month, '
+          'against ${formatMoney(days == 0 ? 0 : planCents ~/ days)} a day',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 140,
+            child: CustomPaint(
+              painter: _SpendLinePainter(
+                daily: daily,
+                days: days,
+                perDay: days == 0 ? 0 : planCents ~/ days,
+                draw: draw,
+              ),
+            ),
           ),
-        ),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: DefaultTextStyle.merge(
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: AppColors.inkSoft),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [Text('$monthName 1'), Text('$monthName $days')],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _SpendLinePainter extends CustomPainter {
-  const _SpendLinePainter({
-    required this.byDay,
+  _SpendLinePainter({
+    required this.daily,
     required this.days,
-    required this.top,
-  });
+    required this.perDay,
+    this.draw,
+  }) : super(repaint: draw);
 
-  final List<int> byDay;
+  final List<int> daily;
   final int days;
-  final int top;
+
+  /// The expense plan spread evenly over the month. The chart is scaled so
+  /// this sits halfway up, and only a day over it reaches higher.
+  final int perDay;
+
+  final Animation<double>? draw;
+
+  static const _dotGap = 5.0;
+
+  /// Matches the date labels' margins, so each day sits above its date.
+  static const _inset = 24.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (byDay.isEmpty || top <= 0) return;
-    const stroke = 2.0;
+    final top = daily.fold(perDay * 2, (m, v) => v > m ? v : m);
+    if (daily.isEmpty || top <= 0) return;
+    const pad = 6.0;
+    if (perDay > 0) {
+      final y = pad + (size.height - pad * 2) * (1 - perDay / top);
+      final dash = Paint()
+        ..color = AppColors.inkMuted.withValues(alpha: 0.5)
+        ..strokeWidth = 1;
+      for (var x = 0.0; x < size.width; x += 8) {
+        canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
+      }
+    }
     final span = days > 1 ? days - 1 : 1;
     Offset at(int i) => Offset(
-      size.width * i / span,
-      stroke + (size.height - stroke * 2) * (1 - byDay[i] / top),
+      _inset + (size.width - _inset * 2) * i / span,
+      pad + (size.height - pad * 2) * (1 - daily[i] / top),
     );
     final line = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var i = 1; i < byDay.length; i++) {
+    for (var i = 1; i < daily.length; i++) {
       line.lineTo(at(i).dx, at(i).dy);
     }
-    final end = at(byDay.length - 1).dx;
+    final last = at(daily.length - 1);
     final area = Path.from(line)
-      ..lineTo(end, size.height)
-      ..lineTo(0, size.height)
+      ..lineTo(last.dx, size.height)
+      ..lineTo(_inset, size.height)
       ..close();
+    var shown = line;
+    var tip = last;
+    final d = draw?.value ?? 1;
+    if (d < 1) {
+      final metric = line.computeMetrics().firstOrNull;
+      if (metric == null) return;
+      final length = metric.length * d;
+      shown = metric.extractPath(0, length);
+      tip = metric.getTangentForOffset(length)?.position ?? Offset.zero;
+    }
+    final color = NightColors.lightBright;
+
     canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, 0, tip.dx, size.height))
+      ..clipPath(area);
+    canvas.drawPoints(
+      ui.PointMode.points,
+      [
+        for (var x = _dotGap / 2; x < tip.dx; x += _dotGap)
+          for (var y = _dotGap / 2; y < size.height; y += _dotGap) Offset(x, y),
+      ],
+      Paint()
+        ..color = color.withValues(alpha: 0.7)
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas
+      ..restore()
       ..drawPath(
-        area,
+        shown,
         Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              NightColors.line.withValues(alpha: 0.45),
-              NightColors.line.withValues(alpha: 0),
-            ],
-          ).createShader(Offset.zero & size),
-      )
-      ..drawPath(
-        line,
-        Paint()
-          ..color = NightColors.line
+          ..color = color
           ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
+          ..strokeWidth = 1.5
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round,
-      );
+      )
+      ..drawCircle(tip, 4, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(_SpendLinePainter oldDelegate) =>
-      oldDelegate.byDay != byDay ||
+      oldDelegate.daily != daily ||
       oldDelegate.days != days ||
-      oldDelegate.top != top;
+      oldDelegate.perDay != perDay ||
+      oldDelegate.draw != draw;
 }
