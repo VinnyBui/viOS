@@ -1,34 +1,29 @@
 ---
 name: viOS
-description: A personal life tracker on night screens. Near-black indigo under a coloured glow for anything that holds data, a white sheet for login.
+description: A personal life tracker on night screens. Black with cobalt as the one colourful surface for anything that holds data, full cobalt for login.
 colors:
-  night-ground: "#120C26"
-  night-card: "#1E1640"
-  night-rule: "#2C2152"
-  night-note: "#C9B8FF"
-  glow-violet: "#8A5CF6"
-  glow-blue: "#3B6BEB"
-  glow-pink: "#D46BCF"
-  glow-deep: "#5B3FD9"
-  chart-savings: "#3987E5"
-  chart-bills: "#C98500"
+  night-ground: "#111111"
+  night-card: "#1C1C1C"
+  night-rule: "#2C2C2C"
+  night-note: "#D5DDF2"
+  cobalt: "#00216A"
+  light-bright: "#1A5BD6"
+  light-deep: "#00429E"
+  spend-line: "#9DB8F5"
+  tile-azure: "#3E7BF0"
+  tile-periwinkle: "#5679C2"
+  tile-steel: "#2A6AA8"
+  tile-iris: "#5B5FC7"
+  tile-slate: "#53709A"
+  chart-savings: "#1F8FB5"
+  chart-bills: "#D9622B"
   chart-debt: "#D55181"
-  ink: "#F4F1FF"
-  ink-soft: "#B9B2D6"
-  ink-muted: "#9A91C2"
-  outline: "#7A6EB5"
-  gold: "#F2C66D"
+  ink: "#F6F2E8"
+  ink-soft: "#C2C2C2"
+  ink-muted: "#9C9C9C"
+  outline: "#7FA2E0"
   seal: "#FF97A0"
   teal: "#7FD6C9"
-  indigo: "#231942"
-  sheet: "#FFFFFF"
-  sheet-ground: "#E9ECF4"
-  sheet-rule: "#DDE1EC"
-  sheet-outline: "#8C86A8"
-  sheet-ink-soft: "#5E5880"
-  sheet-ink-muted: "#66617F"
-  sheet-seal: "#B92D37"
-  sheet-teal: "#1B6F63"
 typography:
   display-total:
     fontFamily: "Geist"
@@ -192,59 +187,65 @@ components:
 
 ## Overview
 
-**Creative North Star: "Night, with a glow"**
+**Creative North Star: "Black, with cobalt"**
 
-viOS is one person's tracker for money first, then gym, runs and the rest of the day. Every screen that holds data is a **night screen**: near-black indigo with a soft violet, blue and pink glow across the very top, the one colourful moment on the page. Content sits on it as quiet cards and hairline-ruled rows. **Login** is the one exception: a plain white sheet. The owner picked the night direction on 24 Oct 2026, inspired by Partiful's home and Klarna's payments screen; it replaced an earlier indigo-and-paper idea.
+viOS is one person's tracker for money first, then gym, runs and the rest of the day. Every screen that holds data is a **night screen**: black, with cobalt as the one colourful surface, either a cobalt card or a cobalt field across the top. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is the one exception: cobalt from edge to edge. The night layout was picked on 24 Oct 2026 (Partiful's home, Klarna's payments screen); the cobalt palette replaced the violet glow on 5 Nov 2026 (mocks on the "viOS Cobalt palette" canvas).
 
-The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: ink and lavender greys do most of the work, teal means income or good news, seal red means over-limit or error, and the glow and chart colours are identity, never signals.
+The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: paper white and neutral greys do most of the work, teal means income or good news, seal red means over-limit or error, and cobalt, tile and chart colours are identity, never signals.
 
-Density is phone-first and thumb-led: 24px side margins, the main action bottom right or in the bottom third, the headline number left open above. Depth is tonal, never shadowed.
+Density is phone-first and thumb-led: 24px side margins, the main action bottom right or in the bottom third, the headline number left open above. Depth is tonal and textured, never shadowed.
 
 **Key characteristics:**
-- Night screens (`AppTheme.night()`) for anything with data; a white sheet (`AppTheme.paper()`) for login. Applied per route in `app_router.dart`. Neither follows the system light/dark setting.
+- Night screens (`AppTheme.night()`) for anything with data; full cobalt (`AppTheme.cobalt()`) for login. Applied per route in `app_router.dart`. Neither follows the system light/dark setting.
 - A big number up top, one plain-language line under it, then cards and rows.
 - Serif for titles, sans for reading and every figure; tabular digits.
-- One primary action per screen, in ink (light) on night.
+- One primary action per screen, in paper white on night.
 - Two shapes: 14px rounded corners for cards, buttons and sheets; full pills for the month and tool pills.
 - Short, strong ease-out motion that drops movement (keeps fades) under reduced motion.
 
 ## Colors
 
-A cool blue-violet family on near-black, two signals, and a separate set of identity colours.
+Black and neutral greys, one brand blue, two signals, and a separate set of identity colours. Only colours the screens use are listed.
 
 ### Night (every data screen)
-- **Night Ground** (`night-ground` #120C26): the scaffold.
-- **Night Card** (`night-card` #1E1640): cards, tiles, pills, sheets, fields, menu rows; anything lifted off the ground.
-- **Night Rule** (`night-rule` #2C2152): hairlines between rows, progress tracks, the lifted "All transactions" card, the unassigned donut slice.
-- **Night Note** (`night-note` #C9B8FF): the one plain-language line under a headline number.
-- **Ink** (`ink` #F4F1FF): text, titles, icons, and the primary action's fill (with a `night-ground` label). Headline numbers on the glow use pure white.
-- **Soft Ink** (`ink-soft` #B9B2D6): subtitles, small text, idle icons, chevrons.
-- **Muted Ink** (`ink-muted` #9A91C2): hints and disabled text only.
-- **Outline** (`outline` #7A6EB5): resting field underlines and outlined-button borders.
+- **Night Ground** (`night-ground` #111111): the scaffold.
+- **Night Card** (`night-card` #1C1C1C): cards, tiles, pills, sheets, fields, menu rows; anything lifted off the ground.
+- **Night Rule** (`night-rule` #2C2C2C): hairlines between rows, progress tracks, the lifted "All transactions" card, the unassigned donut slice.
+- **Night Note** (`night-note` #D5DDF2): the one plain-language line under a headline number.
+- **Ink** (`ink` #F6F2E8, paper white): the one white. Text, titles, headline numbers, icons, and the primary action's fill (with a `night-ground` label).
+- **Soft Ink** (`ink-soft` #C2C2C2): subtitles, small text, idle icons, chevrons.
+- **Muted Ink** (`ink-muted` #9C9C9C): hints and disabled text only, so "off" reads as off.
+- **Outline** (`outline` #7FA2E0): resting field underlines, outlined-button borders, the text cursor and selection.
 
-### The glow
-Violet `#8A5CF6`, blue `#3B6BEB`, pink `#D46BCF` and deep violet `#5B3FD9`, drawn as radial gradients behind the status bar and melting into the ground by about 300px (`GlowBackdrop`). It stays put while content scrolls over it.
+### Cobalt
+- **Cobalt** (`cobalt` #00216A): the brand colour and the one colourful surface on a night screen. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
+- **The drifting light:** two soft lights, `light-bright` #1A5BD6 and `light-deep` #00429E, drift slowly across cobalt, out and back over `Motion.drift` (16s), with a faint fixed grain on top. They hold still under reduced motion.
+- **Cobalt card** (`CobaltCard`, "G1"): the hero block on Home and the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
+- **Cobalt field** (`CobaltField`, "G2"): cobalt behind the top of Budget, Entry and every Split screen, melting into the ground by about 400px. It stays put while content scrolls over it.
+- **Spend line** (`spend-line` #9DB8F5): the line on Home's cobalt card.
 
 ### Signals
-- **Teal** (`teal` #7FD6C9): income, positive change, and "on" states (switches, checkboxes, today's date).
+- **Teal** (`teal` #7FD6C9): income, positive change, and "on" states (switches, checkboxes).
 - **Seal Red** (`seal` #FF97A0): over-limit and errors only. Over-budget totals, error text, the inline error row.
-- **Gold** (`gold` #F2C66D): an accent only. The text cursor, selection handles and the 30% selection wash. Never a button fill.
 
 ### Identity colours
-- **Category tiles** (home): expense categories take the glow colours in order (violet, pink, blue, deep, then outline lavender); income uses dark teal `#1B6F63`; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
-- **Chart colours** (`ChartColors`, budget only): savings `#3987E5`, bills `#C98500`, expenses violet `#8A5CF6`, debt `#D55181`; unassigned `night-rule`; empty track `night-card`. Picked with the dataviz validator so neighbouring slices stay apart for colour-blind eyes on `night-ground`. A group's categories are lighter shades of its colour.
+- **Category tiles** (home): expense categories take the tile blues in order (azure #3E7BF0, periwinkle #5679C2, steel #2A6AA8, iris #5B5FC7, slate #53709A), each ≥3:1 under an ink icon; income uses dark teal `#1B6F63`; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
+- **Chart colours** (`ChartColors`, budget only): savings cyan `#1F8FB5`, bills orange `#D9622B`, expenses azure `#3E7BF0`, debt rose `#D55181`; unassigned `night-rule`; empty track `night-card`. A group's categories are lighter shades of its colour.
+- **Faces** (Split): the owner is ink; the rest take azure, steel, bills orange and iris in turn, each with the label colour that stays readable on it.
 
-### Login sheet
-The paper theme, used only by login: white sheet (`sheet`), the brand indigo (`indigo` #231942) as ink, the Sign in button and the tile, soft and muted ink (`sheet-ink-soft` #5E5880, `sheet-ink-muted` #66617F), and darker signals so they read on white (`sheet-seal` #B92D37, `sheet-teal` #1B6F63).
+### Login
+The cobalt theme (`AppTheme.cobalt()`), used only by login: cobalt from edge to edge with the drifting lights and grain (`CobaltField`, no fade), paper-white ink and button with a cobalt label, soft ink for the tagline and field labels, outline blue for the field underlines, seal red for errors. No second colour: the screen is cobalt, paper white and a little blue.
 
 Night is also the app's default theme, so new screens (settings included) start as night screens unless decided otherwise.
 
 ### Named rules
-**The One Action Rule.** One primary action per screen: the ink FAB or a full-width ink button on night (indigo on the login sheet). Everything else is a pill, an outlined or text button, or a row.
+**The One Action Rule.** One primary action per screen: the paper-white FAB or a full-width paper-white button on night (also on login, with a cobalt label). Everything else is a pill, an outlined or text button, or a row.
 
-**The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (tiles, glow, chart) never stand in for them.
+**The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (cobalt, tiles, chart) never stand in for them.
 
-**The Gold Rule.** Gold is the cursor and selection, nothing else.
+**The One Cobalt Rule.** One cobalt surface per screen: a card or a field, never both.
+
+**The One White Rule.** Paper white is the only white. No pure #FFFFFF on night screens.
 
 ## Typography
 
@@ -277,7 +278,7 @@ Never truncate an amount: shrink it to fit, or move it under its label at large 
 
 ## Elevation & depth
 
-Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-ground`, and rows are divided by 1px `night-rule` hairlines. Menus and sheets dim what's behind them with a 60% `night-ground` scrim. Snackbars invert to ink on ground.
+Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-ground`, and rows are divided by 1px `night-rule` hairlines. Cobalt surfaces add the only texture: the drifting light, grain and a top hairline of light. Menus and sheets dim what's behind them with a 60% `night-ground` scrim. Snackbars invert to ink on ground.
 
 ## Shapes
 
@@ -294,11 +295,11 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 - **FAB:** 56px, ink fill with a ground-coloured +, bottom right. It's the screen's one primary action.
 
 ### Pills
-- **Month pill:** a dark wash (`night-ground` at 35%) so ink keeps its contrast on the glow; `label-large` 600.
+- **Month pill:** `night-card`; `label-large` 600.
 - **Tool pills:** `night-card`, 48px tall, an 18px ink icon and a `label-large` 600 label. Home's Analytics.
 
 ### Fields
-A `night-card` fill (white on the login sheet) with 14px top corners and an underline: label in soft ink, focused underline 2px ink, gold cursor. Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
+A `night-card` fill (none on login, where the field sits straight on cobalt) with 14px top corners and an underline: label in soft ink, focused underline 2px ink, outline-blue cursor. Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
 
 ### Rows
 Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `title-medium` amount on the right, a soft-ink chevron when the row opens something. Divided by `night-rule` hairlines.
@@ -313,7 +314,7 @@ No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the
 A Material navigation bar along the bottom of finance: **Home · Budget · Split** (Analytics joins later). `night-ground` with a 1px `night-rule` line on top; the open tab's icon sits in a `night-rule` pill with a white `label-medium` 700 label, the others soft ink. Each tab keeps its place while another is open; tapping the open tab goes back to its start; system back on Budget or Split goes Home first. New entry, Entry and the steps of a split open full screen over the bar. "Finance ▾" (`ModuleTitle`) heads Home and Split.
 
 ### Home (finance, shipped Oct 2026)
-Klarna layout, top to bottom: the top bar; "Left to spend" (or "Over budget"); the big total in `display-total` (seal red when negative); one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track."); the Analytics pill; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
+Klarna layout, top to bottom: the top bar; a cobalt card (picked as "G1" on 5 Nov 2026) holding "Left to spend" (or "Over budget"), the big total in `display-total` (seal red when negative), one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track.") and the **spend line**: what's gone to expenses so far this month, a rising line with a soft fill, scaled to the expense plan, the days still to come left empty on the right; screen readers hear "$577.46 spent of $770.00 planned so far". Then the Analytics pill; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
 - **Past the plan:** bills that go past their plan read "$X over" in seal red with a seal-red bar; savings, debt and income that go past it read "$X extra" in teal, because paying or saving more is good news. Income's progress line and bar are always teal.
 - **Group filter:** tapping a group card titles Recent with the group ("Bills · $522.99 paid this month · 1 still due") and lists what's still due first: an outlined tile in the group colour, "Not paid yet" (or "$X of $Y paid"), and "$X due" in soft ink. Paid entries follow. The + then starts on the first one still due.
 - **The +** logs a new entry. (Holding it for Split a bill was retired when Split became a tab, Oct 2026.)
@@ -329,7 +330,7 @@ Picked as "Budget C" on 25 Oct 2026. It's the Budget tab: the overview has no ba
 - **Leaving with unsaved edits** (back or another month) asks "Discard 3 changes?": the one confirmation in the app, because it's the one place work can be lost.
 
 ### New entry (shipped Oct 2026)
-Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad.
+Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad. The category card is the screen's cobalt card ("G1", 5 Nov 2026), its Change pill in `light-deep`.
 
 ### Entry (Oct 2026)
 Picked as "Edit D2" on 25 Oct 2026; opened by double-tapping a Home row. A night screen: back arrow left, seal-red trash right (the one red icon, because it deletes). Centred down the page: the category's 56px tile (14px), the location in `body-large` 500 (left out when there is none, so the category never shows twice), the amount in `display-total` white with a pencil to its right that never pushes it off centre (its space is kept while the pencil hides during editing; the amount shrinks rather than truncate), then the category as a pill (`night-rule`, 28px round tile, name, chevron) that opens every category in a sheet. Below, one `night-card` of hairline rows: Date, Location, Note, each with a soft icon, label left and value right (the value moves under the label at large text; empty values read "Add a location" in muted ink). Every change saves as it's made, with "Changes save as you make them" in soft `body-small` at the foot; a save that fails puts the old value back and shows a seal-red error line that opens in `Motion.fast`. An empty amount goes back with "Enter an amount like 18.40, up to $99,999.99." No confirmation for delete: Home's Undo covers it.
@@ -340,8 +341,8 @@ Picked as "Split B" on 26 Oct 2026. Bill math only: nothing is saved but the own
 - **Groups (Nov 2026):** Picked as "Route A". A group leads with the owner's net amount and who pays whom; tap a row for that person's bills. Add a bill is the one action while it's open, with Mark settled as a text button under it; once settled, Share totals takes that place. A group with no bills shows no amount, just "No bills yet." "4 bills" opens the list, each bill saying what it did to the owner (teal "you lent", ink "you owe"); a bill's sheet has Edit bill and Delete bill (with Undo). Add a bill asks who's on it and who paid, then skips Who's splitting? Settled groups sit under the Settled tab, read-only, until Reopen group. A ⋮ menu across from back holds Share totals (once there are bills), Edit and Delete (seal red), on open groups only. New group and Edit group are one form: the name is a labelled field, then people as face rows (Me first, an ✕ on each while there's more than one). Someone on a bill can't be removed until they're off it. Delete in the menu asks first in a bottom sheet (a seal-red Delete group, Cancel under it). Open groups on the Split tab swipe as Home's rows do: right to edit, left to delete with Undo, the delete itself waiting until Undo has passed; settled ones don't swipe. "You owe" stays ink: seal red is for over-limit and errors.
 - **Steps** (`SplitPage`): back on the left, a short live status on the right ("Reading the receipt…", or the total), a `headline-medium` title and a `night-note` line that scroll with the content, and the step's button pinned at the bottom (`SplitFooter`, never more than 45% of the screen; past that it scrolls).
 - **Who's splitting?** A count from 2 to 30 with 56px − and + buttons, then a name per person on fields with their face. Me is first and fixed. Blank names read Person 2, Person 3…
-- **While a receipt is read** (picked as "Wait B, with A behind it" on 26 Oct 2026): Who's splitting? keeps you busy, with "Add who's here while it reads" over a Next that fills with a soft ink wash toward nine tenths over `Motion.scanEstimate` and reads "Reading the receipt…"; when the read lands it becomes "Next: check the 6 items" and the status says "6 items read". Going ahead early shows the read happening: a small ink receipt with a violet line moving over it (`Motion.scanLine`), "Reading your receipt", a seconds count from 2s, placeholder rows and **Type it in instead**. The items then fade in one after another (`Motion.stagger`). Reduced motion keeps the line and bar still.
-- **Faces:** 40px circles with the shortest initials that tell people apart (Anna An, Alex Al, Dan and Dave Dan and Dav, up to three letters; when those match, the first letter of each word, so Vic T and Vic B are VT and VB; a blank name shows its number; Chris and Christine fall back to C2, C3). Me is ink; the rest take pink, blue, bills amber and deep violet in turn, each with the label colour that stays readable on it. Off, a face is a `night-card` circle with soft-ink initials.
+- **While a receipt is read** (picked as "Wait B, with A behind it" on 26 Oct 2026): Who's splitting? keeps you busy, with "Add who's here while it reads" over a Next that fills with a soft ink wash toward nine tenths over `Motion.scanEstimate` and reads "Reading the receipt…"; when the read lands it becomes "Next: check the 6 items" and the status says "6 items read". Going ahead early shows the read happening: a small ink receipt with an azure line moving over it (`Motion.scanLine`), "Reading your receipt", a seconds count from 2s, placeholder rows and **Type it in instead**. The items then fade in one after another (`Motion.stagger`). Reduced motion keeps the line and bar still.
+- **Faces:** 40px circles with the shortest initials that tell people apart (Anna An, Alex Al, Dan and Dave Dan and Dav, up to three letters; when those match, the first letter of each word, so Vic T and Vic B are VT and VB; a blank name shows its number; Chris and Christine fall back to C2, C3). Me is ink; the rest take azure, steel, bills orange and iris in turn, each with the label colour that stays readable on it. Off, a face is a `night-card` circle with soft-ink initials.
 - **Check the scan / type it in:** the items as hairline rows that sink and darken when pressed like transaction rows (tap to change or remove in a sheet; swipe left to remove, with Undo), "Add another item", then subtotal, tax (tap to change), the tip and the total. A scan takes printed discounts off the items it read and says how much came off. After a scan, a teal line says the items and tax match the receipt, or a seal-red line says by how much they don't. With no items, the first one is typed straight on the screen. A scan that fails says why in seal red and lands here.
 - **Who had what:** each item with a row of faces. Tap a face, or press one and slide sideways: every face passed takes the first one's new state (a selection click each). Shared items say "$4.25 each". Everyone's running total sits above the button; with items left the button stays tappable in `night-rule` ("1 item left · Fries") and jumps to the first one, lighting it in `night-card` for a moment. From 7 people a row shows the faces already on it and a "Who?" pill that opens a sheet of named chips two across, which slide any way.
 - **Who owes what:** the total owed in `display-total`, a `night-note` line on the bill, then a card of people (the owner last as "Your share"): face, name, "2 items · tax $1.32 · tip $1.15", amount; tap to open their items. **Share totals** sends a picture of the split (drawn off screen at a fixed text size, 3×) through the Android share sheet with the totals as text too; **Add my $X to expenses** opens New entry filled in (amount, the place as location, "My share of $X, split N ways"), and saving goes Home.
@@ -357,19 +358,19 @@ Picked as "Split B" on 26 Oct 2026. Bill math only: nothing is saved but the own
 No spinners for a screen's data; spinners stay only inside a saving button. While data loads, the screen shows a **skeleton**: `night-card` blocks where each piece will land, sized from the same text roles and the same paddings, so nothing jumps when the data arrives. Bars have fixed widths that grow with the font-size setting like text does, capped at the space they have, so they don't stretch on a wide or unfolded screen. Retrying after a load error shows the skeleton again, so the tap visibly does something. If a skeleton is still up after 5 seconds (`Motion.stillLoading`), a snackbar says "Still loading. Check your connection." with **Try again**; it stays until the data lands or you tap it, and a retry starts the 5 seconds over. Blocks inside a card are `night-rule` on a `night-card` shell. Anything that doesn't need the data stays live: the top bar on Home and Budget, and on New entry the amount and keypad (only the category card waits; Save stays off until it's there). One soft `ink` band (18% at its peak, 220px wide) sweeps across every block at once (`Skeleton`, `Motion.shimmer`); under reduced motion the blocks fade between 100% and 50% instead (`Motion.pulse`). Screen readers hear one line ("Loading this month") instead of the blocks. The skeleton fades out in `Motion.exit` while the content fades in over `Motion.fast`. Picked as "Load B" on 25 Oct 2026.
 
 ### Login
-A white sheet in the paper theme with dark status-bar icons. From the top: a 56px indigo tile (14px) with a white forward arrow (decorative); the 88px wordmark; a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the indigo Sign in button with its label left and an arrow right.
+Picked as "Login C2" on 5 Nov 2026. Light status-bar icons on full cobalt. From the top: a 56px gap where a mark used to sit (it keeps the wordmark where it was; the owner dropped the mark), the 88px wordmark in paper white, a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the paper-white Sign in button with a cobalt label left and an arrow right.
 
-### App icon (shipped Oct 2026)
-A Playfair Display ExtraBold Italic "v" in `ink` on plain brand `indigo`, no glow. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, colour background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
+### App icon (cobalt, Nov 2026)
+A Playfair Display ExtraBold Italic "v" in paper white on cobalt with two soft lights (`light-bright` top left, `light-deep` bottom right), as on the cobalt cards. Picked as "Icon B" on 5 Nov 2026; the lights hold still in the icon. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, vector gradient background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
 
 ### Motion
-Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger; for a section opening in place (the Icon row), 350ms disclosure the same both ways with a 100ms row stagger, slower than the rest by the owner's choice; for loading skeletons only, 1800ms shimmer (the band crosses at a steady speed in the first 80%, then rests; easing it makes it dash across the middle and read as still) and 1200ms pulse. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
+Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger; 16s drift for the lights on cobalt (out and back, ease-in-out, ambient, held still under reduced motion); for a section opening in place (the Icon row), 350ms disclosure the same both ways with a 100ms row stagger, slower than the rest by the owner's choice; for loading skeletons only, 1800ms shimmer (the band crosses at a steady speed in the first 80%, then rests; easing it makes it dash across the middle and read as still) and 1200ms pulse. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
 
 ## Do's and don'ts
 
 ### Do
-- **Do** put every data screen on night (`AppTheme.night()`), with the glow behind the top.
-- **Do** give each screen one primary action in ink; make everything else a pill, row, outlined or text button.
+- **Do** put every data screen on night (`AppTheme.night()`), with one cobalt surface: a card or the field.
+- **Do** give each screen one primary action in paper white; make everything else a pill, row, outlined or text button.
 - **Do** set titles in Playfair Display and every figure in Geist with tabular digits.
 - **Do** use theme text roles, never fixed sizes, and check 320dp at 200% text.
 - **Do** shrink or move amounts rather than truncate them.
@@ -379,6 +380,7 @@ Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering a
 ### Don't
 - **Don't** add shadows, elevated grey cards or a light/dark switch.
 - **Don't** use teal or seal red for decoration, or identity colours for meaning.
-- **Don't** fill buttons with gold.
+- **Don't** use cobalt for text, icons or outlines; it's a fill only.
+- **Don't** use pure white; paper white is the one white.
 - **Don't** add a third shape beside 14px corners and pills.
 - **Don't** set numbers in the serif.

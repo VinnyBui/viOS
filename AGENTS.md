@@ -20,7 +20,7 @@ viOS is a personal Android app for one user (the owner). Finance tracker first, 
 ```
 lib/
   main.dart                Supabase init, ProviderScope
-  app.dart                 MaterialApp.router (indigo theme; paper per route)
+  app.dart                 MaterialApp.router (night and cobalt themes per route)
   core/
     env.dart               compile-time config from env/dev.json
     router/app_router.dart routes + authRedirect (pure, unit-tested)
@@ -61,7 +61,7 @@ flutter run -t dev/break_ui_login.dart              # login worst-case harness
 - Schema changes go in `supabase/migrations/` as SQL (`supabase migration new <name>`). Never hand-edit the schema in the dashboard.
 
 ### UI
-- Follow `DESIGN.md`. In short: screens that hold data (finance, later gym and runs) are night screens, near-black indigo under a coloured glow, with `AppTheme.night()`; login is a plain white sheet with `AppTheme.paper()`. Both are applied per route in `app_router.dart`. Playfair Display for titles, Geist for everything else and every number. One primary action per screen, in ink on night. Gold is only the cursor and selection. Seal red for errors and over-limit, teal for income and positive change.
+- Follow `DESIGN.md`. In short: screens that hold data (finance, later gym and runs) are night screens, black with one cobalt surface (a `CobaltCard` or the `CobaltField`), with `AppTheme.night()`; login is full cobalt with `AppTheme.cobalt()`. Both are applied per route in `app_router.dart`. Playfair Display for titles, Geist for everything else and every number. One primary action per screen, in paper white on night. Paper white is the only white; cobalt is a fill, never text. Seal red for errors and over-limit, teal for income and positive change.
 - Use `Theme.of(context)` colours (or `NightColors` / `ChartColors` / `AppColors`), the `TextTheme` roles and `Motion` tokens. No raw hex, ad-hoc font sizes or one-off durations in screens.
 - Amounts use the bundled fonts' tabular digits; never truncate numbers.
 - Respect reduced motion (`Motion.reduced(context)`): keep fades, drop movement.
