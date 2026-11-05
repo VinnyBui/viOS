@@ -590,7 +590,6 @@ class _CardRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Card(
-              background: NightColors.rule,
               tile: AppColors.ink,
               icon: Icons.format_list_bulleted,
               iconColor: NightColors.ground,
@@ -634,7 +633,6 @@ class _CardRow extends StatelessWidget {
     final over = left < 0;
     final filter = CategoryFilter(c.id);
     return _Card(
-      background: NightColors.card,
       tile: colors.of(c),
       icon: categoryIcon(c.icon),
       iconColor: AppColors.ink,
@@ -662,7 +660,6 @@ class _CardRow extends StatelessWidget {
     final overspent = past > 0 && g == BudgetGroup.bills;
     final filter = GroupFilter(g);
     return _Card(
-      background: NightColors.card,
       tile: groupColor(g),
       icon: _groupIcon(g),
       iconColor: AppColors.ink,
@@ -694,7 +691,6 @@ class _CardRow extends StatelessWidget {
 
 class _Card extends StatelessWidget {
   const _Card({
-    required this.background,
     required this.tile,
     required this.icon,
     required this.iconColor,
@@ -709,7 +705,7 @@ class _Card extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  final Color background, tile, iconColor;
+  final Color tile, iconColor;
   final IconData icon;
   final String name;
 
@@ -739,7 +735,7 @@ class _Card extends StatelessWidget {
               width: 148,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: background,
+                color: selected ? NightColors.rule : NightColors.card,
                 borderRadius: BorderRadius.circular(14),
               ),
               // Drawn over the card so selecting never shifts its content.
