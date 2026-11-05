@@ -37,6 +37,9 @@ abstract final class Motion {
   /// enough to read as ambient, never as something to look at.
   static const drift = Duration(seconds: 16);
 
+  /// Home settling in once per app launch.
+  static const settle = Duration(milliseconds: 1600);
+
   /// About how long a receipt takes to read. The waiting bar fills toward
   /// nine tenths over this, so it never claims to be done before it is.
   static const scanEstimate = Duration(seconds: 10);
