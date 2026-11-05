@@ -989,7 +989,7 @@ class _AmountOrPercent extends StatelessWidget {
                     label,
                     textAlign: TextAlign.center,
                     style: style?.copyWith(
-                      color: on ? Colors.white : AppColors.inkSoft,
+                      color: on ? AppColors.ink : AppColors.inkSoft,
                     ),
                   ),
                 ),
@@ -1218,9 +1218,9 @@ class _Paper extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      NightColors.violet.withValues(alpha: 0),
-                      NightColors.violet.withValues(alpha: 0.55),
-                      NightColors.violet,
+                      NightColors.azure.withValues(alpha: 0),
+                      NightColors.azure.withValues(alpha: 0.55),
+                      NightColors.azure,
                     ],
                     stops: const [0, 0.8, 1],
                   ),

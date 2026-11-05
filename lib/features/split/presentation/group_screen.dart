@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../finance/data/finance_providers.dart';
 import '../../finance/domain/money.dart';
 import '../data/split_group_providers.dart';
@@ -226,7 +226,7 @@ class _GroupState extends ConsumerState<_Group> {
                     child: Text(
                       formatMoney(balance.abs()),
                       style: theme.textTheme.displayLarge?.copyWith(
-                        color: Colors.white,
+                        color: AppColors.ink,
                       ),
                     ),
                   ),
@@ -473,7 +473,7 @@ void _showPerson(BuildContext context, SplitGroup group, String id) {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   formatMoney(owed.fold(0, (a, t) => a + t.cents)),
-                  style: text.displayLarge?.copyWith(color: Colors.white),
+                  style: text.displayLarge?.copyWith(color: AppColors.ink),
                 ),
               ),
               const SizedBox(height: 8),
@@ -534,7 +534,7 @@ class _GroupShareCard extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: GlowBackdrop(height: 220),
+                child: CobaltField(height: 220, drift: false),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
@@ -543,7 +543,9 @@ class _GroupShareCard extends StatelessWidget {
                   children: [
                     Text(
                       group.name,
-                      style: text.headlineMedium?.copyWith(color: Colors.white),
+                      style: text.headlineMedium?.copyWith(
+                        color: AppColors.ink,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -581,7 +583,7 @@ class _GroupShareCard extends StatelessWidget {
                               style: text.titleLarge?.copyWith(
                                 fontFamily: AppFonts.sans,
                                 fontFeatures: AppFonts.tabular,
-                                color: Colors.white,
+                                color: AppColors.ink,
                               ),
                             ),
                           ],

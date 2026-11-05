@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../finance/domain/money.dart';
 import '../domain/split_draft.dart';
 import 'split_widgets.dart';
@@ -74,7 +74,7 @@ class SplitShareCard extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: GlowBackdrop(height: 220),
+                child: CobaltField(height: 220, drift: false),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
@@ -83,7 +83,9 @@ class SplitShareCard extends StatelessWidget {
                   children: [
                     Text(
                       place.isEmpty ? 'Split' : place,
-                      style: text.headlineMedium?.copyWith(color: Colors.white),
+                      style: text.headlineMedium?.copyWith(
+                        color: AppColors.ink,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -139,7 +141,7 @@ class SplitShareCard extends StatelessWidget {
                                 fontFeatures: AppFonts.tabular,
                                 color: line.person == 0
                                     ? AppColors.inkSoft
-                                    : Colors.white,
+                                    : AppColors.ink,
                               ),
                             ),
                           ],

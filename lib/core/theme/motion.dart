@@ -33,6 +33,10 @@ abstract final class Motion {
   /// One pass of the line moving over a receipt being read.
   static const scanLine = Duration(milliseconds: 1600);
 
+  /// One sweep of the lights drifting across cobalt, out and back. Slow
+  /// enough to read as ambient, never as something to look at.
+  static const drift = Duration(seconds: 16);
+
   /// About how long a receipt takes to read. The waiting bar fills toward
   /// nine tenths over this, so it never claims to be done before it is.
   static const scanEstimate = Duration(seconds: 10);
@@ -47,6 +51,10 @@ abstract final class Motion {
   /// How long a row stays highlighted after jumping to it: long enough to
   /// find it. Not an animation.
   static const flash = Duration(milliseconds: 1200);
+
+  /// Whether ambient loops (the drifting light) run at all. They never
+  /// finish, so tests turn this off to let screens settle.
+  static bool ambient = true;
 
   /// True when the OS asks for reduced motion: keep fades, drop movement.
   static bool reduced(BuildContext context) =>

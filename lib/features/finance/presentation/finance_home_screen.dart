@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -148,67 +148,59 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
         floatingActionButton: canAdd
             ? _AddButton(onTap: () => _addEntry(entryCategory))
             : null,
-        // The glow stays put behind the status bar; content scrolls over it
-        // and is clipped below the bar so it never runs under the clock.
-        body: Stack(
-          children: [
-            const Positioned(top: 0, left: 0, right: 0, child: GlowBackdrop()),
-            SafeArea(
-              bottom: false,
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _TopBar(month: month),
-                    AnimatedSwitcher(
-                      duration: Motion.fast,
-                      // The skeleton clears faster than the month fades
-                      // in, so blocks never sit over the real text.
-                      reverseDuration: Motion.exit,
-                      switchInCurve: Motion.easeOut,
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.topCenter,
-                        children: [...previous, ?current],
-                      ),
-                      child: switch (data) {
-                        AsyncValue(:final value?) => _MonthBody(
-                          key: const ValueKey('month'),
-                          month: value.without(_hidden),
-                          today: today,
-                          recentCount: _recentCount,
-                          filter: filter,
-                          onFilter: ref
-                              .read(homeFilterProvider.notifier)
-                              .choose,
-                          onAnalytics: () => _comingSoon('Analytics'),
-                          onOpen: _open,
-                          onDelete: _delete,
-                        ),
-                        // A retry shows the skeleton, so the tap visibly
-                        // did something.
-                        AsyncValue(:final error?, isLoading: false) =>
-                          _ErrorBody(
-                            key: const ValueKey('error'),
-                            message: error is FinanceFailure
-                                ? error.message
-                                : "Couldn't load this month. Try again.",
-                            onRetry: () =>
-                                ref.invalidate(financeMonthProvider(month)),
-                          ),
-                        _ => _LoadingBody(
-                          key: const ValueKey('loading'),
-                          onRetry: () =>
-                              ref.invalidate(financeMonthProvider(month)),
-                        ),
-                      },
+        // Content is clipped below the status bar so it never runs under
+        // the clock.
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _TopBar(month: month),
+                AnimatedSwitcher(
+                  duration: Motion.fast,
+                  // The skeleton clears faster than the month fades
+                  // in, so blocks never sit over the real text.
+                  reverseDuration: Motion.exit,
+                  switchInCurve: Motion.easeOut,
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previous, ?current],
+                  ),
+                  child: switch (data) {
+                    AsyncValue(:final value?) => _MonthBody(
+                      key: const ValueKey('month'),
+                      month: value.without(_hidden),
+                      today: today,
+                      recentCount: _recentCount,
+                      filter: filter,
+                      onFilter: ref.read(homeFilterProvider.notifier).choose,
+                      onAnalytics: () => _comingSoon('Analytics'),
+                      onOpen: _open,
+                      onDelete: _delete,
                     ),
-                    // Clears the floating add button.
-                    const SizedBox(height: 96),
-                  ],
+                    // A retry shows the skeleton, so the tap visibly
+                    // did something.
+                    AsyncValue(:final error?, isLoading: false) => _ErrorBody(
+                      key: const ValueKey('error'),
+                      message: error is FinanceFailure
+                          ? error.message
+                          : "Couldn't load this month. Try again.",
+                      onRetry: () =>
+                          ref.invalidate(financeMonthProvider(month)),
+                    ),
+                    _ => _LoadingBody(
+                      key: const ValueKey('loading'),
+                      onRetry: () =>
+                          ref.invalidate(financeMonthProvider(month)),
+                    ),
+                  },
                 ),
-              ),
+                // Clears the floating add button.
+                const SizedBox(height: 96),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -307,10 +299,8 @@ class _TopBar extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(left: 8),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            // A dark wash, not a light one: the pill sits on the brightest
-            // part of the glow, and ink needs the contrast there.
             decoration: BoxDecoration(
-              color: NightColors.ground.withValues(alpha: 0.35),
+              color: NightColors.card,
               borderRadius: BorderRadius.circular(9999),
             ),
             child: Text(
@@ -382,32 +372,45 @@ class _MonthBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                left < 0 ? 'Over budget' : 'Left to spend',
-                style: theme.textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 4),
-              // Never truncate an amount: shrink it to fit instead.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formatMoney(left),
-                  style: theme.textTheme.displayLarge?.copyWith(
-                    color: left < 0 ? AppColors.seal : Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                monthSummary(month, today),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: NightColors.note,
-                  fontWeight: FontWeight.w500,
+              CobaltCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      left < 0 ? 'Over budget' : 'Left to spend',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    // Never truncate an amount: shrink it to fit instead.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formatMoney(left),
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          color: left < 0 ? AppColors.seal : AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      monthSummary(month, today),
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: NightColors.note,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _SpendLine(
+                      byDay: month.expensesByDay(today),
+                      days: month.length,
+                      planCents: month.expenseBudgetCents,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 20),
@@ -634,7 +637,7 @@ class _CardRow extends StatelessWidget {
       background: NightColors.card,
       tile: colors.of(c),
       icon: categoryIcon(c.icon),
-      iconColor: Colors.white,
+      iconColor: AppColors.ink,
       name: c.name,
       lines: [
         if (over)
@@ -662,7 +665,7 @@ class _CardRow extends StatelessWidget {
       background: NightColors.card,
       tile: groupColor(g),
       icon: _groupIcon(g),
-      iconColor: Colors.white,
+      iconColor: AppColors.ink,
       name: _groupName(g),
       lines: [
         (
@@ -883,7 +886,7 @@ class _TransactionRow extends StatelessWidget {
                           icon: c == null
                               ? Icons.help_outline
                               : categoryIcon(c.icon),
-                          iconColor: Colors.white,
+                          iconColor: AppColors.ink,
                           size: 40,
                         ),
                         const SizedBox(width: 12),
@@ -946,7 +949,7 @@ class _DueRow extends StatelessWidget {
             IconTile(
               color: color,
               icon: categoryIcon(c.icon),
-              iconColor: Colors.white,
+              iconColor: AppColors.ink,
               size: 40,
               outlined: true,
             ),
@@ -1052,16 +1055,51 @@ class _LoadingBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SkeletonText(style: text.bodyLarge, width: 96),
-                const SizedBox(height: 4),
-                SkeletonText(style: text.displayLarge, width: 208),
-                const SizedBox(height: 8),
-                SkeletonText(style: text.bodyLarge, width: 300),
-                SkeletonText(style: text.bodyLarge, width: 180),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: NightColors.card,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonText(
+                        style: text.bodyLarge,
+                        width: 96,
+                        color: NightColors.rule,
+                      ),
+                      const SizedBox(height: 4),
+                      SkeletonText(
+                        style: text.displayLarge,
+                        width: 208,
+                        color: NightColors.rule,
+                      ),
+                      const SizedBox(height: 8),
+                      SkeletonText(
+                        style: text.bodyLarge,
+                        width: 300,
+                        color: NightColors.rule,
+                      ),
+                      SkeletonText(
+                        style: text.bodyLarge,
+                        width: 180,
+                        color: NightColors.rule,
+                      ),
+                      const SizedBox(height: 16),
+                      const SkeletonBox(
+                        width: 300,
+                        height: 56,
+                        color: NightColors.rule,
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 20),
                 const SkeletonBox(width: 116, height: 48, radius: 9999),
               ],
@@ -1195,4 +1233,101 @@ class _ErrorBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The month's spending so far as a rising line across the hero card, scaled
+/// to the plan so it reads against what's set aside. Days still to come are
+/// left empty on the right.
+class _SpendLine extends StatelessWidget {
+  const _SpendLine({
+    required this.byDay,
+    required this.days,
+    required this.planCents,
+  });
+
+  /// What's gone to expenses by the end of each day so far.
+  final List<int> byDay;
+  final int days;
+  final int planCents;
+
+  @override
+  Widget build(BuildContext context) {
+    final spent = byDay.isEmpty ? 0 : byDay.last;
+    return Semantics(
+      label:
+          '${formatMoney(spent)} spent of ${formatMoney(planCents)} '
+          'planned so far',
+      child: SizedBox(
+        height: 56,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _SpendLinePainter(
+            byDay: byDay,
+            days: days,
+            top: byDay.fold(planCents, (m, v) => v > m ? v : m),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpendLinePainter extends CustomPainter {
+  const _SpendLinePainter({
+    required this.byDay,
+    required this.days,
+    required this.top,
+  });
+
+  final List<int> byDay;
+  final int days;
+  final int top;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (byDay.isEmpty || top <= 0) return;
+    const stroke = 2.0;
+    final span = days > 1 ? days - 1 : 1;
+    Offset at(int i) => Offset(
+      size.width * i / span,
+      stroke + (size.height - stroke * 2) * (1 - byDay[i] / top),
+    );
+    final line = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < byDay.length; i++) {
+      line.lineTo(at(i).dx, at(i).dy);
+    }
+    final end = at(byDay.length - 1).dx;
+    final area = Path.from(line)
+      ..lineTo(end, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas
+      ..drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              NightColors.line.withValues(alpha: 0.45),
+              NightColors.line.withValues(alpha: 0),
+            ],
+          ).createShader(Offset.zero & size),
+      )
+      ..drawPath(
+        line,
+        Paint()
+          ..color = NightColors.line
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_SpendLinePainter oldDelegate) =>
+      oldDelegate.byDay != byDay ||
+      oldDelegate.days != days ||
+      oldDelegate.top != top;
 }
