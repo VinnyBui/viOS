@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,15 +105,19 @@ void main() {
   testWidgets('holding the chart says what went out that day', (tester) async {
     await _pump(tester, demoMonth);
     final chart = find.bySemanticsLabel(RegExp('spent this month, against'));
-    expect(find.textContaining(' · \$'), findsNothing);
+    final label = find.textContaining('Oct 16 · \$');
+    expect(label, findsNothing);
 
-    final gesture = await tester.startGesture(tester.getCenter(chart));
-    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
-    expect(find.textContaining('Oct 16 · \$'), findsOneWidget);
+    final finger = await tester.startGesture(tester.getCenter(chart));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(label, findsOneWidget);
 
-    await gesture.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(label, findsOneWidget);
+
+    await finger.up();
     await tester.pump();
-    expect(find.textContaining('Oct 16 · \$'), findsNothing);
+    expect(label, findsNothing);
   });
 
   testWidgets('Analytics says it is coming soon', (tester) async {
