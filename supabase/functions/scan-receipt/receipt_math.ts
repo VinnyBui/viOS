@@ -3,8 +3,8 @@
 
 export const MAX_CENTS = 9_999_999;
 
-export type Kind = "item" | "addon" | "item_discount" | "bill_discount";
-const KINDS = new Set<string>(["item", "addon", "item_discount", "bill_discount"]);
+export type Kind = "item" | "item_discount" | "bill_discount";
+const KINDS = new Set<string>(["item", "item_discount", "bill_discount"]);
 
 /// A line that names a discount rather than something bought. Whole words,
 /// so "Coffee" isn't "off" and "Compote" isn't "comp".
@@ -37,17 +37,32 @@ export interface Bill {
   billOff: number;
 }
 
+/// An item's name as it's shown: codes and extra spaces gone, and a name
+/// printed in capitals put in sentence case. Names with any lower case
+/// keep their letters, so "BLT" and "McFlurry" survive. Always the same
+/// result for the same text, whichever read it came from.
+export function tidyName(printed: string, qty = 1): string {
+  let t = printed.replace(/\s+/g, " ").trim().replace(/^#?\d{3,}\s+/, "");
+  if (t === t.toUpperCase()) t = t.toLowerCase();
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return qty > 1 ? `${t} ×${qty}` : t;
+}
+
 /// The model's lines as items with what came off each. A discount belongs
 /// to the item above it; one with nothing above it is on the whole bill.
 /// A line counts as a discount when the model says so, when it's printed
 /// negative, or when it's named like one, so one wrong label isn't enough
-/// to count it as something bought.
+/// to count it as something bought. An extra is decided here, not by the
+/// model: a line indented under an item, or starting with a plus, belongs
+/// to the item above it.
 export function readLines(raw: unknown): Bill {
   const items: Item[] = [];
   let billOff = 0;
   for (const l of Array.isArray(raw) ? raw : []) {
     if (typeof l !== "object" || l === null) continue;
     const text = typeof l.text === "string" ? l.text.trim().slice(0, 80) : "";
+    const qty = Number.isInteger(l.qty) && l.qty > 1 && l.qty < 100 ? l.qty : 1;
+    const extra = l.indented === true || l.mark === "+";
     const amount = typeof l.amount_text === "string" ? parseAmount(l.amount_text) : null;
     if (amount === null) continue;
     const kind: Kind = KINDS.has(l.kind) ? l.kind : "item";
@@ -57,10 +72,10 @@ export function readLines(raw: unknown): Bill {
     } else if (kind === "item_discount" || amount.negative || DISCOUNT_LINE.test(text)) {
       if (last) last.off += amount.cents;
       else billOff += amount.cents;
-    } else if (kind === "addon" && last) {
+    } else if (extra && last) {
       last.gross += amount.cents;
     } else if (text.length > 0) {
-      items.push({ name: text, gross: amount.cents, off: 0 });
+      items.push({ name: tidyName(text, qty), gross: amount.cents, off: 0 });
     }
   }
   return { items: items.slice(0, 200), billOff };
