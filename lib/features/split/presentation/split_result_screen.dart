@@ -83,7 +83,7 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
                   child: Text(
                     formatMoney(payer == null ? owed : mine),
                     style: theme.textTheme.displayLarge?.copyWith(
-                      color: Colors.white,
+                      color: AppColors.ink,
                     ),
                   ),
                 ),

@@ -8,7 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -103,7 +103,7 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
       child: Scaffold(
         body: Stack(
           children: [
-            const Positioned(top: 0, left: 0, right: 0, child: GlowBackdrop()),
+            const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
             SafeArea(
               bottom: false,
               child: LayoutBuilder(
@@ -230,7 +230,7 @@ class _Tabs extends StatelessWidget {
             child: Text(
               label,
               style: style?.copyWith(
-                color: on ? Colors.white : AppColors.inkSoft,
+                color: on ? AppColors.ink : AppColors.inkSoft,
               ),
             ),
           ),

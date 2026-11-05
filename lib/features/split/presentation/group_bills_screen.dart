@@ -261,7 +261,7 @@ class _BillSheet extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 formatMoney(bill.totalCents),
-                style: text.displayLarge?.copyWith(color: Colors.white),
+                style: text.displayLarge?.copyWith(color: AppColors.ink),
               ),
             ),
             const SizedBox(height: 8),

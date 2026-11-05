@@ -74,7 +74,7 @@ void main() {
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.paper(),
+        theme: AppTheme.cobalt(),
         home: const LoginScreen(),
         builder: (context, child) => Stack(
           children: [

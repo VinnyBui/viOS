@@ -66,6 +66,8 @@ Transaction _pho(FixtureFinanceRepository r) =>
     r.month.transactions.firstWhere((t) => t.id == 't16');
 
 Future<void> _open(WidgetTester tester, Finder row) async {
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
   await tester.tap(row);
   await tester.pumpAndSettle();
 }
@@ -203,6 +205,8 @@ void main() {
   testWidgets('swiping a row left deletes it, with Undo', (tester) async {
     final repository = await _pump(tester);
 
+    await tester.ensureVisible(find.text('Pho Saigon'));
+    await tester.pumpAndSettle();
     await tester.drag(find.text('Pho Saigon'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 
@@ -214,6 +218,8 @@ void main() {
   testWidgets('swiping a row right opens it and the row stays', (tester) async {
     final repository = await _pump(tester);
 
+    await tester.ensureVisible(find.text('Pho Saigon'));
+    await tester.pumpAndSettle();
     await tester.drag(find.text('Pho Saigon'), const Offset(500, 0));
     await tester.pumpAndSettle();
 
@@ -231,6 +237,8 @@ void main() {
     final repository = await _pump(tester);
     repository.saveFailsWith = "Couldn't delete it. Try again.";
 
+    await tester.ensureVisible(find.text('Pho Saigon'));
+    await tester.pumpAndSettle();
     await tester.drag(find.text('Pho Saigon'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 

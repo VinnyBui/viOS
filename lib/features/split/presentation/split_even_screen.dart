@@ -71,7 +71,7 @@ class _SplitEvenScreenState extends ConsumerState<SplitEvenScreen> {
               child: Text(
                 formatMoney(ready ? each : 0),
                 style: theme.textTheme.displayLarge?.copyWith(
-                  color: ready ? Colors.white : AppColors.inkMuted,
+                  color: ready ? AppColors.ink : AppColors.inkMuted,
                 ),
               ),
             ),

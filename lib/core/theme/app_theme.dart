@@ -1,24 +1,26 @@
 import 'package:flutter/material.dart';
 
 /// Two kinds of screen. Screens that hold data (finance, later gym and runs)
-/// are night screens: near-black indigo under a coloured glow at the top:
-/// [NightColors], [AppTheme.night]. Login is a white sheet: [PaperColors],
-/// [AppTheme.paper]. Neither follows the system light/dark setting.
+/// are night screens: black, with cobalt as the one colourful surface:
+/// [NightColors], [AppTheme.night]. Login is full cobalt: [AppTheme.cobalt].
+/// Neither follows the system light/dark setting.
 ///
-/// [AppColors] holds what both share: ink, the signals and the brand indigo.
+/// [AppColors] holds what both share: ink, the signals and the brand cobalt.
 abstract final class AppColors {
-  /// The brand indigo: login's ink, tile and button.
-  static const indigo = Color(0xFF231942);
+  /// The brand cobalt: the hero card and field on night screens, and the
+  /// whole of the login screen.
+  static const cobalt = Color(0xFF00216A);
 
-  /// Outlines on interactive fields (≥3:1 on the night card).
-  static const outline = Color(0xFF7A6EB5);
+  /// Outlines on interactive fields (≥3:1 on the night card), the text
+  /// cursor and selection.
+  static const outline = Color(0xFF7FA2E0);
 
-  static const ink = Color(0xFFF4F1FF);
-  static const inkSoft = Color(0xFFB9B2D6);
-  static const inkMuted = Color(0xFF9A91C2);
+  /// Paper white: the one white, for text, icons and the primary action.
+  static const ink = Color(0xFFF6F2E8);
+  static const inkSoft = Color(0xFFC2C2C2);
 
-  /// The text cursor and selection. Never a button fill.
-  static const gold = Color(0xFFF2C66D);
+  /// Hints and disabled text only.
+  static const inkMuted = Color(0xFF9C9C9C);
 
   /// Seal red: over-limit and errors.
   static const seal = Color(0xFFFF97A0);
@@ -27,69 +29,47 @@ abstract final class AppColors {
   static const teal = Color(0xFF7FD6C9);
 }
 
-/// The login sheet. Ink is the brand indigo.
-abstract final class PaperColors {
-  /// The scaffold behind the sheet.
-  static const ground = Color(0xFFE9ECF4);
-
-  /// The white sheet itself, and field fills.
-  static const sheet = Color(0xFFFFFFFF);
-
-  static const rule = Color(0xFFDDE1EC);
-
-  /// Outlines on interactive fields (>=3:1 on the sheet).
-  static const outline = Color(0xFF8C86A8);
-
-  static const ink = AppColors.indigo;
-  static const inkSoft = Color(0xFF5E5880);
-  static const inkMuted = Color(0xFF66617F);
-
-  /// Gold vanishes on white (1.4:1), so the primary action is indigo here.
-  static const action = AppColors.indigo;
-
-  /// Darker seal and teal so they stay >=4.5:1 on paper.
-  static const seal = Color(0xFFB92D37);
-  static const teal = Color(0xFF1B6F63);
-}
-
-/// Night screens: data on near-black indigo, with the glow as the one
-/// colourful moment at the top.
+/// Night screens: data on black, with cobalt as the one colourful surface.
 abstract final class NightColors {
-  static const ground = Color(0xFF120C26);
+  static const ground = Color(0xFF111111);
 
   /// Cards and tiles that sit on the ground.
-  static const card = Color(0xFF1E1640);
+  static const card = Color(0xFF1C1C1C);
 
   /// Ruled lines, tracks, and the lifted "All transactions" card.
-  static const rule = Color(0xFF2C2152);
+  static const rule = Color(0xFF2C2C2C);
 
-  static const pressed = Color(0xFF080414);
+  static const pressed = Color(0xFF080808);
 
   /// The month's plain-language summary under the big number.
-  static const note = Color(0xFFC9B8FF);
+  static const note = Color(0xFFD5DDF2);
 
-  /// The glow behind the top of the screen. Category tiles take their
-  /// colours from the same set so the page reads as one scene.
-  static const violet = Color(0xFF8A5CF6);
-  static const blue = Color(0xFF3B6BEB);
-  static const pink = Color(0xFFD46BCF);
-  static const deep = Color(0xFF5B3FD9);
+  /// The two lights that drift slowly across cobalt.
+  static const lightBright = Color(0xFF1A5BD6);
+  static const lightDeep = Color(0xFF00429E);
 
-  /// Category tiles, in order. White icons stay ≥3:1 on each.
-  static const tiles = [violet, pink, blue, deep, AppColors.outline];
+  /// The spending line on the hero card.
+  static const line = Color(0xFF9DB8F5);
 
-  /// Income tiles: the darker teal keeps a white icon readable.
-  static const incomeTile = PaperColors.teal;
+  /// Category tiles, in order. Ink icons stay ≥3:1 on each.
+  static const azure = Color(0xFF3E7BF0);
+  static const periwinkle = Color(0xFF5679C2);
+  static const steel = Color(0xFF2A6AA8);
+  static const iris = Color(0xFF5B5FC7);
+  static const slate = Color(0xFF53709A);
+  static const tiles = [azure, periwinkle, steel, iris, slate];
+
+  /// Income tiles: the darker teal keeps an ink icon readable.
+  static const incomeTile = Color(0xFF1B6F63);
 }
 
-/// The budget donut: one colour per group money goes out to. Picked so
-/// neighbouring slices stay apart for colour-blind eyes on the night
-/// ground (checked with the dataviz validator), which the glow colours
-/// don't. A group's categories are shades of its colour.
+/// The budget donut: one colour per group money goes out to, set apart in
+/// hue and lightness so neighbouring slices stay distinct on the ground.
+/// A group's categories are shades of its colour.
 abstract final class ChartColors {
-  static const savings = Color(0xFF3987E5);
-  static const bills = Color(0xFFC98500);
-  static const expenses = NightColors.violet;
+  static const savings = Color(0xFF1F8FB5);
+  static const bills = Color(0xFFD9622B);
+  static const expenses = NightColors.azure;
   static const debt = Color(0xFFD55181);
 
   /// Income that has no job yet.
@@ -160,30 +140,30 @@ abstract final class AppTheme {
       // Dark actions vanish on near-black, so the one action is light.
       action: AppColors.ink,
       onAction: NightColors.ground,
-      accent: AppColors.gold,
+      accent: AppColors.outline,
       seal: AppColors.seal,
       teal: AppColors.teal,
     ),
   );
 
-  /// The login sheet.
-  static ThemeData paper() => _build(
+  /// Login: cobalt all over, with paper-white ink and button.
+  static ThemeData cobalt() => _build(
     const _Palette(
-      brightness: Brightness.light,
-      ground: PaperColors.ground,
-      band: AppColors.indigo,
+      brightness: Brightness.dark,
+      ground: AppColors.cobalt,
+      band: AppColors.cobalt,
       bandInk: AppColors.ink,
-      page: PaperColors.sheet,
-      rule: PaperColors.rule,
-      outline: PaperColors.outline,
-      ink: PaperColors.ink,
-      inkSoft: PaperColors.inkSoft,
-      inkMuted: PaperColors.inkMuted,
-      action: PaperColors.action,
-      onAction: AppColors.ink,
-      accent: PaperColors.action,
-      seal: PaperColors.seal,
-      teal: PaperColors.teal,
+      page: NightColors.lightDeep,
+      rule: NightColors.lightDeep,
+      outline: AppColors.outline,
+      ink: AppColors.ink,
+      inkSoft: AppColors.inkSoft,
+      inkMuted: AppColors.inkMuted,
+      action: AppColors.ink,
+      onAction: AppColors.cobalt,
+      accent: AppColors.outline,
+      seal: AppColors.seal,
+      teal: AppColors.teal,
     ),
   );
 
@@ -285,7 +265,7 @@ abstract final class AppTheme {
           textStyle: text.titleMedium,
         ),
       ),
-      // The action colour (ink on night, indigo on the login sheet) is
+      // The action colour (paper white on night and on cobalt) is
       // reserved for the one primary action: filled button or FAB.
       // Everything else draws in ink, teal or the page colour.
       floatingActionButtonTheme: FloatingActionButtonThemeData(

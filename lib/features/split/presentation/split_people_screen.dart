@@ -99,7 +99,7 @@ class _SplitPeopleScreenState extends ConsumerState<SplitPeopleScreen> {
                         Text(
                           '$n',
                           style: theme.textTheme.displayLarge?.copyWith(
-                            color: Colors.white,
+                            color: AppColors.ink,
                           ),
                         ),
                         Text(

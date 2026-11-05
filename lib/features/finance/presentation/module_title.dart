@@ -29,12 +29,12 @@ class ModuleTitle extends ConsumerWidget {
                 child: Text(
                   'Finance',
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
+                    color: AppColors.ink,
                   ),
                 ),
               ),
               const SizedBox(width: 2),
-              const Icon(Icons.expand_more, color: Colors.white),
+              const Icon(Icons.expand_more, color: AppColors.ink),
             ],
           ),
         ),
