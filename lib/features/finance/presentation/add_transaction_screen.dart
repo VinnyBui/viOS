@@ -9,7 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
@@ -270,31 +270,20 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           if (!didPop) setState(() => _picking = false);
         },
         child: Scaffold(
-          body: Stack(
-            children: [
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: GlowBackdrop(height: 220),
-              ),
-              SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Header(),
-                    _ContextChips(
-                      day: dayLabel(_date, today),
-                      filled:
-                          (_location.isEmpty ? 0 : 1) + (_note.isEmpty ? 0 : 1),
-                      onDay: _pickDay,
-                      onDetails: _editDetails,
-                    ),
-                    Expanded(child: body),
-                  ],
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _Header(),
+                _ContextChips(
+                  day: dayLabel(_date, today),
+                  filled: (_location.isEmpty ? 0 : 1) + (_note.isEmpty ? 0 : 1),
+                  onDay: _pickDay,
+                  onDetails: _editDetails,
                 ),
-              ),
-            ],
+                Expanded(child: body),
+              ],
+            ),
           ),
         ),
       ),
@@ -317,12 +306,12 @@ class _Header extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(color: Colors.white),
+                  ?.copyWith(color: AppColors.ink),
             ),
           ),
           IconButton(
             tooltip: 'Close',
-            color: Colors.white,
+            color: AppColors.ink,
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
@@ -815,7 +804,7 @@ class _AmountLineState extends State<_AmountLine>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final amount = widget.amount;
-    final color = amount.isEmpty ? AppColors.inkMuted : Colors.white;
+    final color = amount.isEmpty ? AppColors.inkMuted : AppColors.ink;
     final digits = theme.textTheme.displayLarge?.copyWith(
       fontSize: AppFonts.entrySize,
       letterSpacing: AppFonts.entryTracking,
@@ -946,88 +935,92 @@ class _CategoryCard extends StatelessWidget {
         hint: open ? 'Closes the categories' : 'Shows all categories',
         excludeSemantics: true,
         child: PressScale(
-          child: Material(
-            color: NightColors.card,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(16),
-              child: AnimatedContainer(
-                duration: Motion.fast,
-                curve: Motion.easeOut,
-                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    width: 2,
-                    color: open ? AppColors.ink : Colors.transparent,
+          child: CobaltCard(
+            padding: EdgeInsets.zero,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: Motion.fast,
+                  curve: Motion.easeOut,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      width: 2,
+                      color: open ? AppColors.ink : Colors.transparent,
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    IconTile(
-                      color: color,
-                      icon: categoryIcon(category.icon),
-                      iconColor: Colors.white,
-                      size: 40,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            category.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: over ? AppColors.seal : AppColors.inkSoft,
-                            ),
-                          ),
-                        ],
+                  child: Row(
+                    children: [
+                      IconTile(
+                        color: color,
+                        icon: categoryIcon(category.icon),
+                        iconColor: AppColors.ink,
+                        size: 40,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    // At large text the chip shrinks before the name does.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 96),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Container(
-                          height: 32,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: NightColors.rule,
-                            borderRadius: BorderRadius.circular(9999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                open ? 'Done' : 'Change',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: AppColors.ink,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              category.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppColors.ink,
                               ),
-                              if (open) ...[
-                                const SizedBox(width: 2),
-                                const Icon(
-                                  Icons.expand_less,
-                                  size: 18,
-                                  color: AppColors.ink,
+                            ),
+                            Text(
+                              subtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: over
+                                    ? AppColors.seal
+                                    : AppColors.inkSoft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // At large text the chip shrinks before the name does.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 96),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            height: 32,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: NightColors.lightDeep,
+                              borderRadius: BorderRadius.circular(9999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  open ? 'Done' : 'Change',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
+                                if (open) ...[
+                                  const SizedBox(width: 2),
+                                  const Icon(
+                                    Icons.expand_less,
+                                    size: 18,
+                                    color: AppColors.ink,
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1071,7 +1064,7 @@ class CategoryGrid extends StatelessWidget {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         stops: [0.88, 1],
-        colors: [Colors.white, Colors.transparent],
+        colors: [AppColors.ink, Colors.transparent],
       ).createShader(bounds),
       blendMode: BlendMode.dstIn,
       child: ListView(
@@ -1152,13 +1145,13 @@ class _GridTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(17),
                       border: Border.all(
                         width: 2,
-                        color: selected ? Colors.white : Colors.transparent,
+                        color: selected ? AppColors.ink : Colors.transparent,
                       ),
                     ),
                     child: IconTile(
                       color: color,
                       icon: categoryIcon(category.icon),
-                      iconColor: Colors.white,
+                      iconColor: AppColors.ink,
                       size: 48,
                     ),
                   ),

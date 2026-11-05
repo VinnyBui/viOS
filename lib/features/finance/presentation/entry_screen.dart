@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/glow_backdrop.dart';
+import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_month.dart';
@@ -221,12 +221,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
         child: Scaffold(
           body: Stack(
             children: [
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: GlowBackdrop(),
-              ),
+              const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
               SafeArea(
                 child: GestureDetector(
                   // Tapping off the amount finishes editing it.
@@ -244,7 +239,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                             children: [
                               IconButton(
                                 tooltip: 'Back',
-                                color: Colors.white,
+                                color: AppColors.ink,
                                 icon: const Icon(Icons.arrow_back),
                                 onPressed: () =>
                                     Navigator.of(context).maybePop(),
@@ -269,7 +264,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                             icon: category == null
                                 ? Icons.help_outline
                                 : categoryIcon(category.icon),
-                            iconColor: Colors.white,
+                            iconColor: AppColors.ink,
                             size: 56,
                             radius: 14,
                           ),
@@ -408,7 +403,7 @@ class _AmountField extends StatelessWidget {
           // The field is a little wider than its text: the cursor.
           final fit = room - 8;
           final full = theme.textTheme.displayLarge!.copyWith(
-            color: Colors.white,
+            color: AppColors.ink,
           );
           final width = (TextPainter(
             text: TextSpan(
@@ -528,7 +523,7 @@ class _CategoryPill extends StatelessWidget {
                   IconTile(
                     color: color,
                     icon: c == null ? Icons.help_outline : categoryIcon(c.icon),
-                    iconColor: Colors.white,
+                    iconColor: AppColors.ink,
                     size: 28,
                     radius: 9999,
                   ),

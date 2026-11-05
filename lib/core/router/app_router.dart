@@ -70,8 +70,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   // Shell screens use the app's indigo theme; screens that hold data switch
-  // to the night theme. Login is a white sheet in the paper theme.
-  final paper = AppTheme.paper();
+  // to the night theme. Login is full cobalt.
+  final cobalt = AppTheme.cobalt();
   final night = AppTheme.night();
   final root = GlobalKey<NavigatorState>();
 
@@ -103,7 +103,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Signing out should feel quicker than signing in.
         pageBuilder: (context, state) => _fadePage(
           state,
-          Theme(data: paper, child: const LoginScreen()),
+          Theme(data: cobalt, child: const LoginScreen()),
           Motion.fast,
         ),
       ),
