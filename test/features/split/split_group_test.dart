@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/features/split/domain/split_draft.dart';
 import 'package:vi_os/features/split/domain/split_draft_json.dart';
 import 'package:vi_os/features/split/domain/split_group.dart';
+import 'package:vi_os/features/split/presentation/group_screen.dart';
 
 import '../../fake_split_group_repository.dart';
 
@@ -89,6 +90,14 @@ void main() {
       expect(current().billsCents, 3000);
       expect(current().myBalanceCents, 2000);
       expect(current().transfers, hasLength(2));
+    });
+
+    test('the shared text lists each payment and totals only those', () async {
+      await bill(1000);
+      expect(
+        groupShareText(current()),
+        'Weekend trip:\nAnna pays V \$10.00\nBen pays V \$10.00\nTotal \$20.00',
+      );
     });
 
     test('deleting a bill changes the totals, and Undo restores it', () async {
