@@ -228,7 +228,6 @@ class FinanceMonth {
     );
   }
 
-  /// How many days the month has.
   int get length => DateTime(month.year, month.month + 1, 0).day;
 
   /// Days after [today] until the month ends; 0 once it's over.

@@ -146,7 +146,6 @@ abstract final class AppTheme {
     ),
   );
 
-  /// Login: cobalt all over, with paper-white ink and button.
   static ThemeData cobalt() => _build(
     const _Palette(
       brightness: Brightness.dark,

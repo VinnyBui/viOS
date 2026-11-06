@@ -118,7 +118,6 @@ void main() {
     final box = tester.getRect(list);
     await tester.drag(list, Offset(0, -box.height));
     await tester.pumpAndSettle();
-    // The list moved and the page behind it didn't.
     expect(tester.getRect(list), box);
     final inner = tester.state<ScrollableState>(
       find.descendant(of: list, matching: find.byType(Scrollable)),
