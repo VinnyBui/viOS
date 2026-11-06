@@ -43,8 +43,9 @@ class SupabaseFinanceRepository implements FinanceRepository {
             )
             .gte('occurred_on', _date(first))
             .lt('occurred_on', _date(next))
-            .order('occurred_on')
-            .order('created_at'),
+            // supabase-dart orders descending unless told otherwise.
+            .order('occurred_on', ascending: true)
+            .order('created_at', ascending: true),
       ]),
     );
 

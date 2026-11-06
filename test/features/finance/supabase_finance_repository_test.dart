@@ -153,6 +153,16 @@ void main() {
       );
       expect(budgets.queryParameters['effective_month'], 'lte.2026-10-01');
     });
+
+    test('asks for entries oldest first, in logged order', () {
+      final tx = requests.firstWhere(
+        (u) => u.pathSegments.last == 'transactions',
+      );
+      expect(
+        tx.queryParameters['order'],
+        'occurred_on.asc.nullslast,created_at.asc.nullslast',
+      );
+    });
   });
 
   test('addTransaction sends a plain date and the amount in cents', () async {
