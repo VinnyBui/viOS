@@ -221,7 +221,7 @@ Black and neutral greys, one brand blue, two signals, and a separate set of iden
 - **Cobalt** (`cobalt` #00216A): the brand colour and the one colourful surface on a night screen. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
 - **The drifting light:** two soft lights, `light-bright` #1A5BD6 and `light-deep` #00429E, drift slowly across cobalt, out and back over `Motion.drift` (16s), with a faint fixed grain on top. They hold still under reduced motion.
 - **Cobalt card** (`CobaltCard`, "G1"): the hero block on Home and the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
-- **Cobalt field** (`CobaltField`, "G2"): cobalt behind the top of Budget, Entry and every Split screen, melting into the ground by about 400px. It stays put while content scrolls over it.
+- **Cobalt field** (`CobaltField`, "G2"): cobalt behind the top of Entry and every Split screen, melting into the ground by about 400px. It stays put while content scrolls over it.
 - **Spend line** (`spend-line` #9DB8F5): the line on Home's cobalt card.
 
 ### Signals

@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
 import '../domain/budget_plan.dart';
@@ -231,7 +230,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         child: Scaffold(
           body: Stack(
             children: [
-              const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
               SafeArea(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,10 +370,8 @@ class _TopBar extends StatelessWidget {
           Expanded(
             child: Center(
               child: Container(
-                // The same dark wash as Home's month pill, for contrast on
-                // the glow.
                 decoration: BoxDecoration(
-                  color: NightColors.ground.withValues(alpha: 0.35),
+                  color: NightColors.card,
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Row(
@@ -467,29 +463,32 @@ class _Overview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 20),
-        _Donut(
-          label: 'Income by group',
-          slices: [
-            for (final g in BudgetPlan.outGroups)
-              _Slice(
-                name: groupName(g),
-                cents: plan.groupCents(g),
-                color: groupColor(g),
-                onTap: () => onGroup(g),
-              ),
-            if (left > 0)
-              _Slice(
-                name: 'Not assigned',
-                cents: left,
-                color: ChartColors.unassigned,
-              ),
-          ],
-          title: left < 0 ? 'Over-planned' : 'Left to assign',
-          value: formatMoney(left),
-          valueColor: left < 0 ? AppColors.seal : AppColors.ink,
-          caption: income > 0
-              ? 'of ${formatMoney(income)}'
-              : 'Add income to start',
+        _SpinIn(
+          builder: (intro) => _Donut(
+            intro: intro,
+            label: 'Income by group',
+            slices: [
+              for (final g in BudgetPlan.outGroups)
+                _Slice(
+                  name: groupName(g),
+                  cents: plan.groupCents(g),
+                  color: groupColor(g),
+                  onTap: () => onGroup(g),
+                ),
+              if (left > 0)
+                _Slice(
+                  name: 'Not assigned',
+                  cents: left,
+                  color: ChartColors.unassigned,
+                ),
+            ],
+            title: left < 0 ? 'Over-planned' : 'Left to assign',
+            value: formatMoney(left),
+            valueColor: left < 0 ? AppColors.seal : AppColors.ink,
+            caption: income > 0
+                ? 'of ${formatMoney(income)}'
+                : 'Add income to start',
+          ),
         ),
         const SizedBox(height: 20),
         for (final g in [BudgetGroup.income, ...BudgetPlan.outGroups])
@@ -857,6 +856,46 @@ class _Slice {
   final VoidCallback? onTap;
 }
 
+/// Runs the overview donut's spin-in once per app launch. Coming back from a
+/// group, changing month or saving never replays it.
+class _SpinIn extends StatefulWidget {
+  const _SpinIn({required this.builder});
+
+  final Widget Function(Animation<double> intro) builder;
+
+  static bool played = false;
+
+  @override
+  State<_SpinIn> createState() => _SpinInState();
+}
+
+class _SpinInState extends State<_SpinIn> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.spinIn,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (_SpinIn.played) {
+      _controller.value = 1;
+    } else {
+      _SpinIn.played = true;
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
+}
+
 /// A ring of slices with a figure in the middle. Tapping a slice runs its
 /// [onTap]; the rows below do the same for anyone who can't hit a sliver.
 class _Donut extends StatelessWidget {
@@ -867,6 +906,7 @@ class _Donut extends StatelessWidget {
     required this.valueColor,
     this.title,
     this.caption,
+    this.intro,
   });
 
   final String label;
@@ -875,9 +915,28 @@ class _Donut extends StatelessWidget {
   final String? title, caption;
   final Color valueColor;
 
+  /// 0 to 1 over [Motion.spinIn]: the ring turns in from behind as it draws
+  /// clockwise, then the figure fades in. Reduced motion only fades.
+  final Animation<double>? intro;
+
+  static const _turn = -200 * math.pi / 180;
+  static const _startScale = 0.86;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final reduced = Motion.reduced(context);
+    final intro = this.intro;
+    final ring = intro?.drive(
+      CurveTween(curve: reduced ? const Interval(0, 0.3) : Motion.easeOut),
+    );
+    final figure = intro?.drive(
+      CurveTween(
+        curve: reduced
+            ? const Interval(0, 0.3)
+            : const Interval(0.35, 0.73, curve: Curves.easeOut),
+      ),
+    );
     final shown = [
       for (final s in slices)
         if (s.cents > 0) s,
@@ -920,55 +979,63 @@ class _Donut extends StatelessWidget {
                       );
                       if (i != null) shown[i].onTap?.call();
                     },
-                    child: CustomPaint(
-                      size: Size.square(size),
-                      painter: _DonutPainter(
-                        values: [for (final s in shown) s.cents],
-                        colors: [for (final s in shown) s.color],
-                        radius: radius,
-                        stroke: stroke,
+                    child: _intro(
+                      ring,
+                      reduced,
+                      CustomPaint(
+                        size: Size.square(size),
+                        painter: _DonutPainter(
+                          values: [for (final s in shown) s.cents],
+                          colors: [for (final s in shown) s.color],
+                          radius: radius,
+                          stroke: stroke,
+                          reveal: reduced ? null : ring,
+                        ),
                       ),
                     ),
                   ),
                 ),
                 ExcludeSemantics(
-                  child: SizedBox(
-                    width: hole * 0.86,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (title case final title?)
-                          Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        // Never truncate an amount: shrink it to fit.
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            value,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontFamily: AppFonts.sans,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: AppFonts.tabular,
-                              color: valueColor,
+                  child: _fade(
+                    figure,
+                    SizedBox(
+                      width: hole * 0.86,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (title case final title?)
+                            Text(
+                              title,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: theme.textTheme.bodyMedium,
                             ),
-                          ),
-                        ),
-                        // "of $2,000.00" never breaks inside the amount:
-                        // one line, shrunk to fit at large text.
-                        if (caption case final caption?)
+                          // Never truncate an amount: shrink it to fit.
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              caption,
-                              maxLines: 1,
-                              style: theme.textTheme.bodySmall,
+                              value,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontFamily: AppFonts.sans,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: AppFonts.tabular,
+                                color: valueColor,
+                              ),
                             ),
                           ),
-                      ],
+                          // "of $2,000.00" never breaks inside the amount:
+                          // one line, shrunk to fit at large text.
+                          if (caption case final caption?)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                caption,
+                                maxLines: 1,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -977,6 +1044,26 @@ class _Donut extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  static Widget _fade(Animation<double>? t, Widget child) =>
+      t == null ? child : FadeTransition(opacity: t, child: child);
+
+  /// Turns the ring in from [_turn] and up from [_startScale]; the painter
+  /// draws it round at the same pace.
+  static Widget _intro(Animation<double>? t, bool reduced, Widget ring) {
+    if (t == null || reduced) return _fade(t, ring);
+    return AnimatedBuilder(
+      animation: t,
+      builder: (context, child) => Transform.rotate(
+        angle: _turn * (1 - t.value),
+        child: Transform.scale(
+          scale: _startScale + (1 - _startScale) * t.value,
+          child: child,
+        ),
+      ),
+      child: ring,
     );
   }
 
@@ -1003,16 +1090,20 @@ class _Donut extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  const _DonutPainter({
+  _DonutPainter({
     required this.values,
     required this.colors,
     required this.radius,
     required this.stroke,
-  });
+    this.reveal,
+  }) : super(repaint: reveal);
 
   final List<int> values;
   final List<Color> colors;
   final double radius, stroke;
+
+  /// How much of the ring is drawn, clockwise from 12 o'clock; null is all.
+  final Animation<double>? reveal;
 
   /// Ground showing between neighbouring slices, in logical px.
   static const _gap = 3.0;
@@ -1024,25 +1115,41 @@ class _DonutPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
-    canvas.drawCircle(center, radius, paint..color = ChartColors.track);
+    final limit = (reveal?.value ?? 1).clamp(0.0, 1.0) * 2 * math.pi;
+    if (limit <= 0) return;
+    const top = -math.pi / 2;
+    if (limit >= 2 * math.pi) {
+      canvas.drawCircle(center, radius, paint..color = ChartColors.track);
+    } else {
+      canvas.drawArc(rect, top, limit, false, paint..color = ChartColors.track);
+    }
 
     final total = values.fold(0, (t, v) => t + v);
     if (total == 0) return;
     final gap = values.length > 1 ? _gap / radius : 0.0;
-    var start = -math.pi / 2;
+    var start = top;
     for (final (i, v) in values.indexed) {
       final sweep = v / total * 2 * math.pi;
       // A sliver too thin for the gap still shows as a hairline.
       final drawn = sweep > gap * 2
           ? sweep - gap
           : math.min(sweep, 1.5 / radius);
-      canvas.drawArc(rect, start, drawn, false, paint..color = colors[i]);
+      final room = limit - (start - top);
+      if (room <= 0) break;
+      canvas.drawArc(
+        rect,
+        start,
+        math.min(drawn, room),
+        false,
+        paint..color = colors[i],
+      );
       start += sweep;
     }
   }
 
   @override
   bool shouldRepaint(_DonutPainter old) =>
+      old.reveal != reveal ||
       old.radius != radius ||
       old.stroke != stroke ||
       !_listEquals(old.values, values) ||

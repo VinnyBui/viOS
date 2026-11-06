@@ -40,6 +40,9 @@ abstract final class Motion {
   /// Home settling in once per app launch.
   static const settle = Duration(milliseconds: 1600);
 
+  /// Budget's donut turning in as it draws, once per app launch.
+  static const spinIn = Duration(milliseconds: 1100);
+
   /// About how long a receipt takes to read. The waiting bar fills toward
   /// nine tenths over this, so it never claims to be done before it is.
   static const scanEstimate = Duration(seconds: 10);
