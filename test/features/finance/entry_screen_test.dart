@@ -250,7 +250,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, month: worstMonth);
-    final row = find.text('No category');
+    final row = find.text('No category', skipOffstage: false);
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     await _open(tester, row);
