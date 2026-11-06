@@ -123,6 +123,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
     () => _client.from('transactions').insert({
       'id': transaction.id,
       ..._row(transaction),
+      if (transaction.createdAt case final at?)
+        'created_at': at.toUtc().toIso8601String(),
     }),
   );
 

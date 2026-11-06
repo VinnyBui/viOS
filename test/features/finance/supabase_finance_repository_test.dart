@@ -250,6 +250,26 @@ void main() {
     expect(jsonDecode(sent.body), containsPair('amount_cents', 2150));
   });
 
+  test('restoreTransaction keeps when it was first logged', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 201);
+    }).restoreTransaction(
+      Transaction(
+        id: 'abc',
+        categoryId: 'eat',
+        amountCents: 2150,
+        date: DateTime(2026, 10, 3),
+        createdAt: DateTime.utc(2026, 10, 3, 21, 20),
+      ),
+    );
+    expect(
+      jsonDecode(sent.body),
+      containsPair('created_at', '2026-10-03T21:20:00.000Z'),
+    );
+  });
+
   test('a failed delete never shows raw text', () async {
     final repo = _repo(
       (_) async =>
