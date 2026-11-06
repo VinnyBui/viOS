@@ -376,8 +376,7 @@ class _SettleScope extends InheritedWidget {
   static _SettleScope? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_SettleScope>();
 
-  /// The timings in this file add up to this; [Motion.settle] stretches them.
-  static const timeline = Duration(milliseconds: 1150);
+  static const timeline = Motion.settleTimeline;
 
   Animation<double> span(
     Duration from,
@@ -436,11 +435,8 @@ class _CountUp extends StatelessWidget {
     final scope = _SettleScope.of(context);
     final text = formatMoney(cents);
     if (scope == null || scope.reduced) return Text(text, style: style);
-    final t = scope.span(
-      const Duration(milliseconds: 150),
-      const Duration(milliseconds: 950),
-      Curves.easeOutQuart,
-    );
+    final start = Motion.stagger * 3;
+    final t = scope.span(start, start + Motion.countUp);
     return Semantics(
       label: text,
       child: ExcludeSemantics(
@@ -455,7 +451,7 @@ class _CountUp extends StatelessWidget {
 }
 
 /// Capped so a long list still finishes inside [Motion.settle].
-Duration _rowDelay(int i) => Duration(milliseconds: 300 + 50 * (i < 6 ? i : 6));
+Duration _rowDelay(int i) => Motion.stagger * (6 + (i < 6 ? i : 6));
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -619,7 +615,7 @@ class _MonthBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _Rise(
-                delay: const Duration(milliseconds: 150),
+                delay: Motion.stagger * 3,
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -637,7 +633,7 @@ class _MonthBody extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         _Rise(
-          delay: const Duration(milliseconds: 200),
+          delay: Motion.stagger * 4,
           child: _CardRow(
             month: month,
             colors: colors,
@@ -651,7 +647,7 @@ class _MonthBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Rise(
-                delay: const Duration(milliseconds: 250),
+                delay: Motion.stagger * 5,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -894,8 +890,8 @@ class _CardRow extends StatelessWidget {
     return AppColors.inkSoft;
   }
 
-  /// Progress toward the plan. Going past it means overspending on bills,
-  /// but good news on savings, debt and income.
+  /// Progress toward the plan. The bar stays teal; going past the plan on
+  /// bills says so in seal-red text instead.
   Widget _groupCard(BudgetGroup g) {
     final planned = month.plannedCents(g);
     final logged = month.loggedCents(g);
@@ -1524,7 +1520,7 @@ class _SpendLineState extends State<_SpendLine> {
     final scope = _SettleScope.of(context);
     final draw = scope == null || scope.reduced
         ? null
-        : scope.span(const Duration(milliseconds: 250), _SettleScope.timeline);
+        : scope.span(Motion.stagger * 5, _SettleScope.timeline);
     return Semantics(
       label:
           '${formatMoney(byDay.isEmpty ? 0 : byDay.last)} spent this month, '
@@ -1675,7 +1671,7 @@ class _SpendLinePainter extends CustomPainter {
       tip = metric.getTangentForOffset(length)?.position ?? Offset.zero;
     }
     const dotColor = NightColors.lightBright;
-    const lineColor = NightColors.azure;
+    const lineColor = NightColors.line;
 
     canvas
       ..save()
