@@ -24,6 +24,7 @@ colors:
   outline: "#7FA2E0"
   seal: "#FF97A0"
   teal: "#7FD6C9"
+  caution: "#F2C94C"
 typography:
   display-total:
     fontFamily: "Geist"
@@ -228,6 +229,7 @@ Black and neutral greys, one brand blue, two signals, and a separate set of iden
 ### Signals
 - **Teal** (`teal` #7FD6C9): income, positive change, and "on" states (switches, checkboxes).
 - **Seal Red** (`seal` #FF97A0): over-limit and errors only. Over-budget totals, error text, the inline error row.
+- **Caution** (`caution` #F2C94C): a spending bar at 50% of its budget. At 75% the bar turns the bills orange (`chart-bills`), and over the limit it is seal red; below 50% it stays soft grey. Applies to expense categories only; the Bills, Savings, Debt and Income card bars are always teal.
 
 ### Identity colours
 - **Category tiles** (home): expense categories take the tile blues in order (azure #3E7BF0, periwinkle #5679C2, steel #2A6AA8, iris #5B5FC7, slate #53709A), each ≥3:1 under an ink icon; income uses dark teal `#1B6F63`; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
@@ -316,7 +318,7 @@ A Material navigation bar along the bottom of finance: **Home · Budget · Split
 
 ### Home (finance, shipped Oct 2026)
 Klarna layout, top to bottom: the top bar; a cobalt card holding "Left to spend" (or "Over budget"), the big total in `display-total` (seal red when negative), one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track.") and the **spend line**: what's gone to expenses so far this month, a rising line with a soft fill, scaled to the expense plan, the days still to come left empty on the right; screen readers hear "$577.46 spent of $770.00 planned so far". Then the Analytics pill; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
-- **Past the plan:** bills that go past their plan read "$X over" in seal red with a seal-red bar; savings, debt and income that go past it read "$X extra" in teal, because paying or saving more is good news. Income's progress line and bar are always teal.
+- **Past the plan:** bills that go past their plan read "$X over" in seal red; savings, debt and income that go past it read "$X extra" in teal, because paying or saving more is good news. The bars on these four cards are always teal.
 - **Group filter:** tapping a group card titles Recent with the group ("Bills · $522.99 paid this month · 1 still due") and lists what's still due first: an outlined tile in the group colour, "Not paid yet" (or "$X of $Y paid"), and "$X due" in soft ink. Paid entries follow. The + then starts on the first one still due.
 - **The +** logs a new entry. (Holding it for Split a bill was retired when Split became a tab, Oct 2026.)
 - **No budget yet:** a `headline-medium` line, a soft explanation and a "Set up budget" button.
