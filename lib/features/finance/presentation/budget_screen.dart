@@ -934,7 +934,7 @@ class _Donut extends StatelessWidget {
       CurveTween(
         curve: reduced
             ? const Interval(0, 0.3)
-            : const Interval(0.35, 0.73, curve: Curves.easeOut),
+            : const Interval(0.35, 0.73, curve: Motion.easeOut),
       ),
     );
     final shown = [
