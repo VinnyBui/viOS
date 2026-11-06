@@ -17,6 +17,9 @@ abstract final class Motion {
   static const enter = Duration(milliseconds: 300);
   static const stagger = Duration(milliseconds: 50);
 
+  /// How far a tab bar's back edge trails its front.
+  static const stretchLag = Duration(milliseconds: 100);
+
   /// A section opening or closing in place, like the icon grid. Slower than
   /// UI usually gets, by the owner's choice, and the same both ways.
   static const disclosure = Duration(milliseconds: 350);
