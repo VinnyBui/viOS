@@ -1,6 +1,6 @@
 ---
 name: viOS
-description: A personal life tracker on night screens. Black with cobalt as the one colourful surface for anything that holds data, full cobalt for login.
+description: A personal life tracker on night screens. Black, with at most one cobalt surface, for anything that holds data; full cobalt for login.
 colors:
   night-ground: "#111111"
   night-card: "#1C1C1C"
@@ -9,7 +9,7 @@ colors:
   cobalt: "#00216A"
   light-bright: "#1A5BD6"
   light-deep: "#00429E"
-  spend-line: "#9DB8F5"
+  spend-line: "#3E7BF0"
   tile-azure: "#3E7BF0"
   tile-periwinkle: "#5679C2"
   tile-steel: "#2A6AA8"
@@ -190,7 +190,7 @@ components:
 
 **Creative North Star: "Black, with cobalt"**
 
-viOS is one person's tracker for money first, then gym, runs and the rest of the day. Every screen that holds data is a **night screen**: black, with cobalt as the one colourful surface, either a cobalt card or a cobalt field across the top. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is the one exception: cobalt from edge to edge. The night layout was picked on 24 Oct 2026 (Partiful's home, Klarna's payments screen); the cobalt palette replaced the violet glow on 5 Nov 2026.
+viOS is one person's tracker for money first, then gym, runs and the rest of the day. Every screen that holds data is a **night screen**: black, with at most one cobalt surface, either a cobalt card or a cobalt field across the top. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is the one exception: cobalt from edge to edge. The night layout was picked on 24 Oct 2026 (Partiful's home, Klarna's payments screen); the cobalt palette replaced the violet glow on 5 Nov 2026.
 
 The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: paper white and neutral greys do most of the work, teal means income or good news, seal red means over-limit or error, and cobalt, tile and chart colours are identity, never signals.
 
@@ -221,10 +221,10 @@ Black and neutral greys, one brand blue, two signals, and a separate set of iden
 ### Cobalt
 - **Cobalt** (`cobalt` #00216A): the brand colour and the one colourful surface on a night screen. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
 - **The drifting light:** two soft lights, `light-bright` #1A5BD6 and `light-deep` #00429E, drift slowly across cobalt, out and back over `Motion.drift` (16s), with a faint fixed grain on top. They hold still under reduced motion.
-- **Cobalt card** (`CobaltCard`): the hero block on Home and the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
+- **Cobalt card** (`CobaltCard`): the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
 - **Cobalt field** (`CobaltField`): cobalt behind the top of Entry, melting into the ground by about 400px. It stays put while content scrolls over it. Split screens dropped it on 5 Nov 2026 and sit on plain black.
 - **Lit cobalt bar:** a 4px tab underline, `light-bright` to `light-deep`, 2px round, over the `night-rule` hairline. Switching, its front edge leaves first and the back edge follows `Motion.stretchLag` later (`Motion.medium`, `Motion.easeOut` each way); under reduced motion it jumps. Split's Open/Settled tabs.
-- **Spend line** (`spend-line` #9DB8F5): the line on Home's cobalt card.
+- **Spend line** (`spend-line` #3E7BF0): the daily spending line on Home, 1.5px, over a dotted fill in `light-bright` (70%), with the plan per day as a dashed `ink-muted` rule.
 
 ### Signals
 - **Teal** (`teal` #7FD6C9): income, positive change, and "on" states (switches, checkboxes).
@@ -246,7 +246,7 @@ Night is also the app's default theme, so new screens (settings included) start 
 
 **The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (cobalt, tiles, chart) never stand in for them.
 
-**The One Cobalt Rule.** One cobalt surface per screen: a card or a field, never both.
+**The One Cobalt Rule.** At most one cobalt surface per screen: a card or a field, never both. A screen can have none.
 
 **The One White Rule.** Paper white is the only white. No pure #FFFFFF on night screens.
 
@@ -317,7 +317,7 @@ No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the
 A Material navigation bar along the bottom of finance: **Home · Budget · Split** (Analytics joins later). `night-ground` with a 1px `night-rule` line on top; the open tab's icon sits in a `night-rule` pill with a white `label-medium` 700 label, the others soft ink. Each tab keeps its place while another is open; tapping the open tab goes back to its start; system back on Budget or Split goes Home first. New entry, Entry and the steps of a split open full screen over the bar. "Finance ▾" (`ModuleTitle`) heads Home and Split.
 
 ### Home (finance, shipped Oct 2026)
-Klarna layout, top to bottom: the top bar; a cobalt card holding "Left to spend" (or "Over budget"), the big total in `display-total` (seal red when negative), one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track.") and the **spend line**: what's gone to expenses so far this month, a rising line with a soft fill, scaled to the expense plan, the days still to come left empty on the right; screen readers hear "$577.46 spent of $770.00 planned so far". Then the Analytics pill; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
+Klarna layout on black, top to bottom: the top bar; "Left to spend" (or "Over budget"), the big total in `display-total` (seal red when negative) and one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track."); then the **spend line** edge to edge: what went to expenses each day this month, scaled so the plan per day sits halfway up, the days still to come left empty on the right. Today drops off the end while nothing is logged yet. Pressing or dragging on it shows that day ("Tue, Nov 3 · $42.10") in `night-note` over a soft-ink rule and an ink dot, until the finger lifts. Screen readers hear "$577.46 spent this month, against $25.00 a day". Then the Analytics pill; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
 - **Past the plan:** bills that go past their plan read "$X over" in seal red; savings, debt and income that go past it read "$X extra" in teal, because paying or saving more is good news. The bars on these four cards are always teal.
 - **Group filter:** tapping a group card titles Recent with the group ("Bills · $522.99 paid this month · 1 still due") and lists what's still due first: an outlined tile in the group colour, "Not paid yet" (or "$X of $Y paid"), and "$X due" in soft ink. Paid entries follow. The + then starts on the first one still due.
 - **The +** logs a new entry. (Holding it for Split a bill was retired when Split became a tab, Oct 2026.)
@@ -372,7 +372,7 @@ Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering a
 ## Do's and don'ts
 
 ### Do
-- **Do** put every data screen on night (`AppTheme.night()`), with one cobalt surface: a card or the field.
+- **Do** put every data screen on night (`AppTheme.night()`), with at most one cobalt surface: a card or the field.
 - **Do** give each screen one primary action in paper white; make everything else a pill, row, outlined or text button.
 - **Do** set titles in Playfair Display and every figure in Geist with tabular digits.
 - **Do** use theme text roles, never fixed sizes, and check 320dp at 200% text.
