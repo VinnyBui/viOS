@@ -115,11 +115,16 @@ class _Palette {
     required this.accent,
     required this.seal,
     required this.teal,
+    required this.fieldLine,
+    required this.fieldFocus,
   });
 
   final Brightness brightness;
   final Color ground, band, bandInk, page, rule, outline;
   final Color ink, inkSoft, inkMuted, action, onAction, accent, seal, teal;
+
+  /// A text field's underline at rest and while focused.
+  final Color fieldLine, fieldFocus;
 }
 
 abstract final class AppTheme {
@@ -143,6 +148,9 @@ abstract final class AppTheme {
       accent: AppColors.outline,
       seal: AppColors.seal,
       teal: AppColors.teal,
+      // White at rest, blue while typing: the blue says which field is live.
+      fieldLine: AppColors.ink,
+      fieldFocus: AppColors.outline,
     ),
   );
 
@@ -163,6 +171,8 @@ abstract final class AppTheme {
       accent: AppColors.outline,
       seal: AppColors.seal,
       teal: AppColors.teal,
+      fieldLine: AppColors.outline,
+      fieldFocus: AppColors.ink,
     ),
   );
 
@@ -237,10 +247,10 @@ abstract final class AppTheme {
           vertical: 18,
         ),
         // Filled, rounded at the top, closed by a single underline.
-        border: _rule(c.outline),
-        enabledBorder: _rule(c.outline),
+        border: _rule(c.fieldLine),
+        enabledBorder: _rule(c.fieldLine),
         disabledBorder: _rule(c.rule),
-        focusedBorder: _rule(c.ink, 2),
+        focusedBorder: _rule(c.fieldFocus, 2),
         errorBorder: _rule(c.seal),
         focusedErrorBorder: _rule(c.seal, 2),
       ),
