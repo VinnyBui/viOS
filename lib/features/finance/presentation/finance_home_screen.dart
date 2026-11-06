@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,8 +30,6 @@ class FinanceHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
-  static const _recentCount = 5;
-
   /// Entries on their way out: gone from Home before the server confirms,
   /// back if it refuses.
   final _hidden = <String>{};
@@ -174,7 +173,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                       child: _MonthBody(
                         month: value.without(_hidden),
                         today: today,
-                        recentCount: _recentCount,
                         filter: filter,
                         onFilter: ref.read(homeFilterProvider.notifier).choose,
                         onAnalytics: () => _comingSoon('Analytics'),
@@ -459,11 +457,70 @@ class _CountUp extends StatelessWidget {
 /// Capped so a long list still finishes inside [Motion.settle].
 Duration _rowDelay(int i) => Duration(milliseconds: 300 + 50 * (i < 6 ? i : 6));
 
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// "Today", "Yesterday", then "Tue, Nov 3".
+String _dayLabel(DateTime date, DateTime today) {
+  final days = DateTime(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime(date.year, date.month, date.day)).inDays;
+  if (days == 0) return 'Today';
+  if (days == 1) return 'Yesterday';
+  final month = _TopBar._months[date.month - 1].substring(0, 3);
+  return '${_SpendLineState._weekdays[date.weekday - 1]}, $month ${date.day}';
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+/// Recent scrolls inside its own box, so the page doesn't move while you
+/// read back through the month. The box grows with the text size, but never
+/// past 60% of the screen.
+class _RecentList extends StatelessWidget {
+  const _RecentList({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = MediaQuery.textScalerOf(context).scale(360);
+    final max = MediaQuery.sizeOf(context).height * 0.6;
+    return SizedBox(
+      height: height < max ? height : max,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
+        children: children,
+      ),
+    );
+  }
+}
+
 class _MonthBody extends StatelessWidget {
   const _MonthBody({
     required this.month,
     required this.today,
-    required this.recentCount,
     required this.filter,
     required this.onFilter,
     required this.onAnalytics,
@@ -473,7 +530,6 @@ class _MonthBody extends StatelessWidget {
 
   final FinanceMonth month;
   final DateTime today;
-  final int recentCount;
 
   /// What Recent is narrowed to; null shows everything.
   final HomeFilter? filter;
@@ -502,7 +558,7 @@ class _MonthBody extends StatelessWidget {
       CategoryFilter(:final categoryId) => t.categoryId == categoryId,
       GroupFilter(:final group) => month.category(t.categoryId)?.group == group,
     };
-    final recent = month.newestFirst.where(shows).take(recentCount).toList();
+    final recent = month.newestFirst.where(shows).toList();
     // Income has nothing to pay, so only money going out lists what's due.
     final due = group == null || group == BudgetGroup.income
         ? const <Category>[]
@@ -618,17 +674,6 @@ class _MonthBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              for (final (i, c) in due.indexed)
-                _Rise(
-                  key: ValueKey('due ${c.id}'),
-                  delay: _rowDelay(i),
-                  child: _DueRow(
-                    category: c,
-                    paidCents: month.spentCents(c.id),
-                    color: colors.of(c),
-                    group: group,
-                  ),
-                ),
               if (recent.isEmpty && due.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -642,19 +687,37 @@ class _MonthBody extends StatelessWidget {
                   ),
                 )
               else
-                for (final (i, t) in recent.indexed)
-                  _Rise(
-                    key: ValueKey(t.id),
-                    delay: _rowDelay(due.length + i),
-                    child: _TransactionRow(
-                      transaction: t,
-                      category: month.category(t.categoryId),
-                      income: month.isIncome(t),
-                      colors: colors,
-                      onOpen: () => onOpen(t),
-                      onDelete: () => onDelete(t),
-                    ),
-                  ),
+                _RecentList(
+                  children: [
+                    for (final (i, c) in due.indexed)
+                      _Rise(
+                        key: ValueKey('due ${c.id}'),
+                        delay: _rowDelay(i),
+                        child: _DueRow(
+                          category: c,
+                          paidCents: month.spentCents(c.id),
+                          color: colors.of(c),
+                          group: group,
+                        ),
+                      ),
+                    for (final (i, t) in recent.indexed) ...[
+                      if (i == 0 || !_sameDay(recent[i - 1].date, t.date))
+                        _DayHeader(label: _dayLabel(t.date, today)),
+                      _Rise(
+                        key: ValueKey(t.id),
+                        delay: _rowDelay(due.length + i),
+                        child: _TransactionRow(
+                          transaction: t,
+                          category: month.category(t.categoryId),
+                          income: month.isIncome(t),
+                          colors: colors,
+                          onOpen: () => onOpen(t),
+                          onDelete: () => onDelete(t),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
             ],
           ),
         ),
