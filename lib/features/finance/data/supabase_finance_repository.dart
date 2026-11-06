@@ -38,7 +38,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
         _client
             .from('transactions')
             .select(
-              'id, category_id, amount_cents, occurred_on, note, location',
+              'id, category_id, amount_cents, occurred_on, note, location, '
+              'created_at',
             )
             .gte('occurred_on', _date(first))
             .lt('occurred_on', _date(next))
@@ -70,6 +71,10 @@ class SupabaseFinanceRepository implements FinanceRepository {
             date: DateTime.parse(row['occurred_on'] as String),
             note: row['note'] as String? ?? '',
             location: row['location'] as String?,
+            createdAt: switch (row['created_at']) {
+              final String at => DateTime.parse(at),
+              _ => null,
+            },
           ),
       ],
     );

@@ -65,10 +65,14 @@ class Transaction {
     required this.date,
     this.note = '',
     this.location,
+    this.createdAt,
   });
 
   final String id;
   final String categoryId;
+
+  /// When it was logged, as opposed to the day it happened.
+  final DateTime? createdAt;
 
   /// Always positive; the category's group says whether it came in or went out.
   final int amountCents;
@@ -90,6 +94,7 @@ class Transaction {
     date: date ?? this.date,
     note: note ?? this.note,
     location: location == null ? this.location : location(),
+    createdAt: createdAt,
   );
 }
 
@@ -172,6 +177,17 @@ class FinanceMonth {
         return byDate != 0 ? byDate : b.$1.compareTo(a.$1);
       });
     return [for (final (_, t) in indexed) t];
+  }
+
+  /// The entry logged most recently, whatever day it's dated.
+  Transaction? get lastLogged {
+    Transaction? last;
+    for (final t in transactions) {
+      final at = t.createdAt;
+      if (at == null) continue;
+      if (last == null || at.isAfter(last.createdAt!)) last = t;
+    }
+    return last ?? newestFirst.firstOrNull;
   }
 
   /// Money out since Monday of [today]'s week.
