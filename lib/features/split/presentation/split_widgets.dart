@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/cobalt.dart';
 import '../../finance/domain/money.dart';
 import '../../finance/presentation/amount_input.dart';
 import '../domain/split_draft.dart';
@@ -52,90 +51,81 @@ class SplitPage extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: Stack(
-          children: [
-            const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
-            // Taps' ink paints on the nearest Material; without this one it
-            // would be the Scaffold's, under the glow, and half hidden.
-            Material(
-              type: MaterialType.transparency,
-              child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                // An icon button is inset, so 12 lines its icon up with
+                // the content, as it does for back.
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  8,
+                  action == null ? 24 : 12,
+                  0,
+                ),
+                child: Row(
                   children: [
-                    Padding(
-                      // An icon button is inset, so 12 lines its icon up with
-                      // the content, as it does for back.
-                      padding: EdgeInsets.fromLTRB(
-                        12,
-                        8,
-                        action == null ? 24 : 12,
-                        0,
-                      ),
-                      child: Row(
-                        children: [
-                          const BackButton(color: AppColors.ink),
-                          const SizedBox(width: 8),
-                          if (action case final action?) ...[
-                            const Spacer(),
-                            action,
-                          ] else if (status != null)
-                            Expanded(
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  status,
-                                  textAlign: TextAlign.end,
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: AppColors.ink,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                    const BackButton(color: AppColors.ink),
+                    const SizedBox(width: 8),
+                    if (action case final action?) ...[
+                      const Spacer(),
+                      action,
+                    ] else if (status != null)
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            status,
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: AppColors.ink,
+                              fontWeight: FontWeight.w600,
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        padding: padding,
-                        children: [
-                          if (header case final header?)
-                            Padding(padding: inset, child: header)
-                          else if (title != null)
-                            Padding(
-                              padding: inset.copyWith(top: 16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Semantics(
-                                    header: true,
-                                    child: Text(
-                                      title,
-                                      style: theme.textTheme.headlineMedium,
-                                    ),
-                                  ),
-                                  if (subtitle != null) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      subtitle,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(color: NightColors.note),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ...content,
-                        ],
-                      ),
-                    ),
-                    ?footer,
                   ],
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: ListView(
+                  padding: padding,
+                  children: [
+                    if (header case final header?)
+                      Padding(padding: inset, child: header)
+                    else if (title != null)
+                      Padding(
+                        padding: inset.copyWith(top: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: theme.textTheme.headlineMedium,
+                              ),
+                            ),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                subtitle,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: NightColors.note,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ...content,
+                  ],
+                ),
+              ),
+              ?footer,
+            ],
+          ),
         ),
       ),
     );
