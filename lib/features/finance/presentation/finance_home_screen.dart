@@ -976,7 +976,7 @@ class _Card extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   width: 2,
-                  color: selected ? AppColors.ink : Colors.transparent,
+                  color: selected ? AppColors.outline : Colors.transparent,
                 ),
               ),
               child: Column(
