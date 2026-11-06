@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// Finance's tabs: Home, Budget and Split along the bottom. Each tab keeps
-/// its place while another is open.
 class FinanceShell extends StatelessWidget {
   const FinanceShell({super.key, required this.shell});
 
@@ -31,29 +29,43 @@ class FinanceShell extends StatelessWidget {
       },
       child: Scaffold(
         body: shell,
-        bottomNavigationBar: DecoratedBox(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: NightColors.rule)),
+        bottomNavigationBar: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            iconTheme: WidgetStateProperty.resolveWith(
+              (s) => IconThemeData(
+                size: 28,
+                color: s.contains(WidgetState.selected)
+                    ? AppColors.ink
+                    : AppColors.inkMuted,
+              ),
+            ),
           ),
           child: NavigationBar(
+            height: 64,
+            backgroundColor: NightColors.ground,
             selectedIndex: shell.currentIndex,
             onDestinationSelected: _go,
-            indicatorColor: NightColors.rule,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            indicatorColor: Colors.transparent,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home_rounded),
                 label: 'Home',
+                tooltip: 'Home',
               ),
               NavigationDestination(
-                icon: Icon(Icons.donut_large),
+                icon: Icon(Icons.pie_chart_outline_rounded),
+                selectedIcon: Icon(Icons.pie_chart_rounded),
                 label: 'Budget',
+                tooltip: 'Budget',
               ),
               NavigationDestination(
                 icon: Icon(Icons.receipt_long_outlined),
                 selectedIcon: Icon(Icons.receipt_long),
                 label: 'Split',
+                tooltip: 'Split',
               ),
             ],
           ),
