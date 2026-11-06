@@ -35,6 +35,34 @@ void main() {
       expect(ids, ['t16', 't15', 't14']);
     });
 
+    test('last logged goes by when it was added, not the day it is dated', () {
+      final month = FinanceMonth(
+        month: DateTime(2026, 11),
+        categories: const [],
+        transactions: [
+          Transaction(
+            id: 'ahead',
+            categoryId: 'streaming',
+            amountCents: 1399,
+            date: DateTime(2026, 11, 28),
+            createdAt: DateTime(2026, 11, 1, 9),
+          ),
+          Transaction(
+            id: 'today',
+            categoryId: 'groceries',
+            amountCents: 4210,
+            date: DateTime(2026, 11, 5),
+            createdAt: DateTime(2026, 11, 5, 18),
+          ),
+        ],
+      );
+      expect(month.lastLogged?.id, 'today');
+    });
+
+    test('last logged falls back to the newest date without log times', () {
+      expect(demoMonth.lastLogged?.id, 't16');
+    });
+
     test('expenses by day run from the 1st to today and add up', () {
       final days = demoMonth.expensesByDay(fixtureToday);
       expect(days, hasLength(fixtureToday.day));
