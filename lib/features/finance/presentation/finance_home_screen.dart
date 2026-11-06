@@ -1475,7 +1475,6 @@ class _SpendLine extends StatefulWidget {
     required this.month,
   });
 
-  /// What's gone to expenses by the end of each day so far.
   final List<int> byDay;
   final int days;
   final int planCents;

@@ -240,7 +240,6 @@ class _FieldPainter extends CustomPainter {
       0.9,
     );
     if (!fade) return;
-    // Melt the bottom edge into the ground so there's no visible box.
     canvas.drawRect(
       bounds,
       Paint()
