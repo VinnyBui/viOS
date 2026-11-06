@@ -82,14 +82,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     super.dispose();
   }
 
-  /// Home's filter, then the last category saved, then the newest entry's,
-  /// then the first expense category.
+  /// Home's filter, then the last category saved, then the category of the
+  /// entry logged last, then the first expense category.
   Category? _category(FinanceMonth month) {
     for (final id in [
       _categoryId,
       widget.initialCategoryId,
       ref.read(lastCategoryProvider),
-      month.newestFirst.firstOrNull?.categoryId,
+      month.lastLogged?.categoryId,
     ]) {
       final c = id == null ? null : month.category(id);
       if (c != null) return c;
