@@ -300,7 +300,7 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 - **Tool pills:** `night-card`, 48px tall, an 18px ink icon and a `label-large` 600 label. Home's Analytics.
 
 ### Fields
-A `night-card` fill (none on login, where the field sits straight on cobalt) with 14px top corners and an underline: label in soft ink, focused underline 2px ink, outline-blue cursor. Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
+A `night-card` fill (none on login, where the field sits straight on cobalt) with 14px top corners and an underline: label in soft ink, underline paper white at rest and 2px outline blue while focused (login: the reverse), outline-blue cursor. Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
 
 ### Rows
 Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `title-medium` amount on the right, a soft-ink chevron when the row opens something. Divided by `night-rule` hairlines.
