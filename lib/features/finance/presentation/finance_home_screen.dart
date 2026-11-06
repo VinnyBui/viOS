@@ -197,6 +197,8 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                     ),
                   },
                 ),
+                // Clears the floating add button.
+                const SizedBox(height: 96),
               ],
             ),
           ),
