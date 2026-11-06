@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +11,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -101,137 +103,192 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: Stack(
-          children: [
-            const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
-            SafeArea(
-              bottom: false,
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: IntrinsicHeight(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // The title's tap area pads its text by 8; this
+                        // lines the text up with Home's.
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Transform.translate(
+                            offset: const Offset(-8, 0),
+                            child: const ModuleTitle(),
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Split a bill',
+                            style: theme.textTheme.headlineLarge,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _Tabs(
+                          settled: _settled,
+                          onChanged: (v) => setState(() => _settled = v),
+                        ),
+                        const SizedBox(height: 16),
+                        _FadeOnSwitch(
+                          value: _settled,
+                          child: _Groups(settled: _settled),
+                        ),
+                        const Spacer(),
+                        const SizedBox(height: 16),
+                        PressScale(
+                          child: FilledButton.icon(
+                            onPressed: _picking
+                                ? null
+                                : () => _photo(camera: true),
+                            icon: const Icon(Icons.photo_camera_outlined),
+                            label: const Text('Scan receipt'),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          alignment: WrapAlignment.spaceEvenly,
                           children: [
-                            // The title's tap area pads its text by 8; this
-                            // lines the text up with Home's.
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Transform.translate(
-                                offset: const Offset(-8, 0),
-                                child: const ModuleTitle(),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
                               ),
+                              onPressed: _picking
+                                  ? null
+                                  : () => _photo(camera: false),
+                              child: const Text('Choose a photo'),
                             ),
-                            const SizedBox(height: 32),
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                'Split a bill',
-                                style: theme.textTheme.headlineLarge,
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            _Tabs(
-                              settled: _settled,
-                              onChanged: (v) => setState(() => _settled = v),
-                            ),
-                            const SizedBox(height: 16),
-                            _Groups(settled: _settled),
-                            const Spacer(),
-                            const SizedBox(height: 16),
-                            PressScale(
-                              child: FilledButton.icon(
-                                onPressed: _picking
-                                    ? null
-                                    : () => _photo(camera: true),
-                                icon: const Icon(Icons.photo_camera_outlined),
-                                label: const Text('Scan receipt'),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              alignment: WrapAlignment.spaceEvenly,
-                              children: [
-                                TextButton(
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                  ),
-                                  onPressed: _picking
-                                      ? null
-                                      : () => _photo(camera: false),
-                                  child: const Text('Choose a photo'),
-                                ),
-                                TextButton(
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                  ),
-                                  onPressed: _picking ? null : _type,
-                                  child: const Text('Type it in'),
-                                ),
-                              ],
+                              onPressed: _picking ? null : _type,
+                              child: const Text('Type it in'),
                             ),
                           ],
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Tabs extends StatelessWidget {
+class _Tabs extends StatefulWidget {
   const _Tabs({required this.settled, required this.onChanged});
 
   final bool settled;
   final ValueChanged<bool> onChanged;
 
   @override
+  State<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
+  static const _gap = 24.0;
+  static const _labels = ['Open', 'Settled'];
+
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.medium + Motion.stretchLag,
+    value: widget.settled ? 1 : 0,
+  );
+
+  // Flipped in reverse so the leading edge eases out both ways.
+  late final _left = _edge(_lag, 1);
+  late final _right = _edge(0, 1 - _lag);
+
+  static double get _lag =>
+      Motion.stretchLag.inMicroseconds /
+      (Motion.medium + Motion.stretchLag).inMicroseconds;
+
+  CurvedAnimation _edge(double begin, double end) => CurvedAnimation(
+    parent: _controller,
+    curve: Interval(begin, end, curve: Motion.easeOut),
+    reverseCurve: Interval(begin, end, curve: Motion.easeOut.flipped),
+  );
+
+  @override
+  void didUpdateWidget(_Tabs old) {
+    super.didUpdateWidget(old);
+    if (widget.settled == old.settled) return;
+    if (Motion.reduced(context)) {
+      _controller.value = widget.settled ? 1 : 0;
+    } else if (widget.settled) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _left.dispose();
+    _right.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelLarge
         ?.copyWith(fontWeight: FontWeight.w600);
-    Widget tab(bool value, String label) {
-      final on = settled == value;
+    final scaler = MediaQuery.textScalerOf(context);
+    final widths = [
+      for (final label in _labels)
+        math.max(
+          48.0,
+          (TextPainter(
+            text: TextSpan(text: label, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout()).width,
+        ),
+    ];
+    final starts = [0.0, widths[0] + _gap];
+    final ends = [widths[0], widths[0] + _gap + widths[1]];
+
+    Widget tab(int i) {
+      final value = i == 1;
+      final on = widget.settled == value;
       return Semantics(
         button: true,
         selected: on,
         inMutuallyExclusiveGroup: true,
         excludeSemantics: true,
-        label: label,
+        label: _labels[i],
         child: InkWell(
           onTap: () {
             if (on) return;
             HapticFeedback.selectionClick();
-            onChanged(value);
+            widget.onChanged(value);
           },
-          child: AnimatedContainer(
-            duration: Motion.fast,
-            curve: Motion.easeOut,
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Container(
+            width: widths[i],
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  width: 2,
-                  color: on ? AppColors.ink : Colors.transparent,
-                ),
-              ),
-            ),
-            child: Text(
-              label,
-              style: style?.copyWith(
+            child: AnimatedDefaultTextStyle(
+              duration: Motion.fast,
+              curve: Motion.easeOut,
+              style: style!.copyWith(
                 color: on ? AppColors.ink : AppColors.inkSoft,
               ),
+              child: Text(_labels[i], maxLines: 1, softWrap: false),
             ),
           ),
         ),
@@ -242,10 +299,84 @@ class _Tabs extends StatelessWidget {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: NightColors.rule)),
       ),
-      child: Wrap(
-        spacing: 24,
-        children: [tab(false, 'Open'), tab(true, 'Settled')],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Stack(
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                tab(0),
+                const SizedBox(width: _gap),
+                tab(1),
+              ],
+            ),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final left = lerpDouble(starts[0], starts[1], _left.value)!;
+                final right = lerpDouble(ends[0], ends[1], _right.value)!;
+                return Positioned(
+                  left: left,
+                  width: right - left,
+                  bottom: 0,
+                  height: 4,
+                  child: const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(2)),
+                        gradient: LinearGradient(
+                          colors: [
+                            NightColors.lightBright,
+                            NightColors.lightDeep,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// The old list goes at once, so two lists never overlap.
+class _FadeOnSwitch extends StatelessWidget {
+  const _FadeOnSwitch({required this.value, required this.child});
+
+  final bool value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    return AnimatedSwitcher(
+      duration: Motion.medium,
+      reverseDuration: Duration.zero,
+      switchInCurve: Motion.easeOut,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: reduced
+            ? child
+            : AnimatedBuilder(
+                animation: animation,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, 6 * (1 - animation.value)),
+                  child: child,
+                ),
+                child: child,
+              ),
+      ),
+      child: KeyedSubtree(key: ValueKey(value), child: child),
     );
   }
 }
