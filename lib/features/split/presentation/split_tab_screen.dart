@@ -272,7 +272,8 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
         inMutuallyExclusiveGroup: true,
         excludeSemantics: true,
         label: _labels[i],
-        child: InkWell(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () {
             if (on) return;
             HapticFeedback.selectionClick();
