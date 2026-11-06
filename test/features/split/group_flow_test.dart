@@ -73,7 +73,7 @@ Future<FakeSplitGroupRepository> _pump(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Split'));
+  await tester.tap(find.byTooltip('Split'));
   await tester.pumpAndSettle();
   return repository;
 }
