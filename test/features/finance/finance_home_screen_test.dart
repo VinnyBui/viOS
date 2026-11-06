@@ -102,6 +102,35 @@ void main() {
     expect(HomeSettle.played, isTrue);
   });
 
+  testWidgets('Recent scrolls inside its own box, under a header per day', (
+    tester,
+  ) async {
+    await _pump(tester, demoMonth);
+
+    // fixtureToday is 24 Oct 2026.
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Thu, Oct 22', skipOffstage: false), findsOneWidget);
+
+    final list = find.byType(ListView);
+    expect(list, findsOneWidget);
+    await tester.ensureVisible(list);
+    await tester.pumpAndSettle();
+    final box = tester.getRect(list);
+    await tester.drag(list, Offset(0, -box.height));
+    await tester.pumpAndSettle();
+    // The list moved and the page behind it didn't.
+    expect(tester.getRect(list), box);
+    final inner = tester.state<ScrollableState>(
+      find.descendant(of: list, matching: find.byType(Scrollable)),
+    );
+    expect(inner.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('the day before today is called Yesterday', (tester) async {
+    await _pump(tester, dueMonth);
+    expect(find.text('Yesterday', skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('holding the chart says what went out that day', (tester) async {
     await _pump(tester, demoMonth);
     final chart = find.bySemanticsLabel(RegExp('spent this month, against'));
@@ -137,10 +166,13 @@ void main() {
     // Location leads with the category under it; without one the category
     // stands alone.
     expect(
-      find.text('Costco Wholesale Business Center, South San Francisco'),
+      find.text(
+        'Costco Wholesale Business Center, South San Francisco',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
-    expect(find.text('No category'), findsOneWidget);
+    expect(find.text('No category', skipOffstage: false), findsOneWidget);
     expect(find.text('From a deleted category'), findsNothing);
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
