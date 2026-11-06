@@ -43,6 +43,12 @@ abstract final class Motion {
   /// Home settling in once per app launch.
   static const settle = Duration(milliseconds: 1600);
 
+  /// The timeline Home's settle is written on; [settle] stretches it.
+  static const settleTimeline = Duration(milliseconds: 1150);
+
+  /// Home's big total counting up, inside the settle.
+  static const countUp = Duration(milliseconds: 800);
+
   /// Budget's donut turning in as it draws, once per app launch.
   static const spinIn = Duration(milliseconds: 1100);
 

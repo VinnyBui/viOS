@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 /// Two kinds of screen. Screens that hold data (finance, later gym and runs)
-/// are night screens: black, with cobalt as the one colourful surface:
+/// are night screens: black, with at most one cobalt surface:
 /// [NightColors], [AppTheme.night]. Login is full cobalt: [AppTheme.cobalt].
 /// Neither follows the system light/dark setting.
 ///
 /// [AppColors] holds what both share: ink, the signals and the brand cobalt.
 abstract final class AppColors {
-  /// The brand cobalt: the hero card and field on night screens, and the
-  /// whole of the login screen.
+  /// The brand cobalt: the card or field on night screens, and the whole of
+  /// the login screen.
   static const cobalt = Color(0xFF00216A);
 
   /// Outlines on interactive fields (≥3:1 on the night card), the text
@@ -32,7 +32,7 @@ abstract final class AppColors {
   static const caution = Color(0xFFF2C94C);
 }
 
-/// Night screens: data on black, with cobalt as the one colourful surface.
+/// Night screens: data on black, with at most one cobalt surface.
 abstract final class NightColors {
   static const ground = Color(0xFF111111);
 
@@ -51,9 +51,6 @@ abstract final class NightColors {
   static const lightBright = Color(0xFF1A5BD6);
   static const lightDeep = Color(0xFF00429E);
 
-  /// The spending line on the hero card.
-  static const line = Color(0xFF9DB8F5);
-
   /// Category tiles, in order. Ink icons stay ≥3:1 on each.
   static const azure = Color(0xFF3E7BF0);
   static const periwinkle = Color(0xFF5679C2);
@@ -64,6 +61,9 @@ abstract final class NightColors {
 
   /// Income tiles: the darker teal keeps an ink icon readable.
   static const incomeTile = Color(0xFF1B6F63);
+
+  /// Home's spend line, over a dotted fill in [lightBright].
+  static const line = azure;
 }
 
 /// The budget donut: one colour per group money goes out to, set apart in
