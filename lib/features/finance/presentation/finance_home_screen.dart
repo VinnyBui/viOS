@@ -879,8 +879,19 @@ class _CardRow extends StatelessWidget {
       selected: selected == filter,
       onTap: () => onSelect(filter),
       progress: _share(spent, c.budgetCents),
-      barColor: over ? AppColors.seal : AppColors.inkSoft,
+      barColor: _spendColor(spent, c.budgetCents),
     );
+  }
+
+  /// Grey until half the budget is gone, then a warning step at 50% and 75%,
+  /// and seal red once it's over.
+  static Color _spendColor(int spent, int budget) {
+    if (spent > budget) return AppColors.seal;
+    if (budget == 0) return AppColors.inkSoft;
+    final share = spent / budget;
+    if (share >= 0.75) return ChartColors.bills;
+    if (share >= 0.5) return AppColors.caution;
+    return AppColors.inkSoft;
   }
 
   /// Progress toward the plan. Going past it means overspending on bills,
@@ -910,11 +921,7 @@ class _CardRow extends StatelessWidget {
       selected: selected == filter,
       onTap: () => onSelect(filter),
       progress: _share(logged, planned),
-      barColor: overspent
-          ? AppColors.seal
-          : income || past > 0
-          ? AppColors.teal
-          : AppColors.inkSoft,
+      barColor: AppColors.teal,
     );
   }
 

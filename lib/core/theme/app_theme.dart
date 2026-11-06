@@ -27,6 +27,9 @@ abstract final class AppColors {
 
   /// Income and positive change.
   static const teal = Color(0xFF7FD6C9);
+
+  /// A spending bar at half its budget.
+  static const caution = Color(0xFFF2C94C);
 }
 
 /// Night screens: data on black, with cobalt as the one colourful surface.
