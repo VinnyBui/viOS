@@ -35,7 +35,7 @@ class FinanceShell extends StatelessWidget {
               (s) => IconThemeData(
                 size: 28,
                 color: s.contains(WidgetState.selected)
-                    ? AppColors.ink
+                    ? NightColors.azure
                     : AppColors.inkMuted,
               ),
             ),

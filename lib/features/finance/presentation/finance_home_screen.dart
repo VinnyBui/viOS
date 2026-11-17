@@ -18,6 +18,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
+import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
 /// The month at a glance: what's left to spend, each expense category, and
@@ -156,7 +157,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TopBar(month: month),
+                _TopBar(today: today),
                 AnimatedSwitcher(
                   duration: Motion.fast,
                   // The skeleton clears faster than the month fades
@@ -272,11 +273,11 @@ class _ToolPill extends StatelessWidget {
   }
 }
 
-/// The module and the month.
+/// The module and today's date.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.month});
+  const _TopBar({required this.today});
 
-  final DateTime month;
+  final DateTime today;
 
   static const _months = [
     'January', 'February', 'March', 'April', 'May', 'June', 'July', //
@@ -285,34 +286,9 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 24, 0),
-      // Side by side when they fit; at very large text the month drops
-      // under the title instead of being cut.
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          const ModuleTitle(),
-          Container(
-            margin: const EdgeInsets.only(left: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: NightColors.card,
-              borderRadius: BorderRadius.circular(9999),
-            ),
-            child: Text(
-              '${_months[month.month - 1]} ${month.year}',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: DateHeader(title: const ModuleTitle(), date: today),
     );
   }
 }
