@@ -82,15 +82,10 @@ abstract final class ChartColors {
   static const track = NightColors.card;
 }
 
-/// Fitness day-type tiles: shades of red, each ≥3:1 under an ink icon. Red
-/// here is identity, never a signal; errors stay seal red.
+/// Fitness's one colour: the red of a workout being recorded (the Record
+/// dot and "Recording"). Never an error; errors stay seal red.
 abstract final class FitnessColors {
-  static const push = Color(0xFFD0453A);
-  static const pull = Color(0xFFA83250);
-  static const legs = Color(0xFFC2552D);
-  static const arms = Color(0xFFB8323F);
-  static const upper = Color(0xFF8F2D2D);
-  static const lower = Color(0xFF9C4A2E);
+  static const record = Color(0xFFD0453A);
 }
 
 abstract final class AppFonts {
@@ -144,28 +139,33 @@ class _Palette {
 abstract final class AppTheme {
   /// Screens that hold data: finance, later gym and runs. Also the app's
   /// default, so anything outside a route reads as night too.
-  static ThemeData night() => _build(
-    const _Palette(
-      brightness: Brightness.dark,
-      ground: NightColors.ground,
-      band: NightColors.ground,
-      bandInk: AppColors.ink,
-      page: NightColors.card,
-      rule: NightColors.rule,
-      outline: AppColors.outline,
-      ink: AppColors.ink,
-      inkSoft: AppColors.inkSoft,
-      inkMuted: AppColors.inkMuted,
-      // Dark actions vanish on near-black, so the one action is light.
-      action: AppColors.ink,
-      onAction: NightColors.ground,
-      accent: AppColors.outline,
-      seal: AppColors.seal,
-      teal: AppColors.teal,
-      // White at rest, blue while typing: the blue says which field is live.
-      fieldLine: AppColors.ink,
-      fieldFocus: AppColors.outline,
-    ),
+  static ThemeData night() => _build(_night());
+
+  /// Night, with fitness's red in every role finance gives its blue:
+  /// outlines, the focused field, cursor and selection.
+  static ThemeData fitness() => _build(_night(module: FitnessColors.record));
+
+  /// [module] is the module's own colour; everything else is shared.
+  static _Palette _night({Color module = AppColors.outline}) => _Palette(
+    brightness: Brightness.dark,
+    ground: NightColors.ground,
+    band: NightColors.ground,
+    bandInk: AppColors.ink,
+    page: NightColors.card,
+    rule: NightColors.rule,
+    outline: module,
+    ink: AppColors.ink,
+    inkSoft: AppColors.inkSoft,
+    inkMuted: AppColors.inkMuted,
+    // Dark actions vanish on near-black, so the one action is light.
+    action: AppColors.ink,
+    onAction: NightColors.ground,
+    accent: module,
+    seal: AppColors.seal,
+    teal: AppColors.teal,
+    // White at rest, coloured while typing: says which field is live.
+    fieldLine: AppColors.ink,
+    fieldFocus: module,
   );
 
   static ThemeData cobalt() => _build(

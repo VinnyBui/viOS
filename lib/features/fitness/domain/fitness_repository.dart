@@ -7,6 +7,14 @@ abstract interface class FitnessRepository {
   /// Saves a finished workout and any new exercises in it. Safe to call
   /// again for the same workout.
   Future<void> save(Workout session, List<Exercise> exercises);
+
+  Future<void> rename(String workoutId, String name);
+
+  /// Deletes a workout and its sets.
+  Future<void> delete(String workoutId);
+
+  /// Deletes an exercise, its sets, and any workout left with none.
+  Future<void> deleteExercise(String exerciseId);
 }
 
 /// Something went wrong reaching the workouts; [message] is safe to show.

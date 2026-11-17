@@ -15,10 +15,13 @@ class SupabaseFitnessRepository implements FitnessRepository {
   final SupabaseClient _client;
   final Duration timeout;
 
-  /// How many recent workouts come back: enough for the last week, the last
-  /// of each day type and three sessions of most exercises, while staying
-  /// under the server's row cap for their sets.
-  static const recent = 40;
+  /// How many recent workouts come back: enough for Progress's 12 weeks
+  /// even training every day.
+  static const recent = 84;
+
+  /// Workouts per sets request, so one request stays well under the
+  /// server's 1,000-row cap.
+  static const _setsBatch = 15;
 
   static const _offline = 'No connection. Check your internet and try again.';
   static const _noResponse = "Supabase didn't respond. Try again.";
@@ -30,20 +33,25 @@ class SupabaseFitnessRepository implements FitnessRepository {
           _client.from('fitness_exercises').select('id, name'),
           _client
               .from('fitness_workouts')
-              .select('id, day_type, started_at, finished_at')
+              .select('id, name, started_at, finished_at')
               .order('started_at', ascending: false)
               .limit(recent),
         ]);
         final ids = [for (final w in workouts) w['id'] as String];
-        final sets = ids.isEmpty
-            ? const <Map<String, dynamic>>[]
-            : await _client
-                  .from('fitness_sets')
-                  .select(
-                    'id, workout_id, exercise_id, exercise_position, position, '
-                    'weight, reps, note',
-                  )
-                  .inFilter('workout_id', ids);
+        final batches = await Future.wait([
+          for (var i = 0; i < ids.length; i += _setsBatch)
+            _client
+                .from('fitness_sets')
+                .select(
+                  'id, workout_id, exercise_id, exercise_position, position, '
+                  'weight, reps, note',
+                )
+                .inFilter(
+                  'workout_id',
+                  ids.sublist(i, (i + _setsBatch).clamp(0, ids.length)),
+                ),
+        ]);
+        final sets = [for (final b in batches) ...b];
 
         final byWorkout = <String, List<Map<String, dynamic>>>{};
         for (final s in sets) {
@@ -59,7 +67,7 @@ class SupabaseFitnessRepository implements FitnessRepository {
             for (final w in workouts)
               Workout(
                 id: w['id'] as String,
-                dayType: DayType.values.byName(w['day_type'] as String),
+                name: w['name'] as String,
                 startedAt: DateTime.parse(w['started_at'] as String).toLocal(),
                 finishedAt: DateTime.parse(w['finished_at'] as String)
                     .toLocal(),
@@ -106,7 +114,7 @@ class SupabaseFitnessRepository implements FitnessRepository {
       params: {
         'p_workout': {
           'id': session.id,
-          'day_type': session.dayType.name,
+          'name': session.name.trim(),
           'started_at': session.startedAt.toUtc().toIso8601String(),
           'finished_at': session.finishedAt.toUtc().toIso8601String(),
           'exercises': [
@@ -127,6 +135,31 @@ class SupabaseFitnessRepository implements FitnessRepository {
           ],
         },
       },
+    ),
+  );
+
+  @override
+  Future<void> rename(String workoutId, String name) => _guard(
+    "Couldn't rename the workout. Try again.",
+    () => _client
+        .from('fitness_workouts')
+        .update({'name': name.trim()})
+        .eq('id', workoutId),
+  );
+
+  // Its sets go with it (on delete cascade).
+  @override
+  Future<void> delete(String workoutId) => _guard(
+    "Couldn't delete the workout. Try again.",
+    () => _client.from('fitness_workouts').delete().eq('id', workoutId),
+  );
+
+  @override
+  Future<void> deleteExercise(String exerciseId) => _guard(
+    "Couldn't delete the exercise. Try again.",
+    () => _client.rpc<void>(
+      'delete_exercise',
+      params: {'p_exercise_id': exerciseId},
     ),
   );
 
