@@ -25,12 +25,7 @@ colors:
   seal: "#FF97A0"
   teal: "#7FD6C9"
   caution: "#F2C94C"
-  fitness-push: "#D0453A"
-  fitness-pull: "#A83250"
-  fitness-legs: "#C2552D"
-  fitness-arms: "#B8323F"
-  fitness-upper: "#8F2D2D"
-  fitness-lower: "#9C4A2E"
+  fitness-record: "#D0453A"
 typography:
   display-total:
     fontFamily: "Geist"
@@ -241,7 +236,7 @@ Black and neutral greys, one brand blue, two signals, and a separate set of iden
 - **Category tiles** (home): expense categories take the tile blues in order (azure #3E7BF0, periwinkle #5679C2, steel #2A6AA8, iris #5B5FC7, slate #53709A), each ≥3:1 under an ink icon; income uses dark teal `#1B6F63`; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
 - **Chart colours** (`ChartColors`, budget only): savings cyan `#1F8FB5`, bills orange `#D9622B`, expenses azure `#3E7BF0`, debt rose `#D55181`; unassigned `night-rule`; empty track `night-card`. A group's categories are lighter shades of its colour.
 - **Faces** (Split): the owner is ink; the rest take azure, steel, bills orange and iris in turn, each with the label colour that stays readable on it.
-- **Fitness day types** (`FitnessColors`): Fitness has no cobalt surface; its colour is red, spent as solid tiles and marks on black, never as a wash or glow. Push `#D0453A`, Pull `#A83250`, Legs `#C2552D`, Arms `#B8323F`, Upper `#8F2D2D`, Lower `#9C4A2E`, each ≥3:1 under an ink icon. They mark the day type (its tile, its dot in the week, finished exercises in the progress bars) and never stand in for seal red.
+- **Recording red** (`FitnessColors.record` `#D0453A`): Fitness has no cobalt surface and no other colour. Its marks (trained days, bars) are paper white; red only means "a workout is being recorded": the dot in the Record button while one is open, and the dot beside "Recording". It also takes every role outline blue has on finance (focus underline, cursor, selection, control outlines), via `AppTheme.fitness()` on every fitness route. Fitness screens use no blue. Never a wash or glow, and never stands in for seal red.
 
 ### Login
 The cobalt theme (`AppTheme.cobalt()`), used only by login: cobalt from edge to edge with the drifting lights and grain (`CobaltField`, no fade), paper-white ink and button with a cobalt label, soft ink for the tagline and field labels, outline blue for the field underlines, seal red for errors. No second colour: the screen is cobalt, paper white and a little blue.
@@ -365,11 +360,15 @@ Bill math only: nothing is saved but the owner's own share, if they log it.
 - **Names and amounts** in rows use `NameAndAmount`: the amount moves under the name when it would take more than half the row.
 
 ### Fitness (Nov 2026)
-Lifting first; runs join later. One screen, no tabs, on plain black.
-- **Home:** "Fitness ▾"; a **Resume** card (`night-card`, the day tile, "Resume Push", "3 sets so far · started 6:10 pm") while a workout is open; **Last 7 days** as seven 36px dots, today on the right (ringed in ink when empty), a trained day filled with its day type's colour and named under its weekday; then "Start a workout": one 64px row per day type with its 40px tile and "4 days ago" (or "Not done yet"). Starting a day while another is open asks in a sheet: "Back to Push" (primary) or a seal-red "Discard Push and start Pull". Finished workouts not uploaded yet are listed in one soft line.
-- **Logging a workout** rises over Home. It opens on the exercises of the last workout of that day type, in order, each ready with the weight and reps of its last set. Top: a down arrow (leave, the workout stays open), the 36px day tile, the day in `title-large` with "Mon 16 Nov · 24 min", and an outlined **Finish**. Then previous and next arrows around one bar per exercise (ink for this one, the day colour once it has sets, `night-rule` otherwise) and "2 of 6"; tapping the bars shows the whole workout. The exercise name in `headline-medium` with an **Add exercise** pill; **Last sessions** (the latest three: date, weight, "12 · 12 · 11"); **Today** (each set as "72.5 × 11" with a teal tick). Under the thumb: a weight stepper (−/+ 2.5, tap the number for a pad) and a reps stepper (−/+ 1) on `night-card`, then the one action, "Log set 3". Tapping a set loads it into the steppers ("Save set 1") with a seal-red delete beside it. With big text or a short screen the controls scroll with the exercise instead of pinning.
-- **The workout so far:** each exercise with its sets in the owner's notes style ("72.5 / 12 12 11", or "185×12  187.5×10" when the weight changed), a teal tick once started, a ⋮ for Swap or Remove, and Add exercise.
-- **Finish** shows the day, the set count in `display-total`, "4 exercises · 52 min" in `night-note`, the exercises as note lines, and **Save workout**. Exercises with no sets are left out; a workout with none just closes.
+Lifting first; runs join later. Plain black. There are no day types: the owner names each workout ("Back and biceps") before it starts.
+- **Bottom bar:** Activities · Record · Progress, styled like Finance's (icons only, the open tab white, the rest muted). Record isn't a tab: a ring with a dot, grey while idle and the dot red while a workout is open; it opens Record, or the open workout.
+- **Activities:** "Fitness ▾"; a **Resume** card (`night-card`, "Resume Back day", a red dot and "Recording · 3 sets so far", an ✕ that asks before discarding) while a workout is open; **This week** as seven 36px dots Monday to Sunday (a trained day filled paper white, today ringed, days to come dashed) with "2 days · 2h 4m"; then every workout newest first, divided by hairlines: the day and time in soft ink, the name in `headline-medium`, Time and Sets, and up to six exercises with their best set ("185 × 12"), then "+2 more". Tapping one opens it. Finished workouts not uploaded yet are listed in one soft line.
+- **A past workout:** back, the name, "Mon 16 Nov · 6:10 – 7:22 pm", Time / Sets / Exercises, then each exercise with **a row per set** ("Set 1   140 lb   10 reps"; bodyweight reads "Body weight"), and **Repeat this workout**.
+- **Record:** "What are you training?" in `headline-large` over one field. Past workouts (the latest under each name) are listed to repeat; typing filters them. A new name offers "Start “Back day”" (an empty workout); a name that's been used puts "Repeat Back and biceps" first and "Start “…” empty" under it.
+- **Progress:** "Fitness ▾"; the month with ‹ ›, Days trained / This week / Time; a calendar with trained days filled paper white and today ringed; **Past 12 weeks** as one bar per week of days trained (0–7, gridlines at 3.5 and 7, muted bars with the picked week in ink, this week by default); tapping a bar names it ("Week of Nov 9: 3 days").
+- **Logging a workout** rises over Activities. A repeated workout opens on its exercises, in order, each ready with the weight and reps of its last set; a fresh one opens on "No exercises yet" and **Add exercise**. Top: a down arrow (leave, the workout stays open), the name in `title-large` with a red dot and "Recording · 24 min", and an outlined **Finish**. Then previous and next arrows around one bar per exercise (ink for this one, muted once it has sets, `night-rule` otherwise) and "2 of 6"; tapping the bars shows the whole workout. The exercise name in `headline-medium` with an **Add exercise** pill; **Last sessions** (the latest three: date, weight, "12 · 12 · 11"); **Today** (each set as "72.5 × 11" with a teal tick). Under the thumb: a weight stepper (−/+ 2.5, tap the number for a pad) and a reps stepper (−/+ 1) on `night-card`, then the one action, "Log set 3". Tapping a set loads it into the steppers ("Save set 1") with a seal-red delete beside it. With big text or a short screen the controls scroll with the exercise instead of pinning.
+- **The workout so far:** each exercise with its sets in the owner's notes style ("72.5 / 12 12 11", or "185×12  187.5×10" when the weight changed) and a teal tick once started; one not started yet reads "Last time 72.5 / 12 12 11" in muted ink with no tick. A ⋮ for Swap or Remove, and Add exercise.
+- **Finish** shows the name and day, the set count in `display-total`, "4 exercises · 52 min" in `night-note`, each exercise with a row per set, and **Save workout**. Nothing to pick. Exercises with no sets are left out; a workout with none just closes.
 - **Exercises** are names, variation included ("Iso cable rear delts" is its own exercise). The picker searches them, most recent first, and offers to add what was typed.
 - **Saving:** the open workout is kept on the phone after every change and survives the app closing. A finished one is kept until it uploads; offline, the last loaded history stands in.
 
