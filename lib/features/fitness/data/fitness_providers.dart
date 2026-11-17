@@ -149,6 +149,83 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
   }
 
   Future<void> retry() async => ref.invalidateSelf();
+
+  Future<void> rename(String workoutId, String name) => _edit(
+    workoutId,
+    (log) => log.renamed(workoutId, name),
+    (p) => (session: p.session.withName(name), exercises: p.exercises),
+    (repo) => repo.rename(workoutId, name),
+  );
+
+  Future<void> delete(String workoutId) => _edit(
+    workoutId,
+    (log) => log.without(workoutId),
+    (_) => null,
+    (repo) => repo.delete(workoutId),
+  );
+
+  /// Deletes an exercise everywhere: the server (unless it never got
+  /// there), the workouts waiting to upload, and the log. A failure puts the
+  /// log back and rethrows.
+  Future<void> deleteExercise(String exerciseId) async {
+    final before = state.value ?? FitnessLog.empty;
+    state = AsyncData(before.withoutExercise(exerciseId));
+    final pending = _readPending(_store);
+    final onlyHere =
+        pending.any((p) => p.exercises.any((e) => e.id == exerciseId)) &&
+        _cached()?.exercise(exerciseId) == null;
+    if (!onlyHere) {
+      try {
+        await ref.read(fitnessRepositoryProvider).deleteExercise(exerciseId);
+      } on FitnessFailure {
+        state = AsyncData(before);
+        rethrow;
+      }
+    }
+    await _writePending(_store, [
+      for (final p in pending)
+        if (p.session.withoutExercise(exerciseId) case final kept
+            when kept.exercises.isNotEmpty)
+          (
+            session: kept,
+            exercises: [
+              for (final e in p.exercises)
+                if (e.id != exerciseId) e,
+            ],
+          ),
+    ]);
+    await _store.write(_Keys.log, jsonEncode(state.value!.toJson()));
+  }
+
+  /// Shows [onLog] at once. A workout still waiting to upload is changed in
+  /// the queue ([onPending]; null drops it); an uploaded one goes to the
+  /// server, and a failure puts the log back and rethrows.
+  Future<void> _edit(
+    String workoutId,
+    FitnessLog Function(FitnessLog) onLog,
+    Pending? Function(Pending) onPending,
+    Future<void> Function(FitnessRepository) onServer,
+  ) async {
+    final before = state.value ?? FitnessLog.empty;
+    final pending = _readPending(_store);
+    final queued = pending.indexWhere((p) => p.session.id == workoutId);
+    state = AsyncData(onLog(before));
+    if (queued >= 0) {
+      final changed = onPending(pending[queued]);
+      await _writePending(_store, [
+        for (var i = 0; i < pending.length; i++)
+          if (i != queued) pending[i] else ?changed,
+      ]);
+      return;
+    }
+    try {
+      await onServer(ref.read(fitnessRepositoryProvider));
+    } on FitnessFailure {
+      state = AsyncData(before);
+      rethrow;
+    }
+    await _store.write(_Keys.log, jsonEncode(state.value!.toJson()));
+  }
 }
 
 /// How many finished workouts are only on this phone.
@@ -185,8 +262,11 @@ class WorkoutController extends Notifier<ActiveWorkout?> {
     );
   }
 
-  void start(DayType type, FitnessLog log) =>
-      _set(ActiveWorkout.start(type, log, ref.read(fitnessClockProvider)()));
+  void startFresh(String name) =>
+      _set(ActiveWorkout.fresh(name, ref.read(fitnessClockProvider)()));
+
+  void repeat(Workout past, FitnessLog log) =>
+      _set(ActiveWorkout.repeat(past, log, ref.read(fitnessClockProvider)()));
 
   void change(ActiveWorkout Function(ActiveWorkout) edit) {
     if (state case final w?) _set(edit(w));

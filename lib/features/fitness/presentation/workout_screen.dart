@@ -9,6 +9,7 @@ import '../../../core/theme/motion.dart';
 import '../data/fitness_providers.dart';
 import '../domain/active_workout.dart';
 import '../domain/fitness.dart';
+import '../domain/fitness_repository.dart';
 import 'exercise_picker.dart';
 import 'fitness_widgets.dart';
 
@@ -55,10 +56,21 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       context,
       known: _known(w),
       skip: {for (final e in w.exercises) e.id},
+      usage: _log.usage,
+      onDelete: _deleteExercise,
     );
     if (picked == null) return;
     _change((w) => w.add(picked, _log));
     _show(_Mode.log);
+  }
+
+  Future<void> _deleteExercise(Exercise e) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(fitnessLogProvider.notifier).deleteExercise(e.id);
+    } on FitnessFailure catch (f) {
+      messenger.showSnackBar(SnackBar(content: Text(f.message)));
+    }
   }
 
   Future<void> _swap(ActiveWorkout w, int i) async {
@@ -66,6 +78,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       context,
       known: _known(w),
       skip: {for (final e in w.exercises) e.id},
+      usage: _log.usage,
+      onDelete: _deleteExercise,
       title: 'Swap ${w.items[i].exercise.name}',
     );
     if (picked == null) return;
@@ -89,6 +103,25 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     final editing = _editing;
     _change((w) => editing == null ? w.logSet() : w.replaceSet(editing));
     setState(() => _editing = null);
+  }
+
+  void _deleteSet(ActiveWorkout w, int i) {
+    final item = w.current!;
+    final set = item.sets[i];
+    setState(() => _editing = null);
+    _change((w) => w.deleteSet(i));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Deleted set ${i + 1}'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () =>
+                _change((w) => w.restoreSet(item.exercise.id, i, set)),
+          ),
+        ),
+      );
   }
 
   Future<void> _finish() async {
@@ -143,10 +176,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                   setState(() => _editing = i);
                   _change((w) => w.pickSet(i));
                 },
-                onDeleteSet: (i) {
-                  setState(() => _editing = null);
-                  _change((w) => w.deleteSet(i));
-                },
+                onDeleteSet: (i) => _deleteSet(workout, i),
                 onWeightStep: (by) => _change((w) => w.stepWeight(by)),
                 onRepsStep: (by) => _change((w) => w.stepReps(by)),
                 onTypeWeight: () => _typeWeight(workout.current?.weight ?? 0),
@@ -155,6 +185,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
               _Mode.list => _ListView(
                 key: const ValueKey(_Mode.list),
                 workout: workout,
+                log: _log,
                 now: now,
                 onBack: () => _show(_Mode.log),
                 onFinish: () => _show(_Mode.done),
@@ -215,20 +246,23 @@ class _TopBar extends StatelessWidget {
             icon: Icon(leading, color: AppColors.ink),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
-          DayTile(workout.dayType, size: 36),
-          const SizedBox(width: 10),
+          const SizedBox(width: 4),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title ?? workout.dayType.label,
-                  style: theme.textTheme.titleLarge,
-                ),
-                Text(
-                  '${dayDate(workout.startedAt)} · '
-                  '${duration(workout.startedAt, now)}',
-                  style: theme.textTheme.bodySmall,
+                Text(title ?? workout.name, style: theme.textTheme.titleLarge),
+                Row(
+                  children: [
+                    const RecordingDot(),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Recording · ${duration(workout.startedAt, now)}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -236,7 +270,9 @@ class _TopBar extends StatelessWidget {
           if (onFinish case final finish?)
             OutlinedButton(
               onPressed: finish,
+              // Finish stops the recording, so it wears the recording red.
               style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: FitnessColors.record),
                 minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 textStyle: theme.textTheme.labelLarge?.copyWith(
@@ -302,13 +338,6 @@ class _LogView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
               children: [
                 Text('No exercises yet', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 8),
-                Text(
-                  'Add the first one and its last sessions show here.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.inkSoft,
-                  ),
-                ),
               ],
             ),
           ),
@@ -324,6 +353,10 @@ class _LogView extends StatelessWidget {
     }
 
     final history = log.historyOf(item.exercise.id);
+    // Last time's sets past the ones logged, greyed, to aim at.
+    final ghosts = history.isEmpty
+        ? const <SetEntry>[]
+        : history.first.sets.skip(item.sets.length).toList();
     final i = workout.index;
     final count = workout.items.length;
 
@@ -347,38 +380,34 @@ class _LogView extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            onPressed: i < count - 1 ? () => onGo(i + 1) : null,
-            tooltip: 'Next exercise',
-            icon: const Icon(Icons.chevron_right),
-          ),
+          // On the last exercise, "next" means adding one.
+          if (i < count - 1)
+            IconButton(
+              onPressed: () => onGo(i + 1),
+              tooltip: 'Next exercise',
+              icon: const Icon(Icons.chevron_right),
+            )
+          else
+            IconButton(
+              onPressed: onAdd,
+              tooltip: 'Add exercise',
+              style: IconButton.styleFrom(
+                backgroundColor: NightColors.card,
+                fixedSize: const Size(40, 40),
+                minimumSize: const Size(40, 40),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              icon: const Icon(Icons.add, size: 20, color: AppColors.ink),
+            ),
         ],
       ),
       const SizedBox(height: 4),
       Text(item.exercise.name, style: theme.textTheme.headlineMedium),
-      const SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerRight,
-        child: _Pill(icon: Icons.add, label: 'Add exercise', onTap: onAdd),
-      ),
-      const SizedBox(height: 16),
-      const SectionLabel('Last sessions'),
-      const SizedBox(height: 4),
-      if (history.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            'First time. Nothing to compare yet.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.inkMuted,
-            ),
-          ),
-        ),
-      for (final h in history) _HistoryRow(session: h),
+      _LastTime(key: ValueKey(item.exercise.id), history: history),
       const SizedBox(height: 20),
       const SectionLabel('Today'),
       const SizedBox(height: 4),
-      if (item.sets.isEmpty)
+      if (item.sets.isEmpty && ghosts.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
@@ -396,6 +425,8 @@ class _LogView extends StatelessWidget {
           onTap: () => onPickSet(k),
           onDelete: () => onDeleteSet(k),
         ),
+      for (final (k, s) in ghosts.indexed)
+        _GhostRow(number: item.sets.length + k + 1, set: s),
     ];
 
     List<Widget> controls(double side) => [
@@ -485,7 +516,7 @@ class _LogView extends StatelessWidget {
   }
 }
 
-/// A bar per exercise: ink for this one, red for ones with sets, then
+/// A bar per exercise: ink for this one, soft ink for ones with sets, then
 /// "2 of 6".
 class _Progress extends StatelessWidget {
   const _Progress({required this.workout});
@@ -514,7 +545,7 @@ class _Progress extends StatelessWidget {
                     color: k == workout.index
                         ? AppColors.ink
                         : item.sets.isNotEmpty
-                        ? workout.dayType.color
+                        ? AppColors.inkMuted
                         : NightColors.rule,
                   ),
                 ),
@@ -531,40 +562,119 @@ class _Progress extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.label, required this.onTap});
+/// Numbers bold, units soft: "72.5 lb × 12, 12, 11 reps".
+InlineSpan _setsSpan(ThemeData theme, List<SetEntry> sets) {
+  final unit = theme.textTheme.bodyMedium?.copyWith(
+    color: AppColors.inkSoft,
+    fontWeight: FontWeight.w400,
+  );
+  if (sets.any((s) => s.weight != sets.first.weight)) {
+    return TextSpan(
+      text: notesLine(sets),
+      style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
+    );
+  }
+  final body = sets.first.weight == 0;
+  return TextSpan(
+    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+    children: [
+      TextSpan(text: body ? 'Body weight' : formatWeight(sets.first.weight)),
+      TextSpan(text: body ? ' × ' : ' lb × ', style: unit),
+      TextSpan(text: sets.map((s) => s.reps).join(', ')),
+      TextSpan(text: ' reps', style: unit),
+    ],
+  );
+}
 
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+/// One line under the exercise: the last time it was done. Tapping it opens
+/// the last three.
+class _LastTime extends StatefulWidget {
+  const _LastTime({super.key, required this.history});
+
+  final List<PastSession> history;
+
+  @override
+  State<_LastTime> createState() => _LastTimeState();
+}
+
+class _LastTimeState extends State<_LastTime> {
+  var _open = false;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: NightColors.card,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: AppColors.ink),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
+    final theme = Theme.of(context);
+    final history = widget.history;
+    final soft = theme.textTheme.bodyMedium?.copyWith(
+      color: AppColors.inkMuted,
+    );
+    if (history.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text('First time. Nothing to compare yet.', style: soft),
+      );
+    }
+    final last = history.first;
+    final move = Motion.reduced(context) ? Duration.zero : Motion.fast;
+    final Widget more = _open
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final h in history) _HistoryRow(session: h)],
+          )
+        : const SizedBox(width: double.infinity);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          label:
+              'Last time, ${shortDate(last.date)}: ${notesLine(last.sets)}. '
+              '${_open ? 'Hide' : 'Show'} the last ${history.length}',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => setState(() => _open = !_open),
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Last time · ${shortDate(last.date)} · ',
+                            style: soft,
+                          ),
+                          _setsSpan(theme, last.sets),
+                        ],
+                      ),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: move,
+                    child: const Icon(
+                      Icons.expand_more,
+                      size: 20,
+                      color: AppColors.inkSoft,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (move == Duration.zero)
+          more
+        else
+          AnimatedSize(
+            duration: move,
+            curve: Motion.easeOut,
+            alignment: Alignment.topCenter,
+            child: more,
+          ),
+      ],
     );
   }
 }
@@ -577,8 +687,6 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sets = session.sets;
-    final same = sets.every((s) => s.weight == sets.first.weight);
     return Container(
       constraints: const BoxConstraints(minHeight: 40),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -597,32 +705,81 @@ class _HistoryRow extends StatelessWidget {
           ),
           Expanded(
             child: Text.rich(
-              same
-                  ? TextSpan(
-                      children: [
-                        TextSpan(
-                          text: formatWeight(sets.first.weight),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        TextSpan(
-                          text: '   ${sets.map((s) => s.reps).join(' · ')}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.inkSoft,
-                          ),
-                        ),
-                      ],
-                    )
-                  : TextSpan(
-                      text: notesLine(sets),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.inkSoft,
-                      ),
-                    ),
+              _setsSpan(theme, session.sets),
+              semanticsLabel: notesLine(session.sets),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A set from last time not matched yet today.
+class _GhostRow extends StatelessWidget {
+  const _GhostRow({required this.number, required this.set});
+
+  final int number;
+  final SetEntry set;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.titleMedium?.copyWith(
+      color: AppColors.inkMuted,
+    );
+    final unit = theme.textTheme.bodyMedium?.copyWith(
+      color: AppColors.inkMuted,
+      fontWeight: FontWeight.w400,
+    );
+    final body = set.weight == 0;
+    return Semantics(
+      container: true,
+      label:
+          'Set $number last time: '
+          '${body ? 'body weight' : '${formatWeight(set.weight)} pounds'}, '
+          '${set.reps} reps',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: NightColors.rule)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 52,
+              child: Text('Set $number', style: theme.textTheme.bodySmall),
+            ),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  style: muted,
+                  children: [
+                    TextSpan(
+                      text: body ? 'Body weight' : formatWeight(set.weight),
+                    ),
+                    TextSpan(text: body ? ' × ' : ' lb × ', style: unit),
+                    TextSpan(text: '${set.reps}'),
+                    TextSpan(
+                      text: set.reps == 1 ? ' rep' : ' reps',
+                      style: unit,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(
+                'last time',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -645,7 +802,11 @@ class _SetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AnimatedContainer(
+    final unit = theme.textTheme.bodyMedium?.copyWith(
+      color: AppColors.inkSoft,
+      fontWeight: FontWeight.w400,
+    );
+    final row = AnimatedContainer(
       duration: Motion.fast,
       decoration: BoxDecoration(
         color: editing ? NightColors.card : null,
@@ -680,9 +841,26 @@ class _SetRow extends StatelessWidget {
                         ),
                       ),
                       Expanded(
-                        child: Text(
-                          '${formatWeight(set.weight)} × ${set.reps}',
-                          style: theme.textTheme.titleMedium,
+                        child: Text.rich(
+                          TextSpan(
+                            style: theme.textTheme.titleMedium,
+                            children: [
+                              TextSpan(
+                                text: set.weight == 0
+                                    ? 'Body weight'
+                                    : formatWeight(set.weight),
+                              ),
+                              TextSpan(
+                                text: set.weight == 0 ? ' × ' : ' lb × ',
+                                style: unit,
+                              ),
+                              TextSpan(text: '${set.reps}'),
+                              TextSpan(
+                                text: set.reps == 1 ? ' rep' : ' reps',
+                                style: unit,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -704,6 +882,21 @@ class _SetRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+    return Dismissible(
+      key: ValueKey(set.id),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => onDelete(),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 12),
+        decoration: BoxDecoration(
+          color: AppColors.seal,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.delete_outline, color: NightColors.ground),
+      ),
+      child: row,
     );
   }
 }
@@ -911,6 +1104,7 @@ class _ListView extends StatelessWidget {
   const _ListView({
     super.key,
     required this.workout,
+    required this.log,
     required this.now,
     required this.onBack,
     required this.onFinish,
@@ -921,9 +1115,20 @@ class _ListView extends StatelessWidget {
   });
 
   final ActiveWorkout workout;
+  final FitnessLog log;
   final DateTime now;
   final VoidCallback onBack, onFinish, onAdd;
   final ValueChanged<int> onOpen, onSwap, onRemove;
+
+  /// Sets done today, or for an untouched exercise what it was last time,
+  /// greyed so it doesn't read as done.
+  String _line(WorkoutItem item) {
+    if (item.sets.isNotEmpty) return notesLine(item.sets);
+    final last = log.historyOf(item.exercise.id, limit: 1);
+    return last.isEmpty
+        ? 'Not started'
+        : 'Last time ${notesLine(last.first.sets)}';
+  }
 
   void _menu(BuildContext context, int i) {
     final name = workout.items[i].exercise.name;
@@ -997,7 +1202,7 @@ class _ListView extends StatelessWidget {
           leading: Icons.arrow_back,
           leadingLabel: 'Back to the exercise',
           onLeading: onBack,
-          title: '${workout.dayType.label} so far',
+          title: '${workout.name} so far',
           onFinish: onFinish,
         ),
         Expanded(
@@ -1032,9 +1237,7 @@ class _ListView extends StatelessWidget {
                                             ),
                                       ),
                                       Text(
-                                        item.sets.isEmpty
-                                            ? 'Not started'
-                                            : notesLine(item.sets),
+                                        _line(item),
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(
                                               color: item.sets.isEmpty
@@ -1136,17 +1339,9 @@ class _DoneView extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
             children: [
-              Row(
-                children: [
-                  DayTile(workout.dayType, size: 36),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${workout.dayType.label} · ${dayDate(workout.startedAt)}',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
+              Text(
+                '${workout.name} · ${dayDate(workout.startedAt)}',
+                style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 8),
               FittedBox(
@@ -1164,32 +1359,12 @@ class _DoneView extends StatelessWidget {
                     : '${plural(done.length, 'exercise')} · '
                           '${duration(workout.startedAt, now)}',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: NightColors.note,
+                  color: AppColors.inkSoft,
                 ),
               ),
               const SizedBox(height: 20),
               for (final item in done)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: NightColors.rule)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.exercise.name,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        notesLine(item.sets),
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
+                ExerciseSetRows(name: item.exercise.name, sets: item.sets),
             ],
           ),
         ),
