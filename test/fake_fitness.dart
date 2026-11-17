@@ -42,6 +42,38 @@ class FakeFitnessRepository implements FitnessRepository {
       session,
     ];
   }
+
+  @override
+  Future<void> rename(String workoutId, String name) async {
+    _check();
+    workouts = [
+      for (final w in workouts) w.id == workoutId ? w.withName(name) : w,
+    ];
+  }
+
+  @override
+  Future<void> delete(String workoutId) async {
+    _check();
+    workouts = [
+      for (final w in workouts)
+        if (w.id != workoutId) w,
+    ];
+  }
+
+  @override
+  Future<void> deleteExercise(String exerciseId) async {
+    _check();
+    exercises = [
+      for (final e in exercises)
+        if (e.id != exerciseId) e,
+    ];
+    workouts = [
+      for (final w in workouts)
+        if (w.withoutExercise(exerciseId) case final kept
+            when kept.exercises.isNotEmpty)
+          kept,
+    ];
+  }
 }
 
 class MemoryFitnessStore implements FitnessStore {
@@ -67,13 +99,13 @@ const delts = Exercise(id: 'delts', name: 'Cable side delts');
 SetEntry set(String id, double weight, int reps) =>
     SetEntry(id: id, weight: weight, reps: reps);
 
-/// Two Push days and a Pull day, newest first once loaded.
+/// Two "Chest day" workouts and a "Shoulders", newest first.
 FitnessLog sampleLog() => FitnessLog(
   exercises: const [bench, incline, delts],
   sessions: [
     Workout(
       id: 'w2',
-      dayType: DayType.push,
+      name: 'Chest day',
       startedAt: DateTime(2026, 11, 12, 18),
       finishedAt: DateTime(2026, 11, 12, 19),
       exercises: [
@@ -89,7 +121,7 @@ FitnessLog sampleLog() => FitnessLog(
     ),
     Workout(
       id: 'w1',
-      dayType: DayType.push,
+      name: 'Chest day',
       startedAt: DateTime(2026, 11, 9, 18),
       finishedAt: DateTime(2026, 11, 9, 19),
       exercises: [
@@ -101,7 +133,7 @@ FitnessLog sampleLog() => FitnessLog(
     ),
     Workout(
       id: 'w3',
-      dayType: DayType.pull,
+      name: 'Shoulders',
       startedAt: DateTime(2026, 11, 14, 7),
       finishedAt: DateTime(2026, 11, 14, 8),
       exercises: [

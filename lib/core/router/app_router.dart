@@ -12,7 +12,11 @@ import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
-import '../../features/fitness/presentation/fitness_home_screen.dart';
+import '../../features/fitness/presentation/activities_screen.dart';
+import '../../features/fitness/presentation/activity_screen.dart';
+import '../../features/fitness/presentation/fitness_shell.dart';
+import '../../features/fitness/presentation/progress_screen.dart';
+import '../../features/fitness/presentation/record_screen.dart';
 import '../../features/fitness/presentation/workout_screen.dart';
 import '../../features/split/presentation/group_bills_screen.dart';
 import '../../features/split/presentation/group_new_screen.dart';
@@ -57,9 +61,13 @@ abstract final class Routes {
   static String splitGroupBills(String id) => '/split/group/$id/bills';
   static String splitGroupEdit(String id) => '/split/group/$id/edit';
 
-  /// Fitness: pick a day, then log it.
+  /// Fitness's tabs: Activities and Progress. Record and the workout being
+  /// logged open over them.
   static const fitness = '/fitness';
+  static const fitnessProgress = '/fitness-progress';
+  static const record = '/fitness/record';
   static const workout = '/fitness/workout';
+  static String activity(String id) => '/fitness/activity/$id';
 }
 
 /// Signed out → login. Signed in on login → finance. Otherwise stay.
@@ -75,17 +83,19 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _StreamListenable(auth.signedInChanges);
   ref.onDispose(refresh.dispose);
 
-  // Shell screens use the app's indigo theme; screens that hold data switch
-  // to the night theme. Login is full cobalt.
+  // Screens that hold data are night; fitness's are night with its red for
+  // the live field. Login is full cobalt.
   final cobalt = AppTheme.cobalt();
   final night = AppTheme.night();
+  final fitness = AppTheme.fitness();
   final root = GlobalKey<NavigatorState>();
 
   // A tab's own screen: no transition, the bar stays put.
-  Page<void> tab(GoRouterState state, Widget child) => NoTransitionPage(
-    key: state.pageKey,
-    child: Theme(data: night, child: child),
-  );
+  Page<void> tab(GoRouterState state, Widget child, {ThemeData? theme}) =>
+      NoTransitionPage(
+        key: state.pageKey,
+        child: Theme(data: theme ?? night, child: child),
+      );
 
   // A step of a split, full screen over the tabs.
   GoRoute step(String path, Widget child) => GoRoute(
@@ -113,21 +123,65 @@ final routerProvider = Provider<GoRouter>((ref) {
           Motion.fast,
         ),
       ),
-      // One screen, so no tabs: the module title switches back to Finance.
-      GoRoute(
-        path: Routes.fitness,
-        pageBuilder: (context, state) => _fadePage(
+      StatefulShellRoute.indexedStack(
+        pageBuilder: (context, state, shell) => _fadePage(
           state,
-          Theme(data: night, child: const FitnessHomeScreen()),
+          Theme(
+            data: fitness,
+            child: FitnessShell(shell: shell),
+          ),
           Motion.medium,
         ),
-        routes: [
-          GoRoute(
-            path: 'workout',
-            pageBuilder: (context, state) => _sheetPage(
-              state,
-              Theme(data: night, child: const WorkoutScreen()),
-            ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.fitness,
+                pageBuilder: (context, state) =>
+                    tab(state, const ActivitiesScreen(), theme: fitness),
+                routes: [
+                  GoRoute(
+                    path: 'record',
+                    parentNavigatorKey: root,
+                    pageBuilder: (context, state) => _sheetPage(
+                      state,
+                      Theme(data: fitness, child: const RecordScreen()),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'workout',
+                    parentNavigatorKey: root,
+                    pageBuilder: (context, state) => _sheetPage(
+                      state,
+                      Theme(data: fitness, child: const WorkoutScreen()),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'activity/:id',
+                    parentNavigatorKey: root,
+                    pageBuilder: (context, state) => _fadePage(
+                      state,
+                      Theme(
+                        data: fitness,
+                        child: ActivityScreen(
+                          workoutId: state.pathParameters['id']!,
+                        ),
+                      ),
+                      Motion.medium,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.fitnessProgress,
+                pageBuilder: (context, state) =>
+                    tab(state, const ProgressScreen(), theme: fitness),
+              ),
+            ],
           ),
         ],
       ),

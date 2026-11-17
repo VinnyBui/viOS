@@ -1,18 +1,7 @@
 import 'dart:math';
 
-/// The kinds of lifting day the owner trains.
-enum DayType {
-  push('Push'),
-  pull('Pull'),
-  legs('Legs'),
-  arms('Arms'),
-  upper('Upper'),
-  lower('Lower');
-
-  const DayType(this.label);
-
-  final String label;
-}
+/// The longest workout name the database takes.
+const maxWorkoutName = 60;
 
 class Exercise {
   const Exercise({required this.id, required this.name});
@@ -90,23 +79,48 @@ class ExerciseSets {
 class Workout {
   const Workout({
     required this.id,
-    required this.dayType,
+    required this.name,
     required this.startedAt,
     required this.finishedAt,
     required this.exercises,
   });
 
   final String id;
-  final DayType dayType;
+
+  /// What the owner called it ("Back and biceps").
+  final String name;
   final DateTime startedAt;
   final DateTime finishedAt;
 
   /// In the order they were done.
   final List<ExerciseSets> exercises;
 
+  int get setCount => exercises.fold(0, (n, e) => n + e.sets.length);
+
+  Workout withName(String name) => Workout(
+    id: id,
+    name: name.trim(),
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    exercises: exercises,
+  );
+
+  Duration get length => finishedAt.difference(startedAt);
+
+  Workout withoutExercise(String exerciseId) => Workout(
+    id: id,
+    name: name,
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    exercises: [
+      for (final e in exercises)
+        if (e.exerciseId != exerciseId) e,
+    ],
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
-    'day_type': dayType.name,
+    'name': name,
     'started_at': startedAt.toUtc().toIso8601String(),
     'finished_at': finishedAt.toUtc().toIso8601String(),
     'exercises': [for (final e in exercises) e.toJson()],
@@ -114,7 +128,7 @@ class Workout {
 
   static Workout fromJson(Map<String, Object?> json) => Workout(
     id: json['id']! as String,
-    dayType: DayType.values.byName(json['day_type']! as String),
+    name: json['name']! as String,
     startedAt: DateTime.parse(json['started_at']! as String).toLocal(),
     finishedAt: DateTime.parse(json['finished_at']! as String).toLocal(),
     exercises: [
@@ -157,11 +171,107 @@ class FitnessLog {
     return null;
   }
 
-  Workout? lastOf(DayType type) {
+  Workout? session(String id) {
     for (final s in sessions) {
-      if (s.dayType == type) return s;
+      if (s.id == id) return s;
     }
     return null;
+  }
+
+  FitnessLog without(String workoutId) => FitnessLog(
+    exercises: exercises,
+    sessions: [
+      for (final s in sessions)
+        if (s.id != workoutId) s,
+    ],
+  );
+
+  FitnessLog renamed(String workoutId, String name) => FitnessLog(
+    exercises: exercises,
+    sessions: [
+      for (final s in sessions) s.id == workoutId ? s.withName(name) : s,
+    ],
+  );
+
+  /// This log with [exerciseId] gone, its sets too, and any workout left
+  /// with no sets.
+  FitnessLog withoutExercise(String exerciseId) => FitnessLog(
+    exercises: [
+      for (final e in exercises)
+        if (e.id != exerciseId) e,
+    ],
+    sessions: [
+      for (final s in sessions)
+        if (s.withoutExercise(exerciseId) case final kept
+            when kept.exercises.isNotEmpty)
+          kept,
+    ],
+  );
+
+  /// How many workouts [exerciseId] was logged in, and its sets in them.
+  ({int workouts, int sets}) usage(String exerciseId) {
+    var workouts = 0, sets = 0;
+    for (final s in sessions) {
+      final n = s.exercises
+          .where((e) => e.exerciseId == exerciseId)
+          .fold(0, (n, e) => n + e.sets.length);
+      if (n > 0) {
+        workouts++;
+        sets += n;
+      }
+    }
+    return (workouts: workouts, sets: sets);
+  }
+
+  /// The latest workout under each name, newest first: what Record offers
+  /// to repeat.
+  List<Workout> pastByName() {
+    final seen = <String>{};
+    return [
+      for (final s in sessions)
+        if (seen.add(s.name.trim().toLowerCase())) s,
+    ];
+  }
+
+  /// The workout last done under [name], ignoring case and edge spaces.
+  Workout? lastNamed(String name) {
+    final key = name.trim().toLowerCase();
+    for (final s in sessions) {
+      if (s.name.trim().toLowerCase() == key) return s;
+    }
+    return null;
+  }
+
+  /// The days [month] (any day in it) had a workout.
+  Set<int> trainedDays(DateTime month) => {
+    for (final s in sessions)
+      if (s.startedAt.year == month.year && s.startedAt.month == month.month)
+        s.startedAt.day,
+  };
+
+  /// Total time trained in [month].
+  Duration timeIn(DateTime month) => sessions
+      .where(
+        (s) =>
+            s.startedAt.year == month.year && s.startedAt.month == month.month,
+      )
+      .fold(Duration.zero, (t, s) => t + s.length);
+
+  /// Days trained in each of the last [weeks] weeks, oldest first, the
+  /// current week (Monday to [now]) last.
+  List<int> daysPerWeek(DateTime now, {int weeks = 12}) {
+    final monday = weekStart(now);
+    final out = List.filled(weeks, 0);
+    for (var k = 0; k < weeks; k++) {
+      final from = DateTime(monday.year, monday.month, monday.day - 7 * k);
+      final to = DateTime(from.year, from.month, from.day + 7);
+      out[weeks - 1 - k] = {
+        for (final s in sessions)
+          if (!s.startedAt.isBefore(from) && s.startedAt.isBefore(to))
+            s.startedAt.day,
+      }.length;
+    }
+    return out;
   }
 
   /// The latest [limit] days [exerciseId] was done, newest first.
@@ -252,13 +362,30 @@ String formatWeight(double lb) {
   return frac == '0' ? '$grouped' : '$grouped.$frac';
 }
 
-/// One exercise's sets in the owner's notes style: "72.5 / 12 12 11" when
-/// the weight held, "185×12  187.5×10" when it changed.
+/// Midnight on the Monday of [d]'s week.
+DateTime weekStart(DateTime d) =>
+    DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+/// The heaviest set, the most reps breaking a tie.
+SetEntry bestSet(List<SetEntry> sets) => sets.reduce(
+  (b, s) =>
+      s.weight > b.weight || (s.weight == b.weight && s.reps > b.reps) ? s : b,
+);
+
+/// "72.5 lb", or "Body weight" for 0.
+String weightLabel(double lb) =>
+    lb == 0 ? 'Body weight' : '${formatWeight(lb)} lb';
+
+/// One exercise's sets with their units, so weight and reps can't be
+/// mixed up: "72.5 lb × 12, 12, 11 reps" when the weight held,
+/// "185 lb × 12 · 187.5 lb × 10" when it changed.
 String notesLine(List<SetEntry> sets) {
   if (sets.isEmpty) return '';
   final first = sets.first.weight;
   if (sets.every((s) => s.weight == first)) {
-    return '${formatWeight(first)} / ${sets.map((s) => s.reps).join(' ')}';
+    final reps = sets.map((s) => s.reps).join(', ');
+    final unit = sets.length == 1 && sets.first.reps == 1 ? 'rep' : 'reps';
+    return '${weightLabel(first)} × $reps $unit';
   }
-  return sets.map((s) => '${formatWeight(s.weight)}×${s.reps}').join('  ');
+  return sets.map((s) => '${weightLabel(s.weight)} × ${s.reps}').join(' · ');
 }

@@ -64,34 +64,40 @@ class WorkoutItem {
 class ActiveWorkout {
   const ActiveWorkout({
     required this.id,
-    required this.dayType,
+    required this.name,
     required this.startedAt,
     required this.items,
     required this.index,
   });
 
-  /// Opens with the exercises from the last workout of [type], in order.
-  factory ActiveWorkout.start(DayType type, FitnessLog log, DateTime now) {
-    final last = log.lastOf(type);
-    return ActiveWorkout(
-      id: newId(),
-      dayType: type,
-      startedAt: now,
-      items: [
-        if (last != null)
-          for (final e in last.exercises)
+  /// An empty workout called [name].
+  factory ActiveWorkout.fresh(String name, DateTime now) => ActiveWorkout(
+    id: newId(),
+    name: name.trim(),
+    startedAt: now,
+    items: const [],
+    index: 0,
+  );
+
+  /// [past]'s name and exercises, in order, with no sets yet.
+  factory ActiveWorkout.repeat(Workout past, FitnessLog log, DateTime now) =>
+      ActiveWorkout(
+        id: newId(),
+        name: past.name,
+        startedAt: now,
+        items: [
+          for (final e in past.exercises)
             if (log.exercise(e.exerciseId) case final ex?)
               WorkoutItem.start(ex, log),
-      ],
-      index: 0,
-    );
-  }
+        ],
+        index: 0,
+      );
 
   static const maxWeight = 99999.0;
   static const maxReps = 999;
 
   final String id;
-  final DayType dayType;
+  final String name;
   final DateTime startedAt;
   final List<WorkoutItem> items;
 
@@ -107,7 +113,7 @@ class ActiveWorkout {
     final at = index ?? this.index;
     return ActiveWorkout(
       id: id,
-      dayType: dayType,
+      name: name,
       startedAt: startedAt,
       items: next,
       index: next.isEmpty ? 0 : at.clamp(0, next.length - 1),
@@ -166,6 +172,19 @@ class ActiveWorkout {
   ActiveWorkout deleteSet(int i) =>
       _current((x) => x.copyWith(sets: [...x.sets]..removeAt(i)));
 
+  /// Puts a deleted [set] back at [at] on [exerciseId], wherever the
+  /// workout has moved since.
+  ActiveWorkout restoreSet(String exerciseId, int at, SetEntry set) => _with(
+    items: [
+      for (final x in items)
+        x.exercise.id == exerciseId
+            ? x.copyWith(
+                sets: [...x.sets]..insert(at.clamp(0, x.sets.length), set),
+              )
+            : x,
+    ],
+  );
+
   /// Adds [exercise] at the end and moves to it.
   ActiveWorkout add(Exercise exercise, FitnessLog log) {
     final next = [...items, WorkoutItem.start(exercise, log)];
@@ -188,7 +207,7 @@ class ActiveWorkout {
   /// The workout as a finished session: exercises with no sets are left out.
   Workout finish(DateTime at) => Workout(
     id: id,
-    dayType: dayType,
+    name: name,
     startedAt: startedAt,
     finishedAt: at,
     exercises: [
@@ -203,15 +222,17 @@ class ActiveWorkout {
 
   Map<String, Object?> toJson() => {
     'id': id,
-    'day_type': dayType.name,
+    'name': name,
     'started_at': startedAt.toUtc().toIso8601String(),
     'items': [for (final i in items) i.toJson()],
     'index': index,
   };
 
+  /// Throws on a workout saved before workouts had names, so the caller
+  /// drops it.
   static ActiveWorkout fromJson(Map<String, Object?> json) => ActiveWorkout(
     id: json['id']! as String,
-    dayType: DayType.values.byName(json['day_type']! as String),
+    name: json['name']! as String,
     startedAt: DateTime.parse(json['started_at']! as String).toLocal(),
     items: [
       for (final i in json['items']! as List)

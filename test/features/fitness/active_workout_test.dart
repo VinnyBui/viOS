@@ -8,6 +8,11 @@ import '../../fake_fitness.dart';
 
 void main() {
   final now = DateTime(2026, 11, 16, 18, 10);
+  ActiveWorkout chest() => ActiveWorkout.repeat(
+    sampleLog().lastNamed('Chest day')!,
+    sampleLog(),
+    now,
+  );
 
   group('formatWeight', () {
     test('drops a trailing .0 and keeps halves and quarters', () {
@@ -23,28 +28,69 @@ void main() {
     });
   });
 
-  test('notesLine reads like the notes app', () {
-    expect(notesLine([set('a', 72.5, 12), set('b', 72.5, 11)]), '72.5 / 12 11');
+  test('notesLine says which number is the weight and which the reps', () {
+    expect(
+      notesLine([set('a', 72.5, 12), set('b', 72.5, 11)]),
+      '72.5 lb × 12, 11 reps',
+    );
     expect(
       notesLine([set('a', 185, 12), set('b', 187.5, 10)]),
-      '185×12  187.5×10',
+      '185 lb × 12 · 187.5 lb × 10',
     );
+    expect(notesLine([set('a', 0, 12)]), 'Body weight × 12 reps');
     expect(notesLine(const []), '');
   });
 
   group('FitnessLog', () {
     final log = sampleLog();
 
-    test('lastOf finds the newest workout of a day type', () {
-      expect(log.lastOf(DayType.push)?.id, 'w2');
-      expect(log.lastOf(DayType.legs), isNull);
+    test('lastNamed finds the newest workout by name, any case', () {
+      expect(log.lastNamed(' chest DAY ')?.id, 'w2');
+      expect(log.lastNamed('Legs'), isNull);
     });
 
-    test('historyOf lists the latest sessions of an exercise, newest first', () {
-      final h = log.historyOf('bench');
-      expect(h.map((s) => s.date.day), [12, 9]);
-      expect(h.first.sets.map((s) => s.reps), [12, 12, 12]);
-      expect(log.historyOf('bench', limit: 1), hasLength(1));
+    test('pastByName keeps the newest of each name', () {
+      expect(log.pastByName().map((w) => w.id), ['w3', 'w2']);
+    });
+
+    test('trainedDays, timeIn and daysPerWeek count the calendar', () {
+      final nov = DateTime(2026, 11);
+      expect(log.trainedDays(nov), {9, 12, 14});
+      expect(log.timeIn(nov), const Duration(hours: 3));
+      expect(log.trainedDays(DateTime(2026, 10)), isEmpty);
+      // Tue Nov 17: this week (from Mon 16) is empty; Nov 9–15 had three.
+      final weeks = log.daysPerWeek(DateTime(2026, 11, 17, 9));
+      expect(weeks, hasLength(12));
+      expect(weeks.sublist(10), [3, 0]);
+      expect(weeks.take(10).every((n) => n == 0), isTrue);
+    });
+
+    test('bestSet picks the heaviest, most reps on a tie', () {
+      final best = bestSet([
+        set('a', 140, 10),
+        set('b', 145, 6),
+        set('c', 145, 8),
+      ]);
+      expect((best.weight, best.reps), (145.0, 8));
+    });
+
+    test(
+      'historyOf lists the latest sessions of an exercise, newest first',
+      () {
+        final h = log.historyOf('bench');
+        expect(h.map((s) => s.date.day), [12, 9]);
+        expect(h.first.sets.map((s) => s.reps), [12, 12, 12]);
+        expect(log.historyOf('bench', limit: 1), hasLength(1));
+      },
+    );
+
+    test('withoutExercise drops its sets and workouts left empty', () {
+      expect(log.usage('bench'), (workouts: 2, sets: 6));
+      final out = log.withoutExercise('bench');
+      expect(out.exercise('bench'), isNull);
+      expect(out.sessions.map((s) => s.id), ['w3', 'w2']);
+      expect(out.session('w2')!.exercises.single.exerciseId, 'incline');
+      expect(out.usage('bench'), (workouts: 0, sets: 0));
     });
 
     test('named ignores case and edge spaces', () {
@@ -63,9 +109,9 @@ void main() {
 
   group('ActiveWorkout', () {
     test(
-      'starts with the last workout of the type, numbers from last time',
+      'repeat brings the past exercises, no sets, numbers from last time',
       () {
-        final w = ActiveWorkout.start(DayType.push, sampleLog(), now);
+        final w = chest();
         expect(w.items.map((i) => i.exercise.name), [
           'Incline press',
           'Bench press',
@@ -77,15 +123,16 @@ void main() {
       },
     );
 
-    test('a day type never done starts empty', () {
-      final w = ActiveWorkout.start(DayType.legs, sampleLog(), now);
+    test('a fresh workout starts empty and named', () {
+      final w = ActiveWorkout.fresh('  Legs ', now);
+      expect(w.name, 'Legs');
       expect(w.items, isEmpty);
       expect(w.current, isNull);
       expect(w.logSet().items, isEmpty);
     });
 
     test('logging copies the ready numbers, steps adjust them', () {
-      var w = ActiveWorkout.start(DayType.push, sampleLog(), now);
+      var w = chest();
       w = w.logSet().stepWeight(2.5).stepReps(-2).logSet();
       expect(w.items[0].sets.map((s) => (s.weight, s.reps)), [
         (72.5, 11),
@@ -95,7 +142,7 @@ void main() {
     });
 
     test('weight and reps stay in range', () {
-      var w = ActiveWorkout.start(DayType.push, sampleLog(), now);
+      var w = chest();
       w = w.setWeight(-10).stepReps(-100);
       expect(w.current!.weight, 0);
       expect(w.current!.reps, 0);
@@ -105,7 +152,7 @@ void main() {
     });
 
     test('a picked set can be changed or deleted', () {
-      var w = ActiveWorkout.start(DayType.push, sampleLog(), now);
+      var w = chest();
       w = w.logSet().logSet();
       final first = w.items[0].sets[0].id;
       w = w.pickSet(0).setWeight(80).replaceSet(0);
@@ -116,7 +163,7 @@ void main() {
     });
 
     test('add moves to the new exercise; remove keeps the one on screen', () {
-      var w = ActiveWorkout.start(DayType.push, sampleLog(), now);
+      var w = chest();
       w = w.add(delts, sampleLog());
       expect(w.index, 2);
       expect(w.current!.weight, 25);
@@ -128,37 +175,42 @@ void main() {
     });
 
     test('swap replaces the exercise and starts it fresh', () {
-      var w = ActiveWorkout.start(DayType.push, sampleLog(), now).logSet();
+      var w = chest().logSet();
       w = w.swap(0, delts, sampleLog());
       expect(w.items[0].exercise.id, 'delts');
       expect(w.items[0].sets, isEmpty);
     });
 
     test('finish leaves out exercises with no sets', () {
-      final w = ActiveWorkout.start(
-        DayType.push,
-        sampleLog(),
-        now,
-      ).goTo(1).logSet();
+      final w = chest().goTo(1).logSet();
       final done = w.finish(now.add(const Duration(minutes: 50)));
       expect(done.exercises.map((e) => e.exerciseId), ['bench']);
-      expect(done.dayType, DayType.push);
+      expect(done.name, 'Chest day');
       expect(done.id, w.id);
     });
 
     test('round-trips through JSON so it survives the app closing', () {
-      final w = ActiveWorkout.start(
-        DayType.push,
-        sampleLog(),
-        now,
-      ).logSet().goTo(1);
+      final w = chest().logSet().goTo(1);
       final back = ActiveWorkout.fromJson(
         (jsonDecode(jsonEncode(w.toJson())) as Map).cast(),
       );
       expect(back.id, w.id);
+      expect(back.name, 'Chest day');
       expect(back.index, 1);
       expect(back.items[0].sets.single.weight, 72.5);
       expect(back.startedAt, now);
+    });
+
+    test('one saved before workouts had names is not restored', () {
+      expect(
+        () => ActiveWorkout.fromJson({
+          'id': 'old',
+          'day_type': 'push',
+          'started_at': now.toUtc().toIso8601String(),
+          'items': <Object?>[],
+        }),
+        throwsA(anything),
+      );
     });
   });
 
