@@ -15,7 +15,7 @@ import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../finance/domain/money.dart';
-import '../../finance/presentation/module_title.dart';
+import '../../../core/widgets/module_title.dart';
 import '../data/split_group_providers.dart';
 import '../domain/split_draft.dart';
 import '../domain/split_group.dart';

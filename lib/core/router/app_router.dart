@@ -12,6 +12,8 @@ import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
+import '../../features/fitness/presentation/fitness_home_screen.dart';
+import '../../features/fitness/presentation/workout_screen.dart';
 import '../../features/split/presentation/group_bills_screen.dart';
 import '../../features/split/presentation/group_new_screen.dart';
 import '../../features/split/presentation/group_screen.dart';
@@ -54,6 +56,10 @@ abstract final class Routes {
   static String splitGroup(String id) => '/split/group/$id';
   static String splitGroupBills(String id) => '/split/group/$id/bills';
   static String splitGroupEdit(String id) => '/split/group/$id/edit';
+
+  /// Fitness: pick a day, then log it.
+  static const fitness = '/fitness';
+  static const workout = '/fitness/workout';
 }
 
 /// Signed out → login. Signed in on login → finance. Otherwise stay.
@@ -106,6 +112,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           Theme(data: cobalt, child: const LoginScreen()),
           Motion.fast,
         ),
+      ),
+      // One screen, so no tabs: the module title switches back to Finance.
+      GoRoute(
+        path: Routes.fitness,
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          Theme(data: night, child: const FitnessHomeScreen()),
+          Motion.medium,
+        ),
+        routes: [
+          GoRoute(
+            path: 'workout',
+            pageBuilder: (context, state) => _sheetPage(
+              state,
+              Theme(data: night, child: const WorkoutScreen()),
+            ),
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, shell) => _fadePage(

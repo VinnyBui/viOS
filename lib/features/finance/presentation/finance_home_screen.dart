@@ -18,7 +18,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
-import 'module_title.dart';
+import '../../../core/widgets/module_title.dart';
 
 /// The month at a glance: what's left to spend, each expense category, and
 /// the latest transactions.
