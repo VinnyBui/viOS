@@ -88,8 +88,13 @@ void main() {
       const FinanceHomeScreen(),
       size: const Size(884, 1004),
     );
+    // Text bars only: the spend line's block spans the screen like the
+    // chart does.
     final widest = find
-        .byType(SkeletonBox)
+        .descendant(
+          of: find.byType(SkeletonText),
+          matching: find.byType(SkeletonBox),
+        )
         .evaluate()
         .map((e) => (e.renderObject! as RenderBox).size.width)
         .reduce(math.max);
