@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Two kinds of screen. Screens that hold data (finance, later gym and runs)
+/// Two kinds of screen. Screens that hold data (finance, fitness)
 /// are night screens: black, with at most one cobalt surface:
 /// [NightColors], [AppTheme.night]. Login is full cobalt: [AppTheme.cobalt].
 /// Neither follows the system light/dark setting.
@@ -80,6 +80,17 @@ abstract final class ChartColors {
 
   /// The empty ring behind the slices.
   static const track = NightColors.card;
+}
+
+/// Fitness day-type tiles: shades of red, each ≥3:1 under an ink icon. Red
+/// here is identity, never a signal; errors stay seal red.
+abstract final class FitnessColors {
+  static const push = Color(0xFFD0453A);
+  static const pull = Color(0xFFA83250);
+  static const legs = Color(0xFFC2552D);
+  static const arms = Color(0xFFB8323F);
+  static const upper = Color(0xFF8F2D2D);
+  static const lower = Color(0xFF9C4A2E);
 }
 
 abstract final class AppFonts {
