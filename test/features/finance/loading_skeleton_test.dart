@@ -66,7 +66,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.bySemanticsLabel('Loading this month'), findsOneWidget);
     // The top bar doesn't wait on data.
-    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.text('Oct 24th, 2026'), findsOneWidget);
     expect(find.byTooltip('Add transaction'), findsNothing);
 
     await _release(tester, gate);
