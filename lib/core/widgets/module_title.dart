@@ -1,20 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../auth/data/supabase_auth_repository.dart';
+import '../../features/auth/data/supabase_auth_repository.dart';
+import '../router/app_router.dart';
+import '../theme/app_theme.dart';
 
-/// "Finance ▾" at the top of a finance tab: tap to switch module or sign
-/// out.
+enum AppModule {
+  finance('Finance', Icons.account_balance_wallet_outlined, Routes.finance),
+  fitness('Fitness', Icons.fitness_center_rounded, Routes.fitness);
+
+  const AppModule(this.label, this.icon, this.route);
+
+  final String label;
+  final IconData icon;
+  final String route;
+}
+
+/// "Finance ▾" or "Fitness ▾" at the top of a module: tap to switch module
+/// or sign out.
 class ModuleTitle extends ConsumerWidget {
-  const ModuleTitle({super.key});
+  const ModuleTitle({super.key, this.module = AppModule.finance});
+
+  final AppModule module;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return Semantics(
       button: true,
-      label: 'Finance, switch module',
+      label: '${module.label}, switch module',
       excludeSemantics: true,
       child: InkWell(
         onTap: () => _showModules(context, ref),
@@ -27,7 +42,7 @@ class ModuleTitle extends ConsumerWidget {
             children: [
               Flexible(
                 child: Text(
-                  'Finance',
+                  module.label,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     color: AppColors.ink,
                   ),
@@ -42,9 +57,10 @@ class ModuleTitle extends ConsumerWidget {
     );
   }
 
-  /// Every module, to switch between. Only Finance exists so far; sign out
-  /// waits at the bottom until there's a settings page for it.
+  /// Every module, to switch between; sign out waits at the bottom until
+  /// there's a settings page for it.
   void _showModules(BuildContext context, WidgetRef ref) {
+    final router = GoRouter.of(context);
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -53,7 +69,7 @@ class ModuleTitle extends ConsumerWidget {
       builder: (context) {
         final theme = Theme.of(context);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -61,20 +77,22 @@ class ModuleTitle extends ConsumerWidget {
               children: [
                 Text('Modules', style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 8),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: const Text('Finance'),
-                  trailing: const Icon(Icons.check, color: AppColors.teal),
-                  selected: true,
-                  selectedColor: AppColors.ink,
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-                Text(
-                  'Gym, runs and the rest will show up here.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 16),
+                for (final m in AppModule.values)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(m.icon, color: AppColors.ink),
+                    title: Text(m.label),
+                    trailing: m == module
+                        ? const Icon(Icons.check, color: AppColors.teal)
+                        : null,
+                    selected: m == module,
+                    selectedColor: AppColors.ink,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      if (m != module) router.go(m.route);
+                    },
+                  ),
+                const SizedBox(height: 8),
                 const Divider(height: 1),
                 Align(
                   alignment: Alignment.centerLeft,
