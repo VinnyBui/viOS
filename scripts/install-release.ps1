@@ -5,5 +5,5 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 flutter build apk --release --dart-define-from-file=env/dev.json
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-adb install -r build/app/outputs/flutter-apk/app-release.apk
+adb -d install -r build/app/outputs/flutter-apk/app-release.apk
 exit $LASTEXITCODE
