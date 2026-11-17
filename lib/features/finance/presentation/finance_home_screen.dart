@@ -1260,8 +1260,8 @@ class _NoBudgetBody extends StatelessWidget {
   }
 }
 
-/// The month's shape while it loads: the total, the note, the pills, the
-/// cards and Recent, as blocks where each will land.
+/// The month's shape while it loads: the total, the note, the spend line,
+/// the pill, the cards and Recent, as blocks where each will land.
 class _LoadingBody extends StatelessWidget {
   const _LoadingBody({super.key, required this.onRetry});
 
@@ -1287,54 +1287,30 @@ class _LoadingBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: NightColors.card,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SkeletonText(
-                        style: text.bodyLarge,
-                        width: 96,
-                        color: NightColors.rule,
-                      ),
-                      const SizedBox(height: 4),
-                      SkeletonText(
-                        style: text.displayLarge,
-                        width: 208,
-                        color: NightColors.rule,
-                      ),
-                      const SizedBox(height: 8),
-                      SkeletonText(
-                        style: text.bodyLarge,
-                        width: 300,
-                        color: NightColors.rule,
-                      ),
-                      SkeletonText(
-                        style: text.bodyLarge,
-                        width: 180,
-                        color: NightColors.rule,
-                      ),
-                      const SizedBox(height: 16),
-                      const SkeletonBox(
-                        width: 300,
-                        height: 56,
-                        color: NightColors.rule,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const SkeletonBox(width: 116, height: 48, radius: 9999),
+                SkeletonText(style: text.bodyLarge, width: 96),
+                const SizedBox(height: 4),
+                SkeletonText(style: text.displayLarge, width: 208),
+                const SizedBox(height: 8),
+                SkeletonText(style: text.bodyLarge, width: 300),
+                SkeletonText(style: text.bodyLarge, width: 180),
               ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          // Where the spend line will be drawn.
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: SkeletonBox(height: 160, radius: 14),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 20, 24, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SkeletonBox(width: 124, height: 48, radius: 9999),
             ),
           ),
           const SizedBox(height: 28),
@@ -1342,15 +1318,18 @@ class _LoadingBody extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             physics: NeverScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _CardSkeleton(name: 96, line: 64),
-                SizedBox(width: 10),
-                _CardSkeleton(name: 78, line: 104),
-                SizedBox(width: 10),
-                _CardSkeleton(name: 88, line: 96),
-              ],
+            // Same height for every card, as in [_CardRow].
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CardSkeleton(name: 112, lines: [72, 64], bar: false),
+                  SizedBox(width: 10),
+                  _CardSkeleton(name: 78, lines: [104]),
+                  SizedBox(width: 10),
+                  _CardSkeleton(name: 88, lines: [96]),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -1362,6 +1341,11 @@ class _LoadingBody extends StatelessWidget {
                 const SizedBox(height: 4),
                 SkeletonText(style: text.bodyMedium, width: 168),
                 const SizedBox(height: 4),
+                // The first day's header.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+                  child: SkeletonText(style: text.labelLarge, width: 48),
+                ),
                 for (final (title, meta, amount) in _rows)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1392,11 +1376,19 @@ class _LoadingBody extends StatelessWidget {
   }
 }
 
-/// A [_Card] while loading: the tile, the name, a line and the bar.
+/// A [_Card] while loading: the tile, the name, its lines and the bar.
 class _CardSkeleton extends StatelessWidget {
-  const _CardSkeleton({required this.name, required this.line});
+  const _CardSkeleton({
+    required this.name,
+    required this.lines,
+    this.bar = true,
+  });
 
-  final double name, line;
+  final double name;
+  final List<double> lines;
+
+  /// "All transactions" has no budget, so no bar.
+  final bool bar;
 
   @override
   Widget build(BuildContext context) {
@@ -1416,14 +1408,18 @@ class _CardSkeleton extends StatelessWidget {
           const SizedBox(height: 16),
           SkeletonText(style: text.titleMedium, width: name, color: inner),
           const SizedBox(height: 4),
-          SkeletonText(style: text.bodySmall, width: line, color: inner),
-          const SizedBox(height: 12),
-          SkeletonBox(
-            width: double.infinity,
-            height: 3,
-            radius: 2,
-            color: inner,
-          ),
+          for (final line in lines)
+            SkeletonText(style: text.bodySmall, width: line, color: inner),
+          if (bar) ...[
+            const Spacer(),
+            const SizedBox(height: 12),
+            SkeletonBox(
+              width: double.infinity,
+              height: 3,
+              radius: 2,
+              color: inner,
+            ),
+          ],
         ],
       ),
     );

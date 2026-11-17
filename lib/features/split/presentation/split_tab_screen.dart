@@ -456,9 +456,66 @@ class _Groups extends ConsumerWidget {
       body = Skeleton(
         label: 'Loading your groups',
         onRetry: retry,
-        child: const Padding(
-          padding: EdgeInsets.all(16),
-          child: SkeletonBox(height: 44, color: NightColors.rule),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (name, sub, amount) in const [
+              (112.0, 132.0, 64.0),
+              (88.0, 104.0, 56.0),
+            ])
+              Container(
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: NightColors.rule)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SkeletonText(
+                            style: text.bodyLarge,
+                            width: name,
+                            color: NightColors.rule,
+                          ),
+                          const SizedBox(height: 2),
+                          SkeletonText(
+                            style: text.bodySmall,
+                            width: sub,
+                            color: NightColors.rule,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        SkeletonText(
+                          style: text.titleMedium,
+                          width: amount,
+                          alignment: AlignmentDirectional.centerEnd,
+                          color: NightColors.rule,
+                        ),
+                        SkeletonText(
+                          style: text.bodySmall,
+                          width: 40,
+                          alignment: AlignmentDirectional.centerEnd,
+                          color: NightColors.rule,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            // Where "New group" will be.
+            const SizedBox(height: 52),
+          ],
         ),
       );
     }

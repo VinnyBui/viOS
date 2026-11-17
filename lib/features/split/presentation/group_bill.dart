@@ -118,20 +118,86 @@ class GroupLoader extends ConsumerWidget {
         ],
       );
     }
+    final text = Theme.of(context).textTheme;
     return SplitPage(
       content: [
         Skeleton(
           label: 'Loading your group',
           onRetry: retry,
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(height: 16),
-              SkeletonBox(width: 180, height: 32),
-              SizedBox(height: 12),
-              SkeletonBox(width: 160, height: 56),
-              SizedBox(height: 24),
-              SkeletonBox(height: 216, radius: 14),
+              const SizedBox(height: 8),
+              SkeletonText(style: text.headlineMedium, width: 140),
+              const SizedBox(height: 4),
+              SkeletonText(style: text.displayLarge, width: 176),
+              const SizedBox(height: 8),
+              SkeletonText(style: text.bodyLarge, width: 216),
+              const SizedBox(height: 24),
+              // Who pays whom, then the bills row.
+              Container(
+                decoration: BoxDecoration(
+                  color: NightColors.card,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    for (final (name, amount) in const [
+                      (112.0, 64.0),
+                      (96.0, 56.0),
+                    ])
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 72),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: NightColors.rule),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const SkeletonBox(
+                              width: 40,
+                              height: 40,
+                              radius: 20,
+                              color: NightColors.rule,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: SkeletonText(
+                                style: text.bodyLarge,
+                                width: name,
+                                color: NightColors.rule,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            SkeletonText(
+                              style: text.titleMedium,
+                              width: amount,
+                              color: NightColors.rule,
+                            ),
+                          ],
+                        ),
+                      ),
+                    Container(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SkeletonText(
+                        style: text.bodyLarge,
+                        width: 80,
+                        color: NightColors.rule,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
