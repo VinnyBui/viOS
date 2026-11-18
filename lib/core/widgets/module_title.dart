@@ -7,14 +7,27 @@ import '../router/app_router.dart';
 import '../theme/app_theme.dart';
 
 enum AppModule {
-  finance('Finance', Icons.account_balance_wallet_outlined, Routes.finance),
-  fitness('Fitness', Icons.fitness_center_rounded, Routes.fitness);
+  finance(
+    'Finance',
+    Icons.account_balance_wallet_outlined,
+    Routes.finance,
+    NightColors.azure,
+  ),
+  fitness(
+    'Fitness',
+    Icons.fitness_center_rounded,
+    Routes.fitness,
+    FitnessColors.record,
+  );
 
-  const AppModule(this.label, this.icon, this.route);
+  const AppModule(this.label, this.icon, this.route, this.color);
 
   final String label;
   final IconData icon;
   final String route;
+
+  /// The module's own colour, shown on its row while you're in it.
+  final Color color;
 }
 
 /// "Finance ▾" or "Fitness ▾" at the top of a module: tap to switch module
@@ -70,23 +83,29 @@ class ModuleTitle extends ConsumerWidget {
         final theme = Theme.of(context);
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Modules', style: theme.textTheme.headlineSmall),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text('Modules', style: theme.textTheme.headlineSmall),
+                ),
                 const SizedBox(height: 8),
                 for (final m in AppModule.values)
                   ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(m.icon, color: AppColors.ink),
-                    title: Text(m.label),
-                    trailing: m == module
-                        ? const Icon(Icons.check, color: AppColors.teal)
-                        : null,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                    leading: Icon(
+                      m.icon,
+                      color: m == module ? m.color : AppColors.ink,
+                    ),
+                    title: Text(
+                      m.label,
+                      style: TextStyle(
+                        color: m == module ? m.color : AppColors.ink,
+                      ),
+                    ),
                     selected: m == module,
-                    selectedColor: AppColors.ink,
                     onTap: () {
                       Navigator.of(context).pop();
                       if (m != module) router.go(m.route);
@@ -99,7 +118,7 @@ class ModuleTitle extends ConsumerWidget {
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.inkSoft,
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.logout, size: 20),
