@@ -69,14 +69,20 @@ flutter run -t dev/break_ui_login.dart              # login worst-case harness
 
 ### Design tools
 - **Mobbin MCP:** inspiration from real apps. Save picks to a collection per module.
-- **claude.ai Artifacts:** mockups, in the Design canvas "viOS Finance mockups" (https://claude.ai/artifact/MAvA5rWRnTQoM1PVRq8191; one canvas per module as modules arrive). One artboard per version, phone-sized (390×844), built from `DESIGN.md` values; make it interactive when a gesture or flow needs trying. Paper MCP is no longer used.
+- **claude.ai Artifacts:** one Design canvas for the whole app, the mockups canvas (https://claude.ai/artifact/TB3WtE3p3zSQwAmKWx3EAi). The **App Map** sits at the top. Mock rows go underneath it in one left-aligned column. Mock artboards are phone-sized (390×844) and built from `DESIGN.md` values. Make one interactive when a gesture or flow needs trying. Paper MCP is no longer used.
 - **`impeccable`:** brief, critique, audit, `DESIGN.md`.
 - **Emil's skills:** `emil-design-eng` (polish), `break-ui` (worst-case data), `prototype` (compare how motion or gestures feel), `animate` / `review-animations` (motion), `apple-design` (gestures, sheets).
 - **`dataviz`:** any chart, total tile or breakdown.
 
+### The App Map
+- The App Map is one board per module (Finance, Split, Fitness, and more as they arrive), placed side by side at the top of the mockups canvas. It shows every screen as it really is, with numbered rings on what you tap and an arrow with the same number to the screen it opens.
+- Its pictures are real renders, never drawings. `flutter test dev/screens_test.dart` walks the app with fake data at 390×844 and writes each screen's PNG, plus where each ring goes, to `build/screens/`. Add any new screen or tap to that test.
+- Keep it current. When the owner approves a mock, add it to the App Map straight away, with its screens marked "Approved, not built". When the screen ships, or any shipped screen or route changes, replace those mock screens with real renders. Any visible change counts, small ones included: colours, theme, type, spacing, copy, icons. Re-render every screen it touches, and every screen when the change is to the theme. A change isn't closed out until the App Map matches the app.
+
 ### Mockup conventions
+- Mocks are drawn as flows, never just side by side: a start, arrows labelled with what you tap, branches for alternatives, and shared steps drawn once. Someone should understand the flow from the picture without reading.
 - Artboard titles carry a status: `· Draft` (mocked), `· Approved` (owner picked it), `· Shipped Mon YYYY` (in the app).
-- Each round of options gets its own titled row on the canvas. Don't delete alternatives.
+- Each round of options gets its own titled row under the App Map. Once the owner picks one, remove the versions they didn't pick.
 - The owner edits the canvas too: re-read a file before changing it, and keep their edits.
 - The mock is the source of truth until a screen ships; after that the app is.
 - New colours or type start in `DESIGN.md`, then go into the Flutter theme.
@@ -88,16 +94,16 @@ Report what each step found before calling the change done.
 1. **Ask** the owner what they want to see, one question at a time.
 2. **Research** 3–6 Mobbin screens that solve the same problem.
 3. **Brief with `impeccable`,** following `DESIGN.md`.
-4. **Mock 2–3 versions** on the module's canvas as `· Draft`, with realistic and worst-case-ish data.
-5. **Owner picks one;** `impeccable` critiques it and the mock is fixed. Rename it `· Approved`.
+4. **Mock 2–3 versions** under the App Map as `· Draft` flows with arrows, using realistic and worst-case-ish data.
+5. **Owner picks one;** `impeccable` critiques it and the mock is fixed. Rename it `· Approved`, remove the versions the owner didn't pick, and add it to the App Map as "Approved, not built".
 6. **Prototype** with `prototype` only if motion or gestures need to be felt. Throw it away after.
 7. **Build** in Flutter from the approved mock, reading its values from the artboard's source (never from a screenshot) and mapping them to theme tokens. Charts follow `dataviz`.
 8. **Polish with `emil-design-eng`;** if there is motion, build it with `animate` and check it with `review-animations`.
 9. **Harden:** `break-ui` (worst-case data, empty and error states, 320dp width, 200% text; keep the fixtures or tests), then `impeccable audit`. Fix what they flag.
 10. **Verify on a device:** the owner's phone over wireless adb (`flutter run -d <device>`; it's already signed with the same debug key, so it updates in place), or the emulator. Screenshot with `adb exec-out screencap -p > shot.png`, check 130% font with `adb shell settings put system font_scale 1.3` (restore `1.0` after), run Accessibility Scanner and a TalkBack pass, and Flutter DevTools if anything stutters.
-11. **Close out:** rename the artboard `· Shipped Mon YYYY` and update `DESIGN.md` if the screen added a pattern.
+11. **Close out:** rename the artboard `· Shipped Mon YYYY`, swap its App Map screens for real renders from `dev/screens_test.dart`, and update `DESIGN.md` if the screen added a pattern.
 
-**Small tweaks** (spacing, colour, copy, one widget on an existing screen): steps 8 and 10, then update the shipped artboard if the change is visible.
+**Small tweaks** (spacing, colour, copy, one widget on an existing screen): steps 8 and 10. If the change is visible, re-render the affected screens and update the App Map.
 
 Also run `impeccable audit` across the app before building a release APK.
 
