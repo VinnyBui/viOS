@@ -4,7 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../domain/finance_month.dart';
 
 /// Each category keeps one tile colour on every finance screen. Expenses
-/// take the glow colours in order; bills, savings and debt take their
+/// take the tile blues in order; bills, savings and debt take their
 /// group's colour from the budget donut; income is teal.
 class CategoryColors {
   CategoryColors(List<Category> categories)

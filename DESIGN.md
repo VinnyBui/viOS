@@ -1,10 +1,11 @@
 ---
 name: viOS
-description: A personal life tracker on night screens. Black, with at most one cobalt surface, for anything that holds data; full cobalt for login.
+description: A personal hub for day-to-day life on night screens. Black, with at most one cobalt surface, for anything that holds data; full cobalt for login.
 colors:
   night-ground: "#111111"
   night-card: "#1C1C1C"
   night-rule: "#2C2C2C"
+  night-pressed: "#080808"
   night-note: "#D5DDF2"
   cobalt: "#00216A"
   light-bright: "#1A5BD6"
@@ -15,6 +16,7 @@ colors:
   tile-steel: "#2A6AA8"
   tile-iris: "#5B5FC7"
   tile-slate: "#53709A"
+  tile-income: "#1B6F63"
   chart-savings: "#1F8FB5"
   chart-bills: "#D9622B"
   chart-debt: "#D55181"
@@ -191,7 +193,7 @@ components:
 
 **Creative North Star: "Black, with cobalt"**
 
-viOS is one person's tracker for money first, then gym, runs and the rest of the day. Every screen that holds data is a **night screen**: black, with at most one cobalt surface, either a cobalt card or a cobalt field across the top. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is the one exception: cobalt from edge to edge. The night layout was picked on 24 Oct 2026 (Partiful's home, Klarna's payments screen); the cobalt palette replaced the violet glow on 5 Nov 2026.
+viOS is a personal hub for day-to-day life: money and training now, more modules later. It's used by the owner and a few family members, each signed in to their own data, so screens speak to whoever is signed in and never assume one person's names or habits. Every screen that holds data is a **night screen**: black and paper white, with each module adding its own colour (cobalt for Finance, red for Fitness). A finance screen has at most one cobalt surface, either a cobalt card or a cobalt field across the top. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is the one exception: cobalt from edge to edge.
 
 The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: paper white and neutral greys do most of the work, teal means income or good news, seal red means over-limit or error, and cobalt, tile and chart colours are identity, never signals.
 
@@ -207,25 +209,29 @@ Density is phone-first and thumb-led: 24px side margins, the main action bottom 
 
 ## Colors
 
-Black and neutral greys, one brand blue, two signals, and a separate set of identity colours. Only colours the screens use are listed.
+Black and neutral greys, one colour per module (cobalt for Finance, red for Fitness), two signals, and a separate set of identity colours. Only colours the screens use are listed.
 
 ### Night (every data screen)
 - **Night Ground** (`night-ground` #111111): the scaffold.
 - **Night Card** (`night-card` #1C1C1C): cards, tiles, pills, sheets, fields, menu rows; anything lifted off the ground.
 - **Night Rule** (`night-rule` #2C2C2C): hairlines between rows, progress tracks, the lifted "All transactions" card, the unassigned donut slice.
+- **Night Pressed** (`night-pressed` #080808): a row sinking under the finger (`PressIn`), darker than the ground.
 - **Night Note** (`night-note` #D5DDF2): the one plain-language line under a headline number.
 - **Ink** (`ink` #F6F2E8, paper white): the one white. Text, titles, headline numbers, icons, and the primary action's fill (with a `night-ground` label).
 - **Soft Ink** (`ink-soft` #C2C2C2): subtitles, small text, idle icons, chevrons.
 - **Muted Ink** (`ink-muted` #9C9C9C): hints and disabled text only, so "off" reads as off.
 - **Outline** (`outline` #7FA2E0): resting field underlines, outlined-button borders, the text cursor and selection.
 
-### Cobalt
-- **Cobalt** (`cobalt` #00216A): the brand colour and the one colourful surface on a night screen. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
+### Cobalt (Finance)
+- **Cobalt** (`cobalt` #00216A): Finance's colour, and the one colourful surface on a finance screen. Login and the app icon use it too. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
 - **The drifting light:** two soft lights, `light-bright` #1A5BD6 and `light-deep` #00429E, drift slowly across cobalt, out and back over `Motion.drift` (16s), with a faint fixed grain on top. They hold still under reduced motion.
 - **Cobalt card** (`CobaltCard`): the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
-- **Cobalt field** (`CobaltField`): cobalt behind the top of Entry, melting into the ground by about 400px. It stays put while content scrolls over it. Split screens dropped it on 5 Nov 2026 and sit on plain black.
+- **Cobalt field** (`CobaltField`): cobalt behind the top of Entry, melting into the ground by about 400px. It stays put while content scrolls over it. Split screens sit on plain black.
 - **Lit cobalt bar:** a 4px tab underline, `light-bright` to `light-deep`, 2px round, over the `night-rule` hairline. Switching, its front edge leaves first and the back edge follows `Motion.stretchLag` later (`Motion.medium`, `Motion.easeOut` each way); under reduced motion it jumps. Split's Open/Settled tabs.
 - **Spend line** (`spend-line` #3E7BF0): the daily spending line on Home, 1.5px, over a dotted fill in `light-bright` (70%), with the plan per day as a dashed `ink-muted` rule.
+
+### Red (Fitness)
+- **Recording red** (`FitnessColors.record` `#D0453A`): Fitness has no cobalt surface and no other colour. Its marks (trained days, bars) are paper white; red only means "a workout is being recorded": the dot in the Record button while one is open, and the dot beside "Recording". It also takes every role outline blue has on finance (focus underline, cursor, selection, control outlines), via `AppTheme.fitness()` on every fitness route. Fitness screens use no blue. Never a wash or glow, and never stands in for seal red.
 
 ### Signals
 - **Teal** (`teal` #7FD6C9): income, positive change, and "on" states (switches, checkboxes).
@@ -233,10 +239,9 @@ Black and neutral greys, one brand blue, two signals, and a separate set of iden
 - **Caution** (`caution` #F2C94C): a spending bar at 50% of its budget. At 75% the bar turns the bills orange (`chart-bills`), and over the limit it is seal red; below 50% it stays soft grey. Applies to expense categories only; the Bills, Savings, Debt and Income card bars are always teal.
 
 ### Identity colours
-- **Category tiles** (home): expense categories take the tile blues in order (azure #3E7BF0, periwinkle #5679C2, steel #2A6AA8, iris #5B5FC7, slate #53709A), each ≥3:1 under an ink icon; income uses dark teal `#1B6F63`; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
+- **Category tiles** (home): expense categories take the tile blues in order (azure #3E7BF0, periwinkle #5679C2, steel #2A6AA8, iris #5B5FC7, slate #53709A), each ≥3:1 under an ink icon; income uses dark teal (`tile-income` #1B6F63), so an ink icon stays readable; bills, savings and debt take their group's chart colour (below), so a bill looks the same on Home and in the budget donut.
 - **Chart colours** (`ChartColors`, budget only): savings cyan `#1F8FB5`, bills orange `#D9622B`, expenses azure `#3E7BF0`, debt rose `#D55181`; unassigned `night-rule`; empty track `night-card`. A group's categories are lighter shades of its colour.
-- **Faces** (Split): the owner is ink; the rest take azure, steel, bills orange and iris in turn, each with the label colour that stays readable on it.
-- **Recording red** (`FitnessColors.record` `#D0453A`): Fitness has no cobalt surface and no other colour. Its marks (trained days, bars) are paper white; red only means "a workout is being recorded": the dot in the Record button while one is open, and the dot beside "Recording". It also takes every role outline blue has on finance (focus underline, cursor, selection, control outlines), via `AppTheme.fitness()` on every fitness route. Fitness screens use no blue. Never a wash or glow, and never stands in for seal red.
+- **Faces** (Split): the signed-in user is ink; the rest take azure, steel, bills orange and iris in turn. Azure and orange carry `night-ground` initials, steel and iris carry ink.
 
 ### Login
 The cobalt theme (`AppTheme.cobalt()`), used only by login: cobalt from edge to edge with the drifting lights and grain (`CobaltField`, no fade), paper-white ink and button with a cobalt label, soft ink for the tagline and field labels, outline blue for the field underlines, seal red for errors. No second colour: the screen is cobalt, paper white and a little blue.
@@ -257,7 +262,7 @@ Night is also the app's default theme, so new screens (settings included) start 
 **Display font:** Playfair Display (static instances, weights 700 and 800)
 **Body font:** Geist (static instances, 400, 500, 600, 700; tabular digits switched on in the theme)
 
-**Character:** a high-contrast serif gives titles an editorial voice; Geist keeps entry and numbers crisp and tight. Chosen by the owner on 24 Oct 2026. Sizes stay on the Material 3 scale (scaled by the system font-size setting); only family, weight, tracking and colour are customised.
+**Character:** a high-contrast serif gives titles an editorial voice; Geist keeps entry and numbers crisp and tight. Sizes stay on the Material 3 scale (scaled by the system font-size setting); only family, weight, tracking and colour are customised.
 
 ### Hierarchy
 - **Display, total** (sans 700, 57px, -1.5px): the headline number on Home. Shrinks to fit rather than truncate.
@@ -273,7 +278,7 @@ Night is also the app's default theme, so new screens (settings included) start 
 ### Named rules
 **Serif heads, sans figures.** Serif for the wordmark, titles and section heads. Every number and control is sans, so figures stay tabular and align.
 
-**Use the system scale.** Never hard-code font sizes on screens; pick a theme role so text follows the owner's font-size setting.
+**Use the system scale.** Never hard-code font sizes on screens; pick a theme role so text follows the user's font-size setting.
 
 ## Layout
 
@@ -313,7 +318,7 @@ Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `
 Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
 
 ### Top bar (night screens)
-No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance and Fitness, the open one ticked in teal; sign out at the bottom). Fitness heads its screen with "**Fitness ▾**", the same title and sheet, and the month pill sits on the right. Inner screens: a back arrow on the left and the month pill in the middle.
+No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance and Fitness, the open one's icon and name in its module colour: azure for Finance, recording red for Fitness; sign out at the bottom). Fitness heads its screen with "**Fitness ▾**", the same title and sheet, and the month pill sits on the right. Inner screens: a back arrow on the left and the month pill in the middle.
 
 ### Finance tabs (shipped Oct 2026)
 A Material navigation bar along the bottom of finance: **Home · Budget · Split** (Analytics joins later). `night-ground` with a 1px `night-rule` line on top; the open tab's icon sits in a `night-rule` pill with a white `label-medium` 700 label, the others soft ink. Each tab keeps its place while another is open; tapping the open tab goes back to its start; system back on Budget or Split goes Home first. New entry, Entry and the steps of a split open full screen over the bar. "Finance ▾" (`ModuleTitle`) heads Home and Split.
@@ -322,7 +327,7 @@ A Material navigation bar along the bottom of finance: **Home · Budget · Split
 Klarna layout on black, top to bottom: the top bar; "Left to spend" (or "Over budget"), the big total in `display-total` (seal red when negative) and one `night-note` line ("7 days to go. Eat Out is $18.40 over, the rest is on track."); then the **spend line** edge to edge: what went to expenses each day this month, scaled so the plan per day sits halfway up, the days still to come left empty on the right. Today drops off the end while nothing is logged yet. Pressing or dragging on it shows that day ("Tue, Nov 3 · $42.10") in `night-note` over a soft-ink rule and an ink dot, until the finger lifts. Screen readers hear "$577.46 spent this month, against $25.00 a day". Then the Analytics pill; a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over-limit is seal-red text and a full seal-red bar); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
 - **Past the plan:** bills that go past their plan read "$X over" in seal red; savings, debt and income that go past it read "$X extra" in teal, because paying or saving more is good news. The bars on these four cards are always teal.
 - **Group filter:** tapping a group card titles Recent with the group ("Bills · $522.99 paid this month · 1 still due") and lists what's still due first: an outlined tile in the group colour, "Not paid yet" (or "$X of $Y paid"), and "$X due" in soft ink. Paid entries follow. The + then starts on the first one still due.
-- **The +** logs a new entry. (Holding it for Split a bill was retired when Split became a tab, Oct 2026.)
+- **The +** logs a new entry.
 - **No budget yet:** a `headline-medium` line, a soft explanation and a "Set up budget" button.
 - **Rows open and swipe:** double-tapping a Recent row opens its **Entry** screen (a single tap does nothing, so a stray tap while scrolling never opens one; screen readers open it with their usual activation). Swiping it left uncovers a 96px seal-red tile (14px, ground-coloured trash) and deletes it, with a medium haptic as the drag passes the point of no return. Every delete (swipe or the entry's trash) is instant: the row and the totals change at once, and an ink snackbar says "Deleted $6.75 · Blue Bottle Coffee" with **Undo** for 5 seconds (until dismissed when TalkBack is on). A delete that fails puts the row back and says so. Screen readers get Delete as a custom action on the row.
 
@@ -341,33 +346,33 @@ Family-style: the amount being typed in `display-entry` is the only thing on the
 Opened by double-tapping a Home row. A night screen: back arrow left, seal-red trash right (the one red icon, because it deletes). Centred down the page: the category's 56px tile (14px), the location in `body-large` 500 (left out when there is none, so the category never shows twice), the amount in `display-total` white with a pencil to its right that never pushes it off centre (its space is kept while the pencil hides during editing; the amount shrinks rather than truncate), then the category as a pill (`night-rule`, 28px round tile, name, chevron) that opens every category in a sheet. Below, one `night-card` of hairline rows: Date, Location, Note, each with a soft icon, label left and value right (the value moves under the label at large text; empty values read "Add a location" in muted ink). Every change saves as it's made, with "Changes save as you make them" in soft `body-small` at the foot; a save that fails puts the old value back and shows a seal-red error line that opens in `Motion.fast`. An empty amount goes back with "Enter an amount like 18.40, up to $99,999.99." No confirmation for delete: Home's Undo covers it.
 
 ### Split a bill (shipped Oct 2026)
-Bill math only: nothing is saved but the owner's own share, if they log it.
+Bill math only: nothing is saved but the user's own share, if they log it.
 - **Split tab:** "Split a bill" in `headline-large`, Open and Settled as underlined tabs (`label-large` 600, the lit cobalt bar under the picked one), the groups on a card that fades in rising 6px on each switch with New group last, then **Scan receipt** (the one action), with Choose a photo and Type it in as text buttons under it. A bill always starts by item; **Split evenly** is a text button on the items step, under Next, and works before any item is typed. Back from Evenly returns to the items untouched.
-- **Groups (Nov 2026):** A group leads with the owner's net amount and who pays whom; tap a row for that person's bills. Add a bill is the one action while it's open, with Mark settled as a text button under it; once settled, Share totals takes that place. A group with no bills shows no amount, just "No bills yet." "4 bills" opens the list, each bill saying what it did to the owner (teal "you lent", ink "you owe"); a bill's sheet has Edit bill and Delete bill (with Undo). Add a bill asks who's on it and who paid, then skips Who's splitting? Settled groups sit under the Settled tab, read-only, until Reopen group. A ⋮ menu across from back holds Share totals (once there are bills), Edit and Delete (seal red), on open groups only. New group and Edit group are one form: the name is a labelled field, then people as face rows (Me first, an ✕ on each while there's more than one). Someone on a bill can't be removed until they're off it. Delete in the menu asks first in a bottom sheet (a seal-red Delete group, Cancel under it). Open groups on the Split tab swipe as Home's rows do: right to edit, left to delete with Undo, the delete itself waiting until Undo has passed; settled ones don't swipe. "You owe" stays ink: seal red is for over-limit and errors.
+- **Groups (Nov 2026):** A group leads with the user's net amount and who pays whom; tap a row for that person's bills. Add a bill is the one action while it's open, with Mark settled as a text button under it; once settled, Share totals takes that place. A group with no bills shows no amount, just "No bills yet." "4 bills" opens the list, each bill saying what it did to the user (teal "you lent", ink "you owe"); a bill's sheet has Edit bill and Delete bill (with Undo). Add a bill asks who's on it and who paid, then skips Who's splitting? Settled groups sit under the Settled tab, read-only, until Reopen group. A ⋮ menu across from back holds Share totals (once there are bills), Edit and Delete (seal red), on open groups only. New group and Edit group are one form: the name is a labelled field, then people as face rows (Me first, an ✕ on each while there's more than one). Someone on a bill can't be removed until they're off it. Delete in the menu asks first in a bottom sheet (a seal-red Delete group, Cancel under it). Open groups on the Split tab swipe as Home's rows do: right to edit, left to delete with Undo, the delete itself waiting until Undo has passed; settled ones don't swipe. "You owe" stays ink: seal red is for over-limit and errors.
 - **Steps** (`SplitPage`): back on the left, a short live status on the right ("Reading the receipt…", or the total), a `headline-medium` title and a `night-note` line that scroll with the content, and the step's button pinned at the bottom (`SplitFooter`, never more than 45% of the screen; past that it scrolls).
 - **Who's splitting?** A count from 2 to 30 with 56px − and + buttons, then a name per person on fields with their face. Me is first and fixed. Blank names read Person 2, Person 3…
 - **While a receipt is read**: Who's splitting? keeps you busy, with "Add who's here while it reads" over a Next that fills with a soft ink wash toward nine tenths over `Motion.scanEstimate` and reads "Reading the receipt…"; when the read lands it becomes "Next: check the 6 items" and the status says "6 items read". Going ahead early shows the read happening: a small ink receipt with an azure line moving over it (`Motion.scanLine`), "Reading your receipt", a seconds count from 2s, placeholder rows and **Type it in instead**. The items then fade in one after another (`Motion.stagger`). Reduced motion keeps the line and bar still.
 - **Faces:** 40px circles with the shortest initials that tell people apart (Anna An, Alex Al, Dan and Dave Dan and Dav, up to three letters; when those match, the first letter of each word, so Vic T and Vic B are VT and VB; a blank name shows its number; Chris and Christine fall back to C2, C3). Me is ink; the rest take azure, steel, bills orange and iris in turn, each with the label colour that stays readable on it. Off, a face is a `night-card` circle with soft-ink initials.
 - **Check the scan / type it in:** the items as hairline rows that sink and darken when pressed like transaction rows (tap to change or remove in a sheet; swipe left to remove, with Undo), "Add another item", then subtotal, tax (tap to change), the tip and the total. A scan takes printed discounts off the items it read and says how much came off. After a scan, a teal line says the items and tax match the receipt, or a seal-red line says by how much they don't. With no items, the first one is typed straight on the screen. A scan that fails says why in seal red and lands here.
 - **Who had what:** each item with a row of faces. Tap a face, or press one and slide sideways: every face passed takes the first one's new state (a selection click each). Shared items say "$4.25 each". Everyone's running total sits above the button; with items left the button stays tappable in `night-rule` ("1 item left · Fries") and jumps to the first one, lighting it in `night-card` for a moment. From 7 people a row shows the faces already on it and a "Who?" pill that opens a sheet of named chips two across, which slide any way.
-- **Who owes what:** the total owed in `display-total`, a `night-note` line on the bill, then a card of people (the owner last as "Your share"): face, name, "2 items · tax $1.32 · tip $1.15", amount; tap to open their items. **Share totals** sends a picture of the split (drawn off screen at a fixed text size, 3×) through the Android share sheet with the totals as text too; **Add my $X to expenses** opens New entry filled in (amount, the place as location, "My share of $X, split N ways"), and saving goes Home.
+- **Who owes what:** the total owed in `display-total`, a `night-note` line on the bill, then a card of people (the user last as "Your share"): face, name, "2 items · tax $1.32 · tip $1.15", amount; tap to open their items. **Share totals** sends a picture of the split (drawn off screen at a fixed text size, 3×) through the Android share sheet with the totals as text too; **Add my $X to expenses** opens New entry filled in (amount, the place as location, "My share of $X, split N ways"), and saving goes Home.
 - **Tip:** a disclosure like an expense's icon row: "› Tip  None" closed; tapped, the chevron turns and a row of five `night-rule` tiles opens under it (None, 15%, 18%, 20% with what each comes to, and $ Amount), the pick filled with ink. Picking one closes it. No tip until one is picked; a tip printed on a scanned receipt fills it in.
 - **Pencils:** anything with an edit pencil (the place, tax, the bill, an unnamed person) hides its pencil while its sheet is open, as on an entry.
-- **Evenly:** "Each person pays" and the amount; a card with the bill (tap to type it, or filled by a scan), the tip and a people stepper; **Next: who owes what**. That screen lists everyone at the same amount (the owner last, covering the odd cent); tap someone to name them in a sheet, and an unnamed person reads "Person 4" in muted ink with "Tap to add a name". Share totals and Add my $X live there.
+- **Evenly:** "Each person pays" and the amount; a card with the bill (tap to type it, or filled by a scan), the tip and a people stepper; **Next: who owes what**. That screen lists everyone at the same amount (the user last, covering the odd cent); tap someone to name them in a sheet, and an unnamed person reads "Person 4" in muted ink with "Tap to add a name". Share totals and Add my $X live there.
 - **Copy:** state amounts and names, not the method. No "split evenly", "tip split evenly" or tip percentages in notes or on the shared image.
 - **Math:** whole cents; items split between their people, tax by each person's share of the items, tip evenly; leftover cents go to the largest remainders so shares add up to the bill exactly.
 - **Scanning:** Claude Haiku reads the photo in the `scan-receipt` edge function, only for a signed-in user; the key lives in the function's secrets. Until it's set up, a scan says "Scanning isn't set up yet. Type the items in instead."
 - **Names and amounts** in rows use `NameAndAmount`: the amount moves under the name when it would take more than half the row.
 
 ### Fitness (Nov 2026)
-Lifting first; runs join later. Plain black. There are no day types: the owner names each workout ("Back and biceps") before it starts.
+Lifting first; runs join later. Plain black. There are no day types: the user names each workout ("Back and biceps") before it starts.
 - **Bottom bar:** Activities · Record · Progress, styled like Finance's (icons only, the open tab white, the rest muted). Record isn't a tab: a ring with a dot, grey while idle and the dot red while a workout is open; it opens Record, or the open workout.
 - **Activities:** "Fitness ▾"; a **Resume** card (`night-card`, "Resume Back day", a red dot and "Recording · 3 sets so far", an ✕ that asks before discarding) while a workout is open; **This week** as seven 36px dots Monday to Sunday (a trained day filled paper white, today ringed, days to come dashed) with "2 days · 2h 4m"; then every workout newest first, divided by hairlines: the day and time in soft ink, the name in `headline-medium`, Time and Sets, and up to six exercises with their best set ("185 × 12"), then "+2 more". Tapping one opens it. Finished workouts not uploaded yet are listed in one soft line.
 - **A past workout:** back, the name, "Mon 16 Nov · 6:10 – 7:22 pm", Time / Sets / Exercises, then each exercise with **a row per set** ("Set 1   140 lb   10 reps"; bodyweight reads "Body weight"), and **Repeat this workout**.
 - **Record:** "What are you training?" in `headline-large` over one field. Past workouts (the latest under each name) are listed to repeat; typing filters them. A new name offers "Start “Back day”" (an empty workout); a name that's been used puts "Repeat Back and biceps" first and "Start “…” empty" under it.
 - **Progress:** "Fitness ▾"; the month with ‹ ›, Days trained / This week / Time; a calendar with trained days filled paper white and today ringed; **Past 12 weeks** as one bar per week of days trained (0–7, gridlines at 3.5 and 7, muted bars with the picked week in ink, this week by default); tapping a bar names it ("Week of Nov 9: 3 days").
 - **Logging a workout** rises over Activities. A repeated workout opens on its exercises, in order, each ready with the weight and reps of its last set; a fresh one opens on "No exercises yet" and **Add exercise**. Top: a down arrow (leave, the workout stays open), the name in `title-large` with a red dot and "Recording · 24 min", and an outlined **Finish**. Then previous and next arrows around one bar per exercise (ink for this one, muted once it has sets, `night-rule` otherwise) and "2 of 6"; tapping the bars shows the whole workout. The exercise name in `headline-medium` with an **Add exercise** pill; **Last sessions** (the latest three: date, weight, "12 · 12 · 11"); **Today** (each set as "72.5 × 11" with a teal tick). Under the thumb: a weight stepper (−/+ 2.5, tap the number for a pad) and a reps stepper (−/+ 1) on `night-card`, then the one action, "Log set 3". Tapping a set loads it into the steppers ("Save set 1") with a seal-red delete beside it. With big text or a short screen the controls scroll with the exercise instead of pinning.
-- **The workout so far:** each exercise with its sets in the owner's notes style ("72.5 / 12 12 11", or "185×12  187.5×10" when the weight changed) and a teal tick once started; one not started yet reads "Last time 72.5 / 12 12 11" in muted ink with no tick. A ⋮ for Swap or Remove, and Add exercise.
+- **The workout so far:** each exercise with its sets in a lifter's notes style ("72.5 / 12 12 11", or "185×12  187.5×10" when the weight changed) and a teal tick once started; one not started yet reads "Last time 72.5 / 12 12 11" in muted ink with no tick. A ⋮ for Swap or Remove, and Add exercise.
 - **Finish** shows the name and day, the set count in `display-total`, "4 exercises · 52 min" in `night-note`, each exercise with a row per set, and **Save workout**. Nothing to pick. Exercises with no sets are left out; a workout with none just closes.
 - **Exercises** are names, variation included ("Iso cable rear delts" is its own exercise). The picker searches them, most recent first, and offers to add what was typed.
 - **Saving:** the open workout is kept on the phone after every change and survives the app closing. A finished one is kept until it uploads; offline, the last loaded history stands in.
@@ -376,7 +381,7 @@ Lifting first; runs join later. Plain black. There are no day types: the owner n
 No spinners for a screen's data; spinners stay only inside a saving button. While data loads, the screen shows a **skeleton**: `night-card` blocks where each piece will land, sized from the same text roles and the same paddings, so nothing jumps when the data arrives. Bars have fixed widths that grow with the font-size setting like text does, capped at the space they have, so they don't stretch on a wide or unfolded screen. Retrying after a load error shows the skeleton again, so the tap visibly does something. If a skeleton is still up after 5 seconds (`Motion.stillLoading`), a snackbar says "Still loading. Check your connection." with **Try again**; it stays until the data lands or you tap it, and a retry starts the 5 seconds over. Blocks inside a card are `night-rule` on a `night-card` shell. Anything that doesn't need the data stays live: the top bar on Home and Budget, and on New entry the amount and keypad (only the category card waits; Save stays off until it's there). One soft `ink` band (18% at its peak, 220px wide) sweeps across every block at once (`Skeleton`, `Motion.shimmer`); under reduced motion the blocks fade between 100% and 50% instead (`Motion.pulse`). Screen readers hear one line ("Loading this month") instead of the blocks. The skeleton fades out in `Motion.exit` while the content fades in over `Motion.fast`.
 
 ### Login
-Light status-bar icons on full cobalt. From the top: a 56px gap where a mark used to sit (it keeps the wordmark where it was; the owner dropped the mark), the 88px wordmark in paper white, a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the paper-white Sign in button with a cobalt label left and an arrow right.
+Light status-bar icons on full cobalt. From the top: a 56px gap, the 88px wordmark in paper white, a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the paper-white Sign in button with a cobalt label left and an arrow right.
 
 ### App icon (cobalt, Nov 2026)
 A Playfair Display ExtraBold Italic "v" in paper white on flat cobalt, no lights. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, flat cobalt background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
@@ -387,13 +392,14 @@ Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering a
 ## Do's and don'ts
 
 ### Do
-- **Do** put every data screen on night (`AppTheme.night()`), with at most one cobalt surface: a card or the field.
+- **Do** put every data screen on night: `AppTheme.night()` for Finance (at most one cobalt surface: a card or the field), `AppTheme.fitness()` for Fitness (no cobalt, no blue).
 - **Do** give each screen one primary action in paper white; make everything else a pill, row, outlined or text button.
 - **Do** set titles in Playfair Display and every figure in Geist with tabular digits.
 - **Do** use theme text roles, never fixed sizes, and check 320dp at 200% text.
 - **Do** shrink or move amounts rather than truncate them.
 - **Do** use the shared `Motion` tokens and drop movement under reduced motion.
 - **Do** say what happened and what to do in errors; never show raw server text.
+- **Do** read names, currency and defaults from the signed-in user's data; never hard-code the owner's.
 
 ### Don't
 - **Don't** add shadows, elevated grey cards or a light/dark switch.
