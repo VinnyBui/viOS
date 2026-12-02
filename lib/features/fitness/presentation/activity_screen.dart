@@ -208,56 +208,69 @@ class ActivityScreen extends ConsumerWidget {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+                padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      WorkoutTile(
-                        colour: workoutColour(log, workout.name),
-                        size: 48,
-                        radius: 14,
-                        glyph: 24,
-                      ),
-                      const SizedBox(width: 16),
-                      // The first line sits centred on the tile; a long name
-                      // wraps on down from there.
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            top: _centreOnTile(
-                              context,
-                              theme.textTheme.headlineMedium!,
+                  // Exercise rows run edge to edge so their pressed highlight
+                  // does too; the rest sits in the 24dp gutter.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            WorkoutTile(
+                              colour: workoutColour(log, workout.name),
+                              size: 48,
+                              radius: 14,
+                              glyph: 24,
                             ),
-                          ),
-                          child: Text(
-                            workout.name,
-                            style: theme.textTheme.headlineMedium,
-                          ),
+                            const SizedBox(width: 16),
+                            // The first line sits centred on the tile; a long name
+                            // wraps on down from there.
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  top: _centreOnTile(
+                                    context,
+                                    theme.textTheme.headlineMedium!,
+                                  ),
+                                ),
+                                child: Text(
+                                  workout.name,
+                                  style: theme.textTheme.headlineMedium,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          '${dayDate(workout.startedAt)} · '
+                          '${clockTime(workout.startedAt)} – ${clockTime(end)}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 20),
+                        Wrap(
+                          spacing: 32,
+                          runSpacing: 12,
+                          children: [
+                            Stat(
+                              label: 'Time',
+                              value: shortLength(workout.length),
+                            ),
+                            Stat(label: 'Sets', value: '${workout.setCount}'),
+                            Stat(
+                              label: 'Exercises',
+                              value: '${workout.exercises.length}',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${dayDate(workout.startedAt)} · '
-                    '${clockTime(workout.startedAt)} – ${clockTime(end)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 32,
-                    runSpacing: 12,
-                    children: [
-                      Stat(label: 'Time', value: shortLength(workout.length)),
-                      Stat(label: 'Sets', value: '${workout.setCount}'),
-                      Stat(
-                        label: 'Exercises',
-                        value: '${workout.exercises.length}',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
                   for (final (i, e) in workout.exercises.indexed)
                     ExerciseDisclosure(
                       name: log.exercise(e.exerciseId)?.name ?? 'Exercise',

@@ -106,7 +106,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
                 children: [
                   if (exact != null) ...[
                     _Row(
@@ -130,8 +130,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                     ),
                   if (shown.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    SectionLabel(
-                      typed.isEmpty ? 'Repeat a past workout' : 'Or repeat',
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: SectionLabel(
+                        typed.isEmpty ? 'Repeat a past workout' : 'Or repeat',
+                      ),
                     ),
                     const SizedBox(height: 4),
                     for (final w in shown)
@@ -143,7 +146,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                       ),
                   ] else if (past.isEmpty && typed.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 16),
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                       child: Text(
                         'Workouts you save show up here to repeat.',
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -187,7 +190,7 @@ class _Row extends StatelessWidget {
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 64),
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: NightColors.rule)),
         ),
