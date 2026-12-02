@@ -35,6 +35,7 @@ Future<FakeFitnessRepository> _pump(
         todayProvider.overrideWithValue(fixtureToday),
         fitnessRepositoryProvider.overrideWithValue(repo),
         fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+        fitnessUserIdProvider.overrideWithValue('test-user'),
         // Monday 16 Nov.
         fitnessClockProvider.overrideWithValue(
           () => DateTime(2026, 11, 16, 18, 34),
