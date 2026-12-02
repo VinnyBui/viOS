@@ -60,7 +60,7 @@ Future<void> _openFitness(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Activities lists past workouts with their best sets', (
+  testWidgets('Activities groups past workouts by day, with no exercises', (
     tester,
   ) async {
     await _pump(tester);
@@ -69,7 +69,9 @@ void main() {
     expect(find.text('Nothing yet'), findsOneWidget); // this week
     expect(find.text('Shoulders'), findsOneWidget);
     expect(find.text('Chest day'), findsNWidgets(2));
-    expect(find.text('185 lb × 12 reps', findRichText: true), findsOneWidget);
+    expect(find.text('THU 12 NOV'), findsOneWidget);
+    expect(find.text('6:00 pm · 1h 0m · 6 sets'), findsOneWidget);
+    expect(find.text('Bench press'), findsNothing);
   });
 
   testWidgets('Record a fresh workout by name, log it and save it', (
@@ -163,7 +165,11 @@ void main() {
     await _tap(tester, find.text('Shoulders'));
 
     expect(find.text('Cable side delts'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set 1, 25 pounds, 15 reps'), findsNothing);
+    await _tap(tester, find.text('Cable side delts'));
     expect(find.bySemanticsLabel('Set 1, 25 pounds, 15 reps'), findsOneWidget);
+    await _tap(tester, find.text('Cable side delts'));
+    expect(find.bySemanticsLabel('Set 1, 25 pounds, 15 reps'), findsNothing);
     await _tap(tester, find.text('Repeat this workout'));
     expect(find.text('Shoulders'), findsOneWidget);
     expect(find.text('Cable side delts'), findsOneWidget);
@@ -345,10 +351,27 @@ void main() {
 
     expect(find.text('November'), findsOneWidget);
     expect(find.bySemanticsLabel('Days trained, 3'), findsOneWidget);
-    expect(find.bySemanticsLabel('Trained on the 9, 12, 14'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Trained on the 9 (Chest day), 12 (Chest day), 14 (Shoulders)',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('This week: 0 days'), findsOneWidget);
-    await _tap(tester, find.bySemanticsLabel('Week of Nov 9, 3 days'));
+    // The key lists each workout in the 12 weeks, once, in slot order.
+    expect(find.text('Chest day'), findsOneWidget);
+    expect(find.text('Shoulders'), findsOneWidget);
+    await _tap(
+      tester,
+      find.bySemanticsLabel('Week of Nov 9, 3 days: Chest day, Shoulders'),
+    );
     expect(find.text('Week of Nov 9: 3 days'), findsOneWidget);
+
+    // Sliding across the chart picks the week under the finger.
+    final chart = find.bySemanticsLabel(RegExp('^This week, 0 days'));
+    await tester.dragFrom(tester.getCenter(chart), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Week of Oct'), findsOneWidget);
   });
 
   testWidgets('fits at 320dp with 200% text', (tester) async {

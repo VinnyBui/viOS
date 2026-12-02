@@ -141,6 +141,13 @@ class ActivityScreen extends ConsumerWidget {
     }
   }
 
+  /// The top padding that centres one line of [style] on the 48px tile.
+  static double _centreOnTile(BuildContext context, TextStyle style) {
+    final line = MediaQuery.textScalerOf(context)
+        .scale((style.fontSize ?? 24) * (style.height ?? 1.2));
+    return ((48 - line) / 2).clamp(0, 48).toDouble();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -203,8 +210,35 @@ class ActivityScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
                 children: [
-                  Text(workout.name, style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      WorkoutTile(
+                        colour: workoutColour(log, workout.name),
+                        size: 48,
+                        radius: 14,
+                        glyph: 24,
+                      ),
+                      const SizedBox(width: 16),
+                      // The first line sits centred on the tile; a long name
+                      // wraps on down from there.
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: _centreOnTile(
+                              context,
+                              theme.textTheme.headlineMedium!,
+                            ),
+                          ),
+                          child: Text(
+                            workout.name,
+                            style: theme.textTheme.headlineMedium,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     '${dayDate(workout.startedAt)} · '
                     '${clockTime(workout.startedAt)} – ${clockTime(end)}',
@@ -224,10 +258,11 @@ class ActivityScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  for (final e in workout.exercises)
-                    ExerciseSetRows(
+                  for (final (i, e) in workout.exercises.indexed)
+                    ExerciseDisclosure(
                       name: log.exercise(e.exerciseId)?.name ?? 'Exercise',
                       sets: e.sets,
+                      first: i == 0,
                     ),
                 ],
               ),
@@ -249,7 +284,8 @@ class ActivityScreen extends ConsumerWidget {
                   active == null
                       ? 'Repeat this workout'
                       : 'Back to ${active.name}',
-                  maxLines: 1,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

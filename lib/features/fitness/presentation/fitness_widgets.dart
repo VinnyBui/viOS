@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/motion.dart';
 import '../domain/fitness.dart';
 
 /// The red dot that means a workout is being recorded.
@@ -21,6 +22,79 @@ class RecordingDot extends StatelessWidget {
     ),
   );
 }
+
+/// A rounded square in a workout's colour with a dumbbell on it.
+class WorkoutTile extends StatelessWidget {
+  const WorkoutTile({
+    super.key,
+    required this.colour,
+    this.size = 40,
+    this.radius = 12,
+    this.glyph = 20,
+  });
+
+  final Color colour;
+  final double size, radius, glyph;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colour,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Icon(Icons.fitness_center, size: glyph, color: NightColors.ground),
+    ),
+  );
+}
+
+/// A trained day: a paper-white dot ringed 3px in its workout's colour.
+class RingDot extends StatelessWidget {
+  const RingDot({super.key, required this.colour, this.child});
+
+  final Color colour;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size.square(36),
+    painter: _RingPainter(colour),
+    child: SizedBox.square(dimension: 36, child: Center(child: child)),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter(this.colour);
+
+  static const _ring = 3.0;
+
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final radius = size.width / 2;
+    canvas.drawCircle(centre, radius, Paint()..color = AppColors.ink);
+    canvas.drawCircle(
+      centre,
+      radius - _ring / 2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _ring
+        ..color = colour,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.colour != colour;
+}
+
+/// The colour [name] has in [log].
+Color workoutColour(FitnessLog log, String name) =>
+    FitnessColors.workout[log.colourOf(name) % FitnessColors.workout.length];
 
 /// A label over a figure: "Time" over "1h 12m".
 class Stat extends StatelessWidget {
@@ -49,10 +123,23 @@ class Stat extends StatelessWidget {
 
 /// One exercise's name, then a row per set: "Set 1   140 lb   10 reps".
 class ExerciseSetRows extends StatelessWidget {
-  const ExerciseSetRows({super.key, required this.name, required this.sets});
+  const ExerciseSetRows({
+    super.key,
+    required this.name,
+    required this.sets,
+    this.bare = false,
+    this.rowBuilder,
+  });
 
   final String name;
   final List<SetEntry> sets;
+
+  /// Just the set rows: no name, rule or padding, for under a heading that
+  /// already has them.
+  final bool bare;
+
+  /// Wraps each set row, [index] in order, e.g. to fade it in.
+  final Widget Function(int index, Widget row)? rowBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -61,78 +148,305 @@ class ExerciseSetRows extends StatelessWidget {
       color: AppColors.inkSoft,
     );
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: NightColors.rule)),
-      ),
+      padding: bare
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(vertical: 12),
+      decoration: bare
+          ? null
+          : const BoxDecoration(
+              border: Border(top: BorderSide(color: NightColors.rule)),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            name,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w600,
+          if (!bare) ...[
+            Text(
+              name,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
+          ],
           for (final (k, s) in sets.indexed)
-            Semantics(
-              container: true,
-              label:
-                  'Set ${k + 1}, ${s.weight == 0 ? 'body weight' : '${formatWeight(s.weight)} pounds'}, '
-                  '${plural(s.reps, 'rep')}',
-              excludeSemantics: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  children: [
-                    SizedBox(
-                      width: 56,
-                      child: Text(
-                        'Set ${k + 1}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.inkMuted,
+            (rowBuilder ?? (_, row) => row)(
+              k,
+              Semantics(
+                container: true,
+                label:
+                    'Set ${k + 1}, ${s.weight == 0 ? 'body weight' : '${formatWeight(s.weight)} pounds'}, '
+                    '${plural(s.reps, 'rep')}',
+                excludeSemantics: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 48),
+                        child: Text(
+                          'Set ${k + 1}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.inkMuted,
+                          ),
                         ),
                       ),
-                    ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 104),
-                      child: Text.rich(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 104),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: s.weight == 0
+                                    ? 'Body weight'
+                                    : formatWeight(s.weight),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              TextSpan(
+                                text: s.weight == 0 ? '' : ' lb',
+                                style: unit,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Text.rich(
                         TextSpan(
                           children: [
                             TextSpan(
-                              text: s.weight == 0
-                                  ? 'Body weight'
-                                  : formatWeight(s.weight),
-                              style: theme.textTheme.titleMedium,
+                              text: '${s.reps}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppColors.inkSoft,
+                                fontWeight: FontWeight.w400,
+                              ),
                             ),
-                            TextSpan(
-                              text: s.weight == 0 ? '' : ' lb',
-                              style: unit,
-                            ),
+                            TextSpan(text: ' reps', style: unit),
                           ],
                         ),
                       ),
-                    ),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${s.reps}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: AppColors.inkSoft,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                          TextSpan(text: ' reps', style: unit),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An exercise on a past workout: a closed row of its name and set count;
+/// tapping opens a row per set under it and turns the chevron.
+class ExerciseDisclosure extends StatefulWidget {
+  const ExerciseDisclosure({
+    super.key,
+    required this.name,
+    required this.sets,
+    this.first = false,
+  });
+
+  final String name;
+  final List<SetEntry> sets;
+
+  /// The first row under the stats has no rule above it.
+  final bool first;
+
+  @override
+  State<ExerciseDisclosure> createState() => _ExerciseDisclosureState();
+}
+
+class _ExerciseDisclosureState extends State<ExerciseDisclosure>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: Motion.disclosure,
+  );
+  late final _size = CurvedAnimation(
+    parent: _controller,
+    curve: Motion.easeOut,
+    reverseCurve: Motion.easeOut.flipped,
+  );
+  bool _open = false;
+
+  /// One fade per stagger step. Rows past the last step share it, so 12 sets
+  /// cost five animations, made once.
+  late final _fades = [
+    for (var i = 0; i <= _steps; i++)
+      CurvedAnimation(
+        parent: _controller,
+        curve: Interval((i * _step).clamp(0.0, 0.9), 1, curve: Motion.easeOut),
+        reverseCurve: Motion.easeOut.flipped,
+      ),
+  ];
+
+  static const _steps = 4;
+  static final _step =
+      Motion.disclosureStagger.inMilliseconds /
+      Motion.disclosure.inMilliseconds /
+      3;
+
+  @override
+  void dispose() {
+    for (final f in _fades) {
+      f.dispose();
+    }
+    _size.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    _open ? _controller.forward() : _controller.reverse();
+  }
+
+  static double _width(BuildContext context, String text, TextStyle? style) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = p.width;
+    p.dispose();
+    return width;
+  }
+
+  static int _lines(
+    BuildContext context,
+    String text,
+    TextStyle? style,
+    double width,
+  ) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width < 1 ? 1 : width);
+    final lines = p.computeLineMetrics().length;
+    p.dispose();
+    return lines;
+  }
+
+  /// Each set row fades in a beat after the one above, the first few only.
+  Widget _row(int i, Widget row) =>
+      FadeTransition(opacity: _fades[i.clamp(0, _steps)], child: row);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reduced = Motion.reduced(context);
+    final sets = widget.sets;
+    final body = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _controller.isDismissed
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: ExerciseSetRows(
+                  name: widget.name,
+                  sets: sets,
+                  bare: true,
+                  rowBuilder: _row,
+                ),
+              ),
+            ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        border: widget.first
+            ? null
+            : const Border(top: BorderSide(color: NightColors.rule)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            label: '${widget.name}, ${plural(sets.length, 'set')}',
+            excludeSemantics: true,
+            onTap: _toggle,
+            child: InkWell(
+              onTap: _toggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final nameStyle = theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    );
+                    final countStyle = theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: AppFonts.tabular,
+                    );
+                    final count = plural(sets.length, 'set');
+                    final name = Text(widget.name, style: nameStyle);
+                    final trailing = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(count, style: countStyle),
+                        const SizedBox(width: 4),
+                        AnimatedRotation(
+                          turns: _open ? 0.25 : 0,
+                          duration: reduced ? Duration.zero : Motion.disclosure,
+                          curve: Motion.easeOut,
+                          child: const Icon(
+                            Icons.chevron_right,
+                            color: AppColors.inkSoft,
+                          ),
+                        ),
+                      ],
+                    );
+                    // A long name keeps the full width and the count drops
+                    // under it, instead of squeezing the name into a sliver.
+                    final beside =
+                        box.maxWidth -
+                        _width(context, count, countStyle) -
+                        4 -
+                        24 -
+                        12;
+                    if (_lines(context, widget.name, nameStyle, beside) > 2) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            name,
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: trailing,
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: name,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        trailing,
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          reduced
+              ? body
+              : SizeTransition(
+                  sizeFactor: _size,
+                  alignment: Alignment.topCenter,
+                  child: body,
+                ),
         ],
       ),
     );

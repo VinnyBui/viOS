@@ -29,13 +29,16 @@ class SupabaseFitnessRepository implements FitnessRepository {
   @override
   Future<FitnessLog> load() =>
       _guard("Couldn't load your workouts. Try again.", () async {
-        final [exercises, workouts] = await Future.wait([
+        final [exercises, workouts, colours] = await Future.wait([
           _client.from('fitness_exercises').select('id, name'),
           _client
               .from('fitness_workouts')
               .select('id, name, started_at, finished_at')
               .order('started_at', ascending: false)
               .limit(recent),
+          _client
+              .from('fitness_workout_colours')
+              .select('name_key, palette_index'),
         ]);
         final ids = [for (final w in workouts) w['id'] as String];
         final batches = await Future.wait([
@@ -59,6 +62,10 @@ class SupabaseFitnessRepository implements FitnessRepository {
         }
 
         return FitnessLog(
+          colours: {
+            for (final c in colours)
+              c['name_key'] as String: (c['palette_index'] as num).toInt(),
+          },
           exercises: [
             for (final e in exercises)
               Exercise(id: e['id'] as String, name: e['name'] as String),
@@ -145,6 +152,15 @@ class SupabaseFitnessRepository implements FitnessRepository {
         .from('fitness_workouts')
         .update({'name': name.trim()})
         .eq('id', workoutId),
+  );
+
+  @override
+  Future<void> saveColour(String nameKey, int paletteIndex) => _guard(
+    "Couldn't save the workout colour. Try again.",
+    () => _client.from('fitness_workout_colours').upsert({
+      'name_key': nameKey,
+      'palette_index': paletteIndex,
+    }),
   );
 
   // Its sets go with it (on delete cascade).

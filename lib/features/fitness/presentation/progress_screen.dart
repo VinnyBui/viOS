@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -50,6 +51,19 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final canGoBack = month.isAfter(earliest);
     final days = log.trainedDays(month);
     final weekDays = log.daysPerWeek(now).last;
+    final rings = {
+      for (final w in log.firstOfDays(
+        DateTime(month.year, month.month),
+        DateTime(month.year, month.month + 1),
+      ))
+        w.startedAt.day: workoutColour(log, w.name),
+    };
+    final firsts = log.firstOfDays(
+      DateTime(month.year, month.month),
+      DateTime(month.year, month.month + 1),
+    );
+    final names = {for (final w in firsts) w.startedAt.day: w.name};
+    final weeks = _weekBlocks(log, now);
 
     return Scaffold(
       body: SafeArea(
@@ -70,11 +84,18 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: Text(
-                        month.year == now.year
-                            ? _monthNames[month.month - 1]
-                            : '${_monthNames[month.month - 1]} ${month.year}',
-                        style: theme.textTheme.titleLarge,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            month.year == now.year
+                                ? _monthNames[month.month - 1]
+                                : '${_monthNames[month.month - 1]} ${month.year}',
+                            maxLines: 1,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -108,6 +129,8 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               child: _Calendar(
                 month: month,
                 trained: days,
+                rings: rings,
+                names: names,
                 today: dateOnly(now),
               ),
             ),
@@ -117,7 +140,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: _Weeks(counts: log.daysPerWeek(now), now: now),
+              child: _Weeks(weeks: weeks, now: now),
             ),
           ],
         ),
@@ -130,11 +153,19 @@ class _Calendar extends StatelessWidget {
   const _Calendar({
     required this.month,
     required this.trained,
+    required this.rings,
+    required this.names,
     required this.today,
   });
 
   final DateTime month;
   final Set<int> trained;
+
+  /// The workout that stands for each trained day, for the spoken label.
+  final Map<int, String> names;
+
+  /// The ring colour of each trained day of the month.
+  final Map<int, Color> rings;
   final DateTime today;
 
   @override
@@ -150,7 +181,7 @@ class _Calendar extends StatelessWidget {
       container: true,
       label: trained.isEmpty
           ? 'No workouts this month'
-          : 'Trained on the ${(trained.toList()..sort()).join(', ')}',
+          : 'Trained on the ${[for (final d in trained.toList()..sort()) names[d] == null ? '$d' : '$d (${names[d]})'].join(', ')}',
       excludeSemantics: true,
       child: Column(
         children: [
@@ -178,6 +209,7 @@ class _Calendar extends StatelessWidget {
                       day: r * 7 + c < cells.length ? cells[r * 7 + c] : null,
                       month: month,
                       trained: trained,
+                      rings: rings,
                       today: today,
                     ),
                   ),
@@ -194,12 +226,14 @@ class _DayCell extends StatelessWidget {
     required this.day,
     required this.month,
     required this.trained,
+    required this.rings,
     required this.today,
   });
 
   final int? day;
   final DateTime month;
   final Set<int> trained;
+  final Map<int, Color> rings;
   final DateTime today;
 
   @override
@@ -210,47 +244,81 @@ class _DayCell extends StatelessWidget {
     final on = trained.contains(d);
     final isToday = date == today;
     final style = Theme.of(context).textTheme.labelLarge;
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        '$d',
+        style: style?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontFeatures: AppFonts.tabular,
+          color: on
+              ? NightColors.ground
+              : date.isAfter(today)
+              ? AppColors.inkMuted
+              : AppColors.inkSoft,
+        ),
+      ),
+    );
     return SizedBox(
       height: 44,
       child: Center(
-        child: Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: on ? AppColors.ink : null,
-            border: isToday && !on
-                ? Border.all(color: AppColors.ink, width: 1.5)
-                : null,
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$d',
-              style: style?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontFeatures: AppFonts.tabular,
-                color: on
-                    ? NightColors.ground
-                    : date.isAfter(today)
-                    ? AppColors.inkMuted
-                    : AppColors.inkSoft,
+        child: on
+            ? RingDot(colour: rings[d] ?? AppColors.ink, child: number)
+            : Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: isToday
+                      ? Border.all(color: AppColors.ink, width: 1.5)
+                      : null,
+                ),
+                child: number,
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-/// Days trained per week as bars, this week on the right. Tapping a bar
-/// names its week.
-class _Weeks extends StatefulWidget {
-  const _Weeks({required this.counts, required this.now});
+/// One trained day in a week: its workout's colour slot and name.
+typedef _Block = ({int slot, String name});
 
-  final List<int> counts;
+/// The last [weeks] weeks, oldest first, each as one block per trained day
+/// in slot order (so neighbouring colours stay tellable apart).
+List<List<_Block>> _weekBlocks(FitnessLog log, DateTime now, {int weeks = 12}) {
+  final monday = weekStart(now);
+  return [
+    for (var k = weeks - 1; k >= 0; k--)
+      [
+        for (final w in log.firstOfDays(
+          DateTime(monday.year, monday.month, monday.day - 7 * k),
+          DateTime(monday.year, monday.month, monday.day - 7 * k + 7),
+        ))
+          (slot: log.colourOf(w.name) % workoutPaletteSize, name: w.name),
+      ]..sort(_bySlot),
+  ];
+}
+
+int _bySlot(_Block a, _Block b) =>
+    a.slot != b.slot ? a.slot - b.slot : a.name.compareTo(b.name);
+
+/// The workouts in [weeks], once each, in slot order.
+List<_Block> _key(List<List<_Block>> weeks) {
+  final seen = <String>{};
+  return [
+    for (final w in weeks)
+      for (final b in w)
+        if (seen.add(nameKey(b.name))) b,
+  ]..sort(_bySlot);
+}
+
+/// Days trained per week as stacked colour blocks, this week on the right.
+/// Tapping a bar names its week.
+class _Weeks extends StatefulWidget {
+  const _Weeks({required this.weeks, required this.now});
+
+  final List<List<_Block>> weeks;
   final DateTime now;
 
   @override
@@ -265,7 +333,9 @@ class _WeeksState extends State<_Weeks> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final counts = widget.counts;
+    final weeks = widget.weeks;
+    final counts = [for (final w in weeks) w.length];
+    final key = _key(weeks);
     final picked = _picked ?? counts.length - 1;
     final monday = weekStart(widget.now);
     DateTime start(int k) => DateTime(
@@ -314,43 +384,58 @@ class _WeeksState extends State<_Weeks> {
                 ),
               Positioned.fill(
                 right: 28,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: NightColors.rule)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final (k, n) in counts.indexed)
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            selected: k == picked,
-                            label: '${label(k)}, ${plural(n, 'day')}',
-                            excludeSemantics: true,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => setState(() => _picked = k),
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: Container(
-                                  width: 18,
-                                  height: (n / 7 * _height).clamp(3, _height),
-                                  decoration: BoxDecoration(
-                                    color: k == picked
-                                        ? AppColors.ink
-                                        : AppColors.inkMuted,
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(4),
+                // Twelve bars leave about 26dp each, so the whole chart takes
+                // the touch: tap anywhere, or slide across the weeks.
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    void pick(double dx) {
+                      final k = (dx / box.maxWidth * counts.length)
+                          .floor()
+                          .clamp(0, counts.length - 1);
+                      if (k == picked) return;
+                      HapticFeedback.selectionClick();
+                      setState(() => _picked = k);
+                    }
+
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) => pick(d.localPosition.dx),
+                      onHorizontalDragStart: (d) => pick(d.localPosition.dx),
+                      onHorizontalDragUpdate: (d) => pick(d.localPosition.dx),
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: NightColors.rule),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (final (k, n) in counts.indexed)
+                              Expanded(
+                                child: Semantics(
+                                  button: true,
+                                  selected: k == picked,
+                                  label:
+                                      '${label(k)}, ${plural(n, 'day')}'
+                                      '${n == 0 ? '' : ': ${_names(weeks[k])}'}',
+                                  excludeSemantics: true,
+                                  onTap: () => setState(() => _picked = k),
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: _Bar(
+                                      blocks: weeks[k],
+                                      picked: k == picked,
+                                      height: _height,
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
+                          ],
                         ),
-                    ],
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -376,6 +461,107 @@ class _WeeksState extends State<_Weeks> {
                   ),
                 ),
             ],
+          ),
+        ),
+        if (key.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 16, 28, 0),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [for (final b in key) _KeyItem(b)],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The week's workouts, once each, in slot order.
+  static String _names(List<_Block> blocks) {
+    final seen = <String>{};
+    return [
+      for (final b in blocks)
+        if (seen.add(nameKey(b.name))) b.name,
+    ].join(', ');
+  }
+}
+
+/// One week: a block per trained day, bottom to top in slot order, with 2px
+/// gaps and the top one rounded. Weeks that aren't picked are dimmed.
+class _Bar extends StatelessWidget {
+  const _Bar({
+    required this.blocks,
+    required this.picked,
+    required this.height,
+  });
+
+  static const _gap = 2.0;
+
+  final List<_Block> blocks;
+  final bool picked;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = blocks.length;
+    if (n == 0) {
+      return Container(
+        width: 18,
+        height: 3,
+        color: picked ? AppColors.ink : AppColors.inkMuted,
+      );
+    }
+    final block = (n / 7 * height - _gap * (n - 1)) / n;
+    return Opacity(
+      opacity: picked ? 1 : 0.8,
+      child: SizedBox(
+        width: 18,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, b) in blocks.reversed.indexed) ...[
+              if (i > 0) const SizedBox(height: _gap),
+              Container(
+                height: block,
+                decoration: BoxDecoration(
+                  color: FitnessColors.workout[b.slot],
+                  borderRadius: i == 0
+                      ? const BorderRadius.vertical(top: Radius.circular(4))
+                      : null,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KeyItem extends StatelessWidget {
+  const _KeyItem(this.block);
+
+  final _Block block;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: FitnessColors.workout[block.slot],
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            block.name,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: AppColors.inkSoft),
           ),
         ),
       ],

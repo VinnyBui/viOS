@@ -82,10 +82,22 @@ abstract final class ChartColors {
   static const track = NightColors.card;
 }
 
-/// Fitness's one colour: the red of a workout being recorded (the Record
+/// Fitness's signal colour: the red of a workout being recorded (the Record
 /// dot and "Recording"). Never an error; errors stay seal red.
 abstract final class FitnessColors {
   static const record = Color(0xFFD0453A);
+
+  /// Identity colours given out per workout name, in slot order (also the
+  /// stacking order in charts). No red (recording) and no
+  /// blue (Finance); each holds a `NightColors.ground` glyph at 3:1 or better.
+  static const workout = <Color>[
+    Color(0xFF8A6CE8), // violet
+    Color(0xFFC68C1C), // amber
+    Color(0xFF2E9A6A), // green
+    Color(0xFFD0682C), // orange
+    Color(0xFFC24F8E), // magenta
+    Color(0xFF7E9C2E), // olive
+  ];
 }
 
 abstract final class AppFonts {
