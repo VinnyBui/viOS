@@ -109,6 +109,7 @@ Future<void> _pump(
         todayProvider.overrideWithValue(fixtureToday),
         fitnessRepositoryProvider.overrideWithValue(FakeFitnessRepository(log)),
         fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+        fitnessUserIdProvider.overrideWithValue('test-user'),
         fitnessClockProvider.overrideWithValue(
           () => DateTime(2026, 11, 16, 23, 40),
         ),

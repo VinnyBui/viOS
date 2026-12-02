@@ -190,14 +190,33 @@ class SupabaseFitnessRepository implements FitnessRepository {
       throw const FitnessFailure(_offline);
     } on AuthException {
       throw const FitnessFailure('Your session ended. Sign in again.');
-    } on PostgrestException {
-      throw FitnessFailure(failed);
+    } on PostgrestException catch (e) {
+      throw FitnessFailure(failed, permanent: _refusedForGood(e));
     } on FormatException {
-      throw FitnessFailure(failed);
+      throw FitnessFailure(failed, permanent: true);
     } on TypeError {
-      throw FitnessFailure(failed);
+      throw FitnessFailure(failed, permanent: true);
     } on ArgumentError {
-      throw FitnessFailure(failed);
+      throw FitnessFailure(failed, permanent: true);
     }
+  }
+
+  /// Postgres says no for good with a data exception (22), a constraint
+  /// violation (23) or a syntax or privilege error (42, which includes row
+  /// security); a 4xx from the gateway is the same, except being told to
+  /// slow down or that the request timed out.
+  static bool _refusedForGood(PostgrestException e) {
+    final code = e.code ?? '';
+    if (code.startsWith('22') ||
+        code.startsWith('23') ||
+        code.startsWith('42')) {
+      return true;
+    }
+    final status = int.tryParse(code);
+    return status != null &&
+        status >= 400 &&
+        status < 500 &&
+        status != 408 &&
+        status != 429;
   }
 }

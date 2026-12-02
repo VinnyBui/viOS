@@ -23,6 +23,7 @@ class ActivitiesScreen extends ConsumerWidget {
     final log = data.value;
     final active = ref.watch(workoutProvider);
     final pending = ref.watch(pendingUploadsProvider);
+    final stuck = ref.watch(stuckUploadsProvider);
     final now = ref.watch(fitnessClockProvider)();
 
     return Scaffold(
@@ -62,6 +63,22 @@ class ActivitiesScreen extends ConsumerWidget {
                       : '$pending workouts are saved on this phone and upload '
                             "when you're online.",
                   style: theme.textTheme.bodySmall,
+                ),
+              ),
+            if (stuck > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                child: Text(
+                  stuck == 1
+                      ? "1 workout couldn't be uploaded. It stays on this "
+                            'phone and is tried again each time you open '
+                            'the app.'
+                      : "$stuck workouts couldn't be uploaded. They stay on "
+                            'this phone and are tried again each time you '
+                            'open the app.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.seal,
+                  ),
                 ),
               ),
             if (data case AsyncError(:final error) when log == null)

@@ -135,6 +135,7 @@ void main() {
       overrides: [
         fitnessRepositoryProvider.overrideWithValue(repo),
         fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+        fitnessUserIdProvider.overrideWithValue('test-user'),
       ],
     );
     addTearDown(container.dispose);
