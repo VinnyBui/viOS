@@ -1,53 +1,25 @@
 # viOS
 
-Personal Android app: finance tracker first, then gym, running and other day-to-day modules.
+A personal "operating system" for day-to-day life: one Android app that is the hub for money and training, with more modules planned.
 
-Flutter + Supabase (Postgres + Auth), Riverpod, go_router. Distributed as a sideloaded release APK.
+I built it for myself first. A few family members also use it, each with their own account and private data. It is shared as source, not as a product: there is no public sign-up and no app-store release.
 
-## Structure
+## Current modules
 
-```
-lib/
-  main.dart            Supabase init, ProviderScope
-  app.dart             MaterialApp.router + theme
-  core/                env, router, Supabase providers, shared widgets/utils
-  features/
-    finance/           domain/ · data/ · presentation/
-supabase/
-  config.toml          local Supabase CLI config
-  migrations/          schema as SQL migrations (never hand-edit in the dashboard)
-env/
-  dev.json.example     copy to dev.json (gitignored)
-```
+| Module | What it does |
+| --- | --- |
+| **Finance** | Monthly budget by category, quick expense logging, and a home screen that shows what is left and what is due. |
+| **Split** | Bill math for shared outings. Scan or type a receipt, assign items to people, and see who pays whom. Bills can be saved to a group. |
+| **Fitness** | Named workouts, a recording screen for sets, and progress over time. |
 
-Each module lives in `lib/features/<module>/`. Screens depend on repository interfaces in `domain/`, and the Supabase implementations live in `data/`.
 
-## Setup
+## Stack
 
-### 1. Supabase project
-1. Create a project at https://supabase.com/dashboard.
-2. **Authentication → Providers → Email**: enabled. Create your user under **Authentication → Users → Add user**, then turn off **Allow new users to sign up** (this is a single-user app).
-3. **Project Settings → API**: copy the Project URL and the **publishable** key (`sb_publishable_...`, the replacement for the legacy `anon` key).
+- **Flutter** (Android only), **Riverpod** for state, **go_router** for navigation
+- **Supabase**: Postgres and email/password Auth
+- A Supabase Edge Function (`scan-receipt`) that reads receipt photos for Split
 
-### 2. Env config
-```bash
-cp env/dev.json.example env/dev.json
-```
-Fill in `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Only the publishable key goes in the app, never a secret / service role key. `env/*.json` is gitignored.
 
-### 3. Migrations
-```bash
-supabase login
-supabase link --project-ref <your-project-ref>
-supabase db push
-```
-Create new migrations with `supabase migration new <name>`.
+## License
 
-### 4. Run
-```bash
-flutter run --dart-define-from-file=env/dev.json
-```
-VS Code: use the `viOS (dev)` launch config.
-
-### 5. Signed release APK
-_To be written._
+[MIT](LICENSE)
