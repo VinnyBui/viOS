@@ -10,6 +10,9 @@ abstract interface class FitnessRepository {
 
   Future<void> rename(String workoutId, String name);
 
+  /// Stores the colour [paletteIndex] for workouts named [nameKey].
+  Future<void> saveColour(String nameKey, int paletteIndex);
+
   /// Deletes a workout and its sets.
   Future<void> delete(String workoutId);
 

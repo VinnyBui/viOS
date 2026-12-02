@@ -5,10 +5,12 @@ import 'package:vi_os/features/fitness/domain/fitness_repository.dart';
 class FakeFitnessRepository implements FitnessRepository {
   FakeFitnessRepository([FitnessLog log = FitnessLog.empty])
     : exercises = [...log.exercises],
-      workouts = [...log.sessions];
+      workouts = [...log.sessions],
+      colours = {...log.colours};
 
   List<Exercise> exercises;
   List<Workout> workouts;
+  Map<String, int> colours;
 
   /// Set to make every call fail with this message, like being offline.
   String? failWith;
@@ -23,6 +25,7 @@ class FakeFitnessRepository implements FitnessRepository {
   Future<FitnessLog> load() async {
     _check();
     return FitnessLog(
+      colours: {...colours},
       exercises: [...exercises],
       sessions: [...workouts]
         ..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
@@ -49,6 +52,12 @@ class FakeFitnessRepository implements FitnessRepository {
     workouts = [
       for (final w in workouts) w.id == workoutId ? w.withName(name) : w,
     ];
+  }
+
+  @override
+  Future<void> saveColour(String nameKey, int paletteIndex) async {
+    _check();
+    colours[nameKey] = paletteIndex;
   }
 
   @override
