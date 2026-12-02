@@ -478,20 +478,53 @@ SetEntry bestSet(List<SetEntry> sets) => sets.reduce(
       s.weight > b.weight || (s.weight == b.weight && s.reps > b.reps) ? s : b,
 );
 
-/// "72.5 lb", or "Body weight" for 0.
+/// "72.5 lbs", or "Body weight" for 0.
 String weightLabel(double lb) =>
-    lb == 0 ? 'Body weight' : '${formatWeight(lb)} lb';
+    lb == 0 ? 'Body weight' : '${formatWeight(lb)} lbs';
+
+/// Sets in a row at the same weight, so a workout that changed weight reads
+/// as one line per weight.
+class SetGroup {
+  const SetGroup(this.weight, this.reps);
+
+  final double weight;
+  final List<int> reps;
+}
+
+List<SetGroup> setGroups(List<SetEntry> sets) {
+  final out = <SetGroup>[];
+  for (final s in sets) {
+    if (out.isNotEmpty && out.last.weight == s.weight) {
+      out.last.reps.add(s.reps);
+    } else {
+      out.add(SetGroup(s.weight, [s.reps]));
+    }
+  }
+  return out;
+}
+
+/// "120 × 12 · 130 × 10, 10 · 132.5 × 8": weight, then the reps at it. The
+/// screen says once that the numbers are lbs × reps.
+String compactLine(List<SetEntry> sets) => setGroups(sets)
+    .map(
+      (g) =>
+          '${g.weight == 0 ? 'Body weight' : formatWeight(g.weight)} × '
+          '${g.reps.join(', ')}',
+    )
+    .join(' · ');
 
 /// One exercise's sets with their units, so weight and reps can't be
-/// mixed up: "72.5 lb × 12, 12, 11 reps" when the weight held,
-/// "185 lb × 12 · 187.5 lb × 10" when it changed.
+/// mixed up: "72.5 lbs × 12, 12, 11 reps" when the weight held,
+/// "120 lbs × 12 · 130 lbs × 10, 10" when it changed. For screen readers.
 String notesLine(List<SetEntry> sets) {
   if (sets.isEmpty) return '';
-  final first = sets.first.weight;
-  if (sets.every((s) => s.weight == first)) {
+  final groups = setGroups(sets);
+  if (groups.length == 1) {
     final reps = sets.map((s) => s.reps).join(', ');
     final unit = sets.length == 1 && sets.first.reps == 1 ? 'rep' : 'reps';
-    return '${weightLabel(first)} × $reps $unit';
+    return '${weightLabel(groups.first.weight)} × $reps $unit';
   }
-  return sets.map((s) => '${weightLabel(s.weight)} × ${s.reps}').join(' · ');
+  return groups
+      .map((g) => '${weightLabel(g.weight)} × ${g.reps.join(', ')}')
+      .join(' · ');
 }

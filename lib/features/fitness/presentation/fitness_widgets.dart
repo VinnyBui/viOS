@@ -121,7 +121,73 @@ class Stat extends StatelessWidget {
   }
 }
 
-/// One exercise's name, then a row per set: "Set 1   140 lb   10 reps".
+/// The caption over a list of sets: "SET   LBS × REPS". Units are said here
+/// once, so each row is only numbers.
+class SetColumnsHeader extends StatelessWidget {
+  const SetColumnsHeader({
+    super.key,
+    this.first = 'SET',
+    this.firstWidth = 40,
+    this.horizontal = 24,
+  });
+
+  final String first;
+  final double firstWidth;
+
+  /// Side padding inside the rule, 0 under a heading that already has it.
+  final double horizontal;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: AppColors.inkMuted,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.6,
+    );
+    return Container(
+      height: 32,
+      padding: EdgeInsets.symmetric(horizontal: horizontal),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NightColors.rule)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: firstWidth,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(first, style: style),
+            ),
+          ),
+          Expanded(child: Text('LBS × REPS', style: style)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The type of a set line: bigger than a row title, tabular like all numbers.
+TextStyle? setLineStyle(ThemeData theme) =>
+    theme.textTheme.titleMedium?.copyWith(fontSize: 22);
+
+/// "130 × 10", "Body weight × 12". The × is soft; the numbers carry.
+InlineSpan setSpan(SetEntry s, TextStyle? style, {Color? ink}) {
+  final soft = style?.copyWith(
+    color: AppColors.inkMuted,
+    fontWeight: FontWeight.w400,
+  );
+  return TextSpan(
+    style: ink == null ? style : style?.copyWith(color: ink),
+    children: [
+      TextSpan(text: s.weight == 0 ? 'Body weight' : formatWeight(s.weight)),
+      TextSpan(text: ' × ', style: soft),
+      TextSpan(text: '${s.reps}'),
+    ],
+  );
+}
+
+/// One exercise's name, then a row per set: "1   140 × 10".
 class ExerciseSetRows extends StatelessWidget {
   const ExerciseSetRows({
     super.key,
@@ -144,9 +210,6 @@ class ExerciseSetRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final unit = theme.textTheme.labelMedium?.copyWith(
-      color: AppColors.inkSoft,
-    );
     return Container(
       padding: bare
           ? EdgeInsets.zero
@@ -157,7 +220,7 @@ class ExerciseSetRows extends StatelessWidget {
               border: Border(top: BorderSide(color: NightColors.rule)),
             ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!bare) ...[
             Text(
@@ -168,6 +231,7 @@ class ExerciseSetRows extends StatelessWidget {
             ),
             const SizedBox(height: 4),
           ],
+          const SetColumnsHeader(horizontal: 0),
           for (final (k, s) in sets.indexed)
             (rowBuilder ?? (_, row) => row)(
               k,
@@ -177,53 +241,21 @@ class ExerciseSetRows extends StatelessWidget {
                     'Set ${k + 1}, ${s.weight == 0 ? 'body weight' : '${formatWeight(s.weight)} pounds'}, '
                     '${plural(s.reps, 'rep')}',
                 excludeSemantics: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.end,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
                     children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 48),
+                      SizedBox(
+                        width: 40,
                         child: Text(
-                          'Set ${k + 1}',
-                          style: theme.textTheme.bodySmall?.copyWith(
+                          '${k + 1}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.inkMuted,
                           ),
                         ),
                       ),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 104),
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: s.weight == 0
-                                    ? 'Body weight'
-                                    : formatWeight(s.weight),
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              TextSpan(
-                                text: s.weight == 0 ? '' : ' lb',
-                                style: unit,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${s.reps}',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: AppColors.inkSoft,
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                            TextSpan(text: ' reps', style: unit),
-                          ],
-                        ),
+                      Expanded(
+                        child: Text.rich(setSpan(s, setLineStyle(theme))),
                       ),
                     ],
                   ),
@@ -343,7 +375,7 @@ class _ExerciseDisclosureState extends State<ExerciseDisclosure>
       builder: (context, _) => _controller.isDismissed
           ? const SizedBox(width: double.infinity)
           : Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
               child: SizedBox(
                 width: double.infinity,
                 child: ExerciseSetRows(
@@ -374,68 +406,73 @@ class _ExerciseDisclosureState extends State<ExerciseDisclosure>
               onTap: _toggle,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 56),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final nameStyle = theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    );
-                    final countStyle = theme.textTheme.bodySmall?.copyWith(
-                      fontFeatures: AppFonts.tabular,
-                    );
-                    final count = plural(sets.length, 'set');
-                    final name = Text(widget.name, style: nameStyle);
-                    final trailing = Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(count, style: countStyle),
-                        const SizedBox(width: 4),
-                        AnimatedRotation(
-                          turns: _open ? 0.25 : 0,
-                          duration: reduced ? Duration.zero : Motion.disclosure,
-                          curve: Motion.easeOut,
-                          child: const Icon(
-                            Icons.chevron_right,
-                            color: AppColors.inkSoft,
-                          ),
-                        ),
-                      ],
-                    );
-                    // A long name keeps the full width and the count drops
-                    // under it, instead of squeezing the name into a sliver.
-                    final beside =
-                        box.maxWidth -
-                        _width(context, count, countStyle) -
-                        4 -
-                        24 -
-                        12;
-                    if (_lines(context, widget.name, nameStyle, beside) > 2) {
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            name,
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: trailing,
-                            ),
-                          ],
-                        ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final nameStyle = theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                       );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: name,
+                      final countStyle = theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: AppFonts.tabular,
+                      );
+                      final count = plural(sets.length, 'set');
+                      final name = Text(widget.name, style: nameStyle);
+                      final trailing = Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(count, style: countStyle),
+                          const SizedBox(width: 4),
+                          AnimatedRotation(
+                            turns: _open ? 0.25 : 0,
+                            duration: reduced
+                                ? Duration.zero
+                                : Motion.disclosure,
+                            curve: Motion.easeOut,
+                            child: const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.inkSoft,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        trailing,
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                      // A long name keeps the full width and the count drops
+                      // under it, instead of squeezing the name into a sliver.
+                      final beside =
+                          box.maxWidth -
+                          _width(context, count, countStyle) -
+                          4 -
+                          24 -
+                          12;
+                      if (_lines(context, widget.name, nameStyle, beside) > 2) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              name,
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: trailing,
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: name,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          trailing,
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -454,7 +491,7 @@ class _ExerciseDisclosureState extends State<ExerciseDisclosure>
 }
 
 /// One set with its units, so the numbers can't be mixed up:
-/// "140 lb × 10 reps", "Body weight × 12 reps". Numbers in [style], units
+/// "140 lbs × 10 reps", "Body weight × 12 reps". Numbers in [style], units
 /// in soft ink.
 class SetSummary extends StatelessWidget {
   const SetSummary(this.set, {super.key, this.style});
@@ -474,7 +511,7 @@ class SetSummary extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(text: body ? 'Body weight' : formatWeight(set.weight)),
-          if (!body) TextSpan(text: ' lb', style: unit),
+          if (!body) TextSpan(text: ' lbs', style: unit),
           TextSpan(text: ' × ', style: unit),
           TextSpan(text: '${set.reps}'),
           TextSpan(text: set.reps == 1 ? ' rep' : ' reps', style: unit),
