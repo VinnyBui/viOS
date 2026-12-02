@@ -15,6 +15,7 @@ void main() {
       overrides: [
         fitnessRepositoryProvider.overrideWithValue(repo),
         fitnessStoreProvider.overrideWithValue(store),
+        fitnessUserIdProvider.overrideWithValue('test-user'),
         fitnessClockProvider.overrideWithValue(
           () => DateTime(2026, 11, 16, 19),
         ),

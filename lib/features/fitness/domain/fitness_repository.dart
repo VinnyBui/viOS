@@ -22,9 +22,13 @@ abstract interface class FitnessRepository {
 
 /// Something went wrong reaching the workouts; [message] is safe to show.
 class FitnessFailure implements Exception {
-  const FitnessFailure(this.message);
+  const FitnessFailure(this.message, {this.permanent = false});
 
   final String message;
+
+  /// The server refused this for good (a constraint, a bad request): trying
+  /// again won't help, unlike being offline.
+  final bool permanent;
 
   @override
   String toString() => message;

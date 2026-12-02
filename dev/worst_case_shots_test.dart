@@ -102,6 +102,7 @@ void main() {
               FakeFitnessRepository(worstLog()),
             ),
             fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+            fitnessUserIdProvider.overrideWithValue('test-user'),
             fitnessClockProvider.overrideWithValue(
               () => DateTime(2026, 11, 16, 23, 40),
             ),

@@ -215,6 +215,7 @@ Future<void> _app(
     FakeFitnessRepository(sampleLog()),
   ),
   fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+  fitnessUserIdProvider.overrideWithValue('test-user'),
   fitnessClockProvider.overrideWithValue(() => DateTime(2026, 11, 16, 18, 34)),
 ]);
 
