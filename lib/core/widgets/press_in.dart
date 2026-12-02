@@ -109,3 +109,76 @@ class DeleteTile extends StatelessWidget {
     );
   }
 }
+
+/// A full-width row that fills while pressed and lets go the moment the
+/// finger lifts, so a row that opens something never leaves its highlight
+/// behind under the screen that replaces it. A drag lets go too. Needs a
+/// [Material] above it. The fill is `night-rule`, light enough to see on the
+/// black ground under a thumb.
+class PressFill extends StatefulWidget {
+  const PressFill({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.radius = BorderRadius.zero,
+  });
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  /// Square for a row that runs edge to edge; rounded for a button.
+  final BorderRadius radius;
+
+  @override
+  State<PressFill> createState() => _PressFillState();
+}
+
+class _PressFillState extends State<PressFill> {
+  bool _down = false;
+  Offset? _start;
+
+  void _set(bool down) {
+    if (mounted && _down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (e) {
+        _start = e.position;
+        _set(true);
+      },
+      onPointerMove: (e) {
+        final start = _start;
+        if (start != null && (e.position - start).distance > kTouchSlop) {
+          _start = null;
+          _set(false);
+        }
+      },
+      onPointerUp: (_) {
+        _start = null;
+        _set(false);
+      },
+      onPointerCancel: (_) {
+        _start = null;
+        _set(false);
+      },
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: widget.radius,
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+        child: AnimatedContainer(
+          duration: Motion.exit,
+          curve: Motion.easeOut,
+          decoration: BoxDecoration(
+            color: _down ? NightColors.rule : Colors.transparent,
+            borderRadius: widget.radius,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}

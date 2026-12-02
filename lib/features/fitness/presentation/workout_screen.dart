@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/press_in.dart';
 import '../data/fitness_providers.dart';
 import '../domain/active_workout.dart';
 import '../domain/fitness.dart';
@@ -360,7 +361,7 @@ class _LogView extends StatelessWidget {
     final i = workout.index;
     final count = workout.items.length;
 
-    final body = <Widget>[
+    final head = <Widget>[
       Row(
         children: [
           IconButton(
@@ -373,9 +374,9 @@ class _LogView extends StatelessWidget {
               button: true,
               label: 'Exercise ${i + 1} of $count. Show the workout',
               excludeSemantics: true,
-              child: InkWell(
+              child: PressFill(
                 onTap: onList,
-                borderRadius: BorderRadius.circular(14),
+                radius: BorderRadius.circular(14),
                 child: SizedBox(height: 48, child: _Progress(workout: workout)),
               ),
             ),
@@ -417,6 +418,18 @@ class _LogView extends StatelessWidget {
             ),
           ),
         ),
+    ];
+    // Rows run edge to edge so their pressed highlight does too; each pads
+    // its own content. Everything else sits in the 24dp gutter.
+    final body = <Widget>[
+      for (final w in head)
+        w is _LastTime
+            ? w
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: w,
+              ),
+      if (item.sets.isNotEmpty || ghosts.isNotEmpty) const SetColumnsHeader(),
       for (final (k, s) in item.sets.indexed)
         _SetRow(
           number: k + 1,
@@ -438,7 +451,7 @@ class _LogView extends StatelessWidget {
               flex: 5,
               child: _Stepper(
                 value: formatWeight(item.weight),
-                unit: 'lb',
+                unit: 'lbs',
                 valueLabel: '${formatWeight(item.weight)} pounds',
                 less: 'Weight down 2.5',
                 more: 'Weight up 2.5',
@@ -488,13 +501,9 @@ class _LogView extends StatelessWidget {
           return ListView(
             children: [
               top,
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [...body, ...controls(0)],
-                ),
-              ),
+              const SizedBox(height: 12),
+              ...body,
+              ...controls(24),
             ],
           );
         }
@@ -504,7 +513,7 @@ class _LogView extends StatelessWidget {
             top,
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
                 children: body,
               ),
             ),
@@ -562,26 +571,19 @@ class _Progress extends StatelessWidget {
   }
 }
 
-/// Numbers bold, units soft: "72.5 lb × 12, 12, 11 reps".
-InlineSpan _setsSpan(ThemeData theme, List<SetEntry> sets) {
-  final unit = theme.textTheme.bodyMedium?.copyWith(
-    color: AppColors.inkSoft,
-    fontWeight: FontWeight.w400,
-  );
-  if (sets.any((s) => s.weight != sets.first.weight)) {
-    return TextSpan(
-      text: notesLine(sets),
-      style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
-    );
-  }
-  final body = sets.first.weight == 0;
+/// "120 × 12 · 130 × 10, 10", with the unit said once after it.
+InlineSpan _lastSpan(ThemeData theme, List<SetEntry> sets) {
+  final soft = theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft);
+  final bodyOnly = sets.every((s) => s.weight == 0);
   return TextSpan(
-    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
     children: [
-      TextSpan(text: body ? 'Body weight' : formatWeight(sets.first.weight)),
-      TextSpan(text: body ? ' × ' : ' lb × ', style: unit),
-      TextSpan(text: sets.map((s) => s.reps).join(', ')),
-      TextSpan(text: ' reps', style: unit),
+      TextSpan(
+        text: compactLine(sets),
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      if (!bodyOnly) TextSpan(text: ' (lbs × reps)', style: soft),
     ],
   );
 }
@@ -609,7 +611,7 @@ class _LastTimeState extends State<_LastTime> {
     );
     if (history.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
         child: Text('First time. Nothing to compare yet.', style: soft),
       );
     }
@@ -618,7 +620,10 @@ class _LastTimeState extends State<_LastTime> {
     final Widget more = _open
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [for (final h in history) _HistoryRow(session: h)],
+            children: [
+              const SetColumnsHeader(first: 'DATE', firstWidth: 72),
+              for (final h in history) _HistoryRow(session: h),
+            ],
           )
         : const SizedBox(width: double.infinity);
     return Column(
@@ -633,34 +638,36 @@ class _LastTimeState extends State<_LastTime> {
           excludeSemantics: true,
           child: InkWell(
             onTap: () => setState(() => _open = !_open),
-            borderRadius: BorderRadius.circular(8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'Last time · ${shortDate(last.date)} · ',
-                            style: soft,
-                          ),
-                          _setsSpan(theme, last.sets),
-                        ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Last time · ${shortDate(last.date)} · ',
+                              style: soft,
+                            ),
+                            _lastSpan(theme, last.sets),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: move,
-                    child: const Icon(
-                      Icons.expand_more,
-                      size: 20,
-                      color: AppColors.inkSoft,
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: move,
+                      child: const Icon(
+                        Icons.expand_more,
+                        size: 20,
+                        color: AppColors.inkSoft,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -687,29 +694,51 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 40),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NightColors.rule)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 64,
-            child: Text(
-              shortDate(session.date),
-              style: theme.textTheme.bodySmall,
+    return Semantics(
+      container: true,
+      label: '${shortDate(session.date)}: ${notesLine(session.sets)}',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: NightColors.rule)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 72,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  shortDate(session.date),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
             ),
-          ),
-          Expanded(
-            child: Text.rich(
-              _setsSpan(theme, session.sets),
-              semanticsLabel: notesLine(session.sets),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final g in setGroups(session.sets))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        compactLine([
+                          for (final r in g.reps)
+                            SetEntry(id: '', weight: g.weight, reps: r),
+                        ]),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -725,13 +754,6 @@ class _GhostRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.titleMedium?.copyWith(
-      color: AppColors.inkMuted,
-    );
-    final unit = theme.textTheme.bodyMedium?.copyWith(
-      color: AppColors.inkMuted,
-      fontWeight: FontWeight.w400,
-    );
     final body = set.weight == 0;
     return Semantics(
       container: true,
@@ -741,43 +763,38 @@ class _GhostRow extends StatelessWidget {
           '${set.reps} reps',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: NightColors.rule)),
         ),
         child: Row(
           children: [
             SizedBox(
-              width: 52,
-              child: Text('Set $number', style: theme.textTheme.bodySmall),
-            ),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  style: muted,
-                  children: [
-                    TextSpan(
-                      text: body ? 'Body weight' : formatWeight(set.weight),
-                    ),
-                    TextSpan(text: body ? ' × ' : ' lb × ', style: unit),
-                    TextSpan(text: '${set.reps}'),
-                    TextSpan(
-                      text: set.reps == 1 ? ' rep' : ' reps',
-                      style: unit,
-                    ),
-                  ],
+              width: 40,
+              child: Text(
+                '$number',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.inkMuted,
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
+            Expanded(
+              flex: 3,
+              child: Text.rich(
+                setSpan(set, setLineStyle(theme), ink: AppColors.inkMuted),
+              ),
+            ),
+            Flexible(
               child: Text(
                 'last time',
+                textAlign: TextAlign.end,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: AppColors.inkMuted,
                 ),
               ),
             ),
+            const SizedBox(width: 40),
           ],
         ),
       ),
@@ -802,100 +819,65 @@ class _SetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final unit = theme.textTheme.bodyMedium?.copyWith(
-      color: AppColors.inkSoft,
-      fontWeight: FontWeight.w400,
-    );
+    // Full width, so the pressed highlight and the editing fill reach the
+    // screen edges; the content pads itself.
     final row = AnimatedContainer(
       duration: Motion.fast,
       decoration: BoxDecoration(
         color: editing ? NightColors.card : null,
-        borderRadius: BorderRadius.circular(editing ? 12 : 0),
         border: editing
             ? null
             : const Border(bottom: BorderSide(color: NightColors.rule)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: editing,
-              label:
-                  'Set $number, ${formatWeight(set.weight)} pounds, '
-                  '${set.reps} reps. ${editing ? 'Being changed' : 'Tap to change'}',
-              excludeSemantics: true,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: EdgeInsets.only(left: editing ? 12 : 0),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 52,
-                        child: Text(
-                          'Set $number',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            style: theme.textTheme.titleMedium,
-                            children: [
-                              TextSpan(
-                                text: set.weight == 0
-                                    ? 'Body weight'
-                                    : formatWeight(set.weight),
-                              ),
-                              TextSpan(
-                                text: set.weight == 0 ? ' × ' : ' lb × ',
-                                style: unit,
-                              ),
-                              TextSpan(text: '${set.reps}'),
-                              TextSpan(
-                                text: set.reps == 1 ? ' rep' : ' reps',
-                                style: unit,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+      child: Semantics(
+        button: true,
+        selected: editing,
+        label:
+            'Set $number, ${formatWeight(set.weight)} pounds, '
+            '${set.reps} reps. ${editing ? 'Being changed' : 'Tap to change'}',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    '$number',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.inkMuted,
+                    ),
                   ),
                 ),
-              ),
+                Expanded(child: Text.rich(setSpan(set, setLineStyle(theme)))),
+                if (editing)
+                  IconButton(
+                    onPressed: onDelete,
+                    tooltip: 'Delete set $number',
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.seal,
+                    ),
+                  )
+                else
+                  const SizedBox(
+                    width: 48,
+                    child: Icon(Icons.check, size: 20, color: AppColors.teal),
+                  ),
+              ],
             ),
           ),
-          if (editing)
-            IconButton(
-              onPressed: onDelete,
-              tooltip: 'Delete set $number',
-              icon: const Icon(Icons.delete_outline, color: AppColors.seal),
-            )
-          else
-            const SizedBox(
-              width: 48,
-              child: Icon(Icons.check, size: 20, color: AppColors.teal),
-            ),
-        ],
+        ),
       ),
     );
     return Dismissible(
       key: ValueKey(set.id),
       direction: DismissDirection.endToStart,
       onDismissed: (_) => onDelete(),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 12),
-        decoration: BoxDecoration(
-          color: AppColors.seal,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(Icons.delete_outline, color: NightColors.ground),
-      ),
+      background: const DeleteTile(),
       child: row,
     );
   }
@@ -1054,7 +1036,7 @@ class _WeightPadState extends State<_WeightPad> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text('lb', style: theme.textTheme.titleMedium),
+                    Text('lbs', style: theme.textTheme.titleMedium),
                   ],
                 ),
               ),
@@ -1123,11 +1105,11 @@ class _ListView extends StatelessWidget {
   /// Sets done today, or for an untouched exercise what it was last time,
   /// greyed so it doesn't read as done.
   String _line(WorkoutItem item) {
-    if (item.sets.isNotEmpty) return notesLine(item.sets);
+    if (item.sets.isNotEmpty) return compactLine(item.sets);
     final last = log.historyOf(item.exercise.id, limit: 1);
     return last.isEmpty
         ? 'Not started'
-        : 'Last time ${notesLine(last.first.sets)}';
+        : 'Last time ${compactLine(last.first.sets)}';
   }
 
   void _menu(BuildContext context, int i) {
@@ -1207,8 +1189,19 @@ class _ListView extends StatelessWidget {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  'LBS × REPS',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.inkMuted,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
               for (final (i, item) in workout.items.indexed)
                 Container(
                   decoration: const BoxDecoration(
@@ -1217,11 +1210,11 @@ class _ListView extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: InkWell(
+                        child: PressFill(
                           onTap: () => onOpen(i),
                           child: Container(
                             constraints: const BoxConstraints(minHeight: 64),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            padding: const EdgeInsets.fromLTRB(24, 10, 0, 10),
                             child: Row(
                               children: [
                                 Expanded(
@@ -1264,19 +1257,23 @@ class _ListView extends StatelessWidget {
                         tooltip: 'More for ${item.exercise.name}',
                         icon: const Icon(Icons.more_vert),
                       ),
+                      const SizedBox(width: 12),
                     ],
                   ),
                 ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onAdd,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 56),
-                    padding: EdgeInsets.zero,
+              Padding(
+                padding: const EdgeInsets.only(left: 24),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: onAdd,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 56),
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add exercise'),
                   ),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add exercise'),
                 ),
               ),
             ],

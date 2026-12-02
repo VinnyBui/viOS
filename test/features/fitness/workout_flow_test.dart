@@ -98,11 +98,11 @@ void main() {
     }
     await _tap(tester, find.text('Done'));
     await _tap(tester, find.text('Log set 1'));
-    expect(find.text('140 lb × 10 reps', findRichText: true), findsOneWidget);
+    expect(find.text('140 × 10', findRichText: true), findsOneWidget);
 
     await _tap(tester, find.text('Finish'));
     expect(find.text('1 set'), findsOneWidget);
-    expect(find.text('Set 1'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Set 1,')), findsOneWidget);
     await _tap(tester, find.text('Save workout'));
 
     expect(find.text('Back day'), findsOneWidget);
@@ -143,7 +143,7 @@ void main() {
 
     await _tap(tester, find.bySemanticsLabel(RegExp('Show the workout')));
     expect(find.text('Chest day so far'), findsOneWidget);
-    expect(find.text('Last time 72.5 lb × 12, 12, 11 reps'), findsOneWidget);
+    expect(find.text('Last time 72.5 × 12, 12, 11'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsNothing);
 
     // Logging a set takes the place of last time's.
@@ -226,15 +226,9 @@ void main() {
 
     final line = find.bySemanticsLabel(RegExp('^Last time, '));
     expect(line, findsOneWidget);
-    expect(
-      find.text('185 lb × 11, 11, 10 reps', findRichText: true),
-      findsNothing,
-    );
+    expect(find.text('185 × 11, 11, 10'), findsNothing);
     await _tap(tester, line);
-    expect(
-      find.text('185 lb × 11, 11, 10 reps', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('185 × 11, 11, 10'), findsOneWidget);
   });
 
   testWidgets('the last exercise turns › into Add exercise', (tester) async {
@@ -263,14 +257,17 @@ void main() {
     await _tap(tester, find.text('Log set 2'));
 
     expect(find.byTooltip('Delete set 2'), findsNothing);
-    await _tap(tester, find.text('Set 2'));
+    await _tap(tester, find.bySemanticsLabel(RegExp('^Set 2,')));
     await _tap(tester, find.byTooltip('Delete set 2'));
     expect(find.text('Deleted set 2'), findsOneWidget);
     expect(find.text('Log set 2'), findsOneWidget);
     await _tap(tester, find.text('Undo'));
     expect(find.text('Log set 3'), findsOneWidget);
 
-    await tester.drag(find.text('Set 1'), const Offset(-500, 0));
+    await tester.drag(
+      find.bySemanticsLabel(RegExp('^Set 1,')),
+      const Offset(-500, 0),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Deleted set 1'), findsOneWidget);
     expect(find.text('Log set 2'), findsOneWidget);

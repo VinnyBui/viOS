@@ -31,14 +31,30 @@ void main() {
   test('notesLine says which number is the weight and which the reps', () {
     expect(
       notesLine([set('a', 72.5, 12), set('b', 72.5, 11)]),
-      '72.5 lb × 12, 11 reps',
+      '72.5 lbs × 12, 11 reps',
     );
     expect(
       notesLine([set('a', 185, 12), set('b', 187.5, 10)]),
-      '185 lb × 12 · 187.5 lb × 10',
+      '185 lbs × 12 · 187.5 lbs × 10',
     );
     expect(notesLine([set('a', 0, 12)]), 'Body weight × 12 reps');
     expect(notesLine(const []), '');
+  });
+
+  test('sets at the same weight share a line, so a changed weight is one line each', () {
+    final sets = [
+      set('a', 120, 12),
+      set('b', 130, 10),
+      set('c', 130, 10),
+      set('d', 132.5, 8),
+    ];
+    expect(compactLine(sets), '120 × 12 · 130 × 10, 10 · 132.5 × 8');
+    expect(notesLine(sets), '120 lbs × 12 · 130 lbs × 10, 10 · 132.5 lbs × 8');
+    expect(
+      compactLine([set('a', 0, 10), set('b', 0, 8)]),
+      'Body weight × 10, 8',
+    );
+    expect(compactLine(const []), '');
   });
 
   group('FitnessLog', () {
