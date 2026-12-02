@@ -379,7 +379,12 @@ void main() {
     await _tap(tester, find.byTooltip('Activities'));
 
     await _tap(tester, find.text('Chest day').first);
-    await _shot(tester, 'past_workout', {1: find.text('Repeat this workout')});
+    await _shot(tester, 'past_workout', {
+      1: find.text('Incline press'),
+      2: find.text('Repeat this workout'),
+    });
+    await _tap(tester, find.text('Incline press'));
+    await _shot(tester, 'past_workout_open');
     await _back(tester);
 
     await _tap(tester, find.byTooltip('Record'));

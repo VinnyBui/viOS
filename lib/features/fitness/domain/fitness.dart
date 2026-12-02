@@ -3,6 +3,12 @@ import 'dart:math';
 /// The longest workout name the database takes.
 const maxWorkoutName = 60;
 
+/// How many colours workouts take turns in.
+const workoutPaletteSize = 6;
+
+/// A workout name as compared: edge spaces and case ignored.
+String nameKey(String name) => name.trim().toLowerCase();
+
 class Exercise {
   const Exercise({required this.id, required this.name});
 
@@ -148,12 +154,61 @@ class PastSession {
 
 /// Every exercise and the recent workouts, newest first.
 class FitnessLog {
-  const FitnessLog({required this.exercises, required this.sessions});
+  const FitnessLog({
+    required this.exercises,
+    required this.sessions,
+    this.colours = const {},
+  });
 
   static const empty = FitnessLog(exercises: [], sessions: []);
 
   final List<Exercise> exercises;
   final List<Workout> sessions;
+
+  /// Palette index per workout name key (see [nameKey]).
+  final Map<String, int> colours;
+
+  /// The palette index for [name]: its stored one, or, until it's stored,
+  /// where it falls among the names in order of first use.
+  int colourOf(String name) {
+    final key = nameKey(name);
+    final stored = colours[key];
+    if (stored != null) return stored;
+    final at = _namesByFirstUse().indexOf(key);
+    return (at < 0 ? colours.length : at) % workoutPaletteSize;
+  }
+
+  /// Name keys of the workouts, oldest name first.
+  List<String> _namesByFirstUse() {
+    final byOldest = [...sessions]
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final seen = <String>[];
+    for (final s in byOldest) {
+      final k = nameKey(s.name);
+      if (!seen.contains(k)) seen.add(k);
+    }
+    return seen;
+  }
+
+  /// This log with a colour stored for every workout name that has none,
+  /// handed out in order of first use and repeating after six.
+  FitnessLog withColours() {
+    final next = {...colours};
+    for (final k in _namesByFirstUse()) {
+      next.putIfAbsent(k, () => next.length % workoutPaletteSize);
+    }
+    return next.length == colours.length ? this : _with(colours: next);
+  }
+
+  FitnessLog _with({
+    List<Exercise>? exercises,
+    List<Workout>? sessions,
+    Map<String, int>? colours,
+  }) => FitnessLog(
+    exercises: exercises ?? this.exercises,
+    sessions: sessions ?? this.sessions,
+    colours: colours ?? this.colours,
+  );
 
   Exercise? exercise(String id) {
     for (final e in exercises) {
@@ -178,24 +233,31 @@ class FitnessLog {
     return null;
   }
 
-  FitnessLog without(String workoutId) => FitnessLog(
-    exercises: exercises,
+  FitnessLog without(String workoutId) => _with(
     sessions: [
       for (final s in sessions)
         if (s.id != workoutId) s,
     ],
   );
 
-  FitnessLog renamed(String workoutId, String name) => FitnessLog(
-    exercises: exercises,
-    sessions: [
-      for (final s in sessions) s.id == workoutId ? s.withName(name) : s,
-    ],
-  );
+  /// [workoutId] under a new [name]. It keeps its colour when the name is
+  /// new; a name that already has a colour brings that colour with it.
+  FitnessLog renamed(String workoutId, String name) {
+    final old = session(workoutId);
+    final key = nameKey(name);
+    final next = {...colours};
+    if (old != null && !next.containsKey(key)) next[key] = colourOf(old.name);
+    return _with(
+      sessions: [
+        for (final s in sessions) s.id == workoutId ? s.withName(name) : s,
+      ],
+      colours: next,
+    );
+  }
 
   /// This log with [exerciseId] gone, its sets too, and any workout left
   /// with no sets.
-  FitnessLog withoutExercise(String exerciseId) => FitnessLog(
+  FitnessLog withoutExercise(String exerciseId) => _with(
     exercises: [
       for (final e in exercises)
         if (e.id != exerciseId) e,
@@ -274,6 +336,19 @@ class FitnessLog {
     return out;
   }
 
+  /// The first workout of each day that started in [from] up to [to],
+  /// oldest day first: the one whose colour stands for the day.
+  List<Workout> firstOfDays(DateTime from, DateTime to) {
+    final byDay = <DateTime, Workout>{};
+    for (final s in sessions) {
+      if (s.startedAt.isBefore(from) || !s.startedAt.isBefore(to)) continue;
+      final d = DateTime(s.startedAt.year, s.startedAt.month, s.startedAt.day);
+      final kept = byDay[d];
+      if (kept == null || s.startedAt.isBefore(kept.startedAt)) byDay[d] = s;
+    }
+    return [for (final d in byDay.keys.toList()..sort()) byDay[d]!];
+  }
+
   /// The latest [limit] days [exerciseId] was done, newest first.
   List<PastSession> historyOf(String exerciseId, {int limit = 3}) => [
     for (final s in sessions)
@@ -303,7 +378,7 @@ class FitnessLog {
   FitnessLog merge(List<Workout> extra, List<Exercise> extraExercises) {
     final ids = {for (final s in sessions) s.id};
     final exIds = {for (final e in exercises) e.id};
-    return FitnessLog(
+    return _with(
       exercises: [
         ...exercises,
         for (final e in extraExercises)
@@ -320,9 +395,14 @@ class FitnessLog {
   Map<String, Object?> toJson() => {
     'exercises': [for (final e in exercises) e.toJson()],
     'sessions': [for (final s in sessions) s.toJson()],
+    'colours': colours,
   };
 
   static FitnessLog fromJson(Map<String, Object?> json) => FitnessLog(
+    colours: {
+      for (final e in ((json['colours'] as Map?) ?? const {}).entries)
+        e.key as String: (e.value as num).toInt(),
+    },
     exercises: [
       for (final e in json['exercises']! as List)
         Exercise.fromJson((e as Map).cast<String, Object?>()),
@@ -332,6 +412,32 @@ class FitnessLog {
         Workout.fromJson((s as Map).cast<String, Object?>()),
     ],
   );
+}
+
+/// One day's workouts, newest first, for the Activities list.
+class WorkoutDay {
+  const WorkoutDay(this.date, this.workouts);
+
+  /// Midnight of the day the workouts started.
+  final DateTime date;
+  final List<Workout> workouts;
+}
+
+/// [sessions] grouped by the day each started (a workout that runs past
+/// midnight stays on its start day), newest day first.
+List<WorkoutDay> groupByDay(List<Workout> sessions) {
+  final days = <DateTime, List<Workout>>{};
+  for (final s in sessions) {
+    final d = DateTime(s.startedAt.year, s.startedAt.month, s.startedAt.day);
+    (days[d] ??= []).add(s);
+  }
+  return [
+    for (final e in days.entries)
+      WorkoutDay(
+        e.key,
+        e.value..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
+      ),
+  ]..sort((a, b) => b.date.compareTo(a.date));
 }
 
 final _random = Random.secure();

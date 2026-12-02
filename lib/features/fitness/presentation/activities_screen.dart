@@ -83,13 +83,14 @@ class ActivitiesScreen extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            for (final w in log?.sessions ?? const <Workout>[])
-              _ActivityItem(
-                workout: w,
-                log: log!,
-                now: now,
-                onTap: () => context.go(Routes.activity(w.id)),
-              ),
+            if (log != null)
+              for (final day in groupByDay(log.sessions))
+                _DaySection(
+                  day: day,
+                  log: log,
+                  now: now,
+                  onOpen: (w) => context.go(Routes.activity(w.id)),
+                ),
           ],
         ),
       ),
@@ -233,6 +234,17 @@ class _ThisWeek extends StatelessWidget {
         if (!dateOnly(s.startedAt).isBefore(monday)) s,
     ];
     final trained = {for (final s in week) dateOnly(s.startedAt)};
+    // Each trained day's ring: the colour of its first workout.
+    final rings = <DateTime, Color>{};
+    final named = <DateTime, String>{};
+    if (log case final l?) {
+      for (final s in [
+        ...week,
+      ]..sort((a, b) => b.startedAt.compareTo(a.startedAt))) {
+        rings[dateOnly(s.startedAt)] = workoutColour(l, s.name);
+        named[dateOnly(s.startedAt)] = s.name;
+      }
+    }
     final time = week.fold(Duration.zero, (t, s) => t + s.length);
     final line = trained.isEmpty
         ? 'Nothing yet'
@@ -256,7 +268,7 @@ class _ThisWeek extends StatelessWidget {
           label: trained.isEmpty
               ? 'No workouts this week'
               : 'This week: trained ${[for (final d in days)
-                  if (trained.contains(d)) weekday(d)].join(', ')}',
+                  if (trained.contains(d)) '${weekday(d)} (${named[d]})'].join(', ')}',
           excludeSemantics: true,
           child: Row(
             children: [
@@ -264,37 +276,38 @@ class _ThisWeek extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: trained.contains(d)
-                              ? AppColors.ink
-                              : d.isAfter(today)
-                              ? null
-                              : NightColors.card,
-                          border: trained.contains(d)
-                              ? null
-                              : d == today
-                              ? Border.all(color: AppColors.ink, width: 1.5)
-                              : d.isAfter(today)
-                              ? Border.all(color: NightColors.rule)
-                              : null,
+                      if (trained.contains(d))
+                        RingDot(colour: rings[d] ?? AppColors.ink)
+                      else
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: d.isAfter(today) ? null : NightColors.card,
+                            border: d == today
+                                ? Border.all(color: AppColors.ink, width: 1.5)
+                                : d.isAfter(today)
+                                ? Border.all(color: NightColors.rule)
+                                : null,
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 6),
-                      Text(
-                        d == today ? 'Today' : weekday(d),
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: d == today
-                            ? theme.textTheme.labelMedium?.copyWith(
-                                color: AppColors.ink,
-                                fontWeight: FontWeight.w600,
-                              )
-                            : theme.textTheme.labelMedium,
+                      // Big text shrinks to its cell instead of running into
+                      // the next day's label.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          d == today ? 'Today' : weekday(d),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: d == today
+                              ? theme.textTheme.labelMedium?.copyWith(
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : theme.textTheme.labelMedium,
+                        ),
                       ),
                     ],
                   ),
@@ -307,97 +320,114 @@ class _ThisWeek extends StatelessWidget {
   }
 }
 
-/// One past workout: when, its name, time and sets, and up to six
-/// exercises with their best set.
-class _ActivityItem extends StatelessWidget {
-  const _ActivityItem({
-    required this.workout,
+/// One day's workouts under a label and that day's total.
+class _DaySection extends StatelessWidget {
+  const _DaySection({
+    required this.day,
     required this.log,
     required this.now,
+    required this.onOpen,
+  });
+
+  final WorkoutDay day;
+  final FitnessLog log;
+  final DateTime now;
+  final void Function(Workout) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = ago(day.date, now);
+    final label = when == 'Today' || when == 'Yesterday'
+        ? when
+        : dayDate(day.date);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+          child: SectionLabel(label),
+        ),
+        for (final (i, w) in day.workouts.indexed)
+          _WorkoutRow(
+            workout: w,
+            colour: workoutColour(log, w.name),
+            first: i == 0,
+            onTap: () => onOpen(w),
+          ),
+      ],
+    );
+  }
+}
+
+/// A workout on the list: its colour tile, name, and when, how long and how
+/// many sets.
+class _WorkoutRow extends StatelessWidget {
+  const _WorkoutRow({
+    required this.workout,
+    required this.colour,
+    required this.first,
     required this.onTap,
   });
 
-  static const _shown = 6;
-
   final Workout workout;
-  final FitnessLog log;
-  final DateTime now;
+  final Color colour;
+  final bool first;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final when = ago(workout.startedAt, now);
-    final day = when == 'Today' || when == 'Yesterday'
-        ? when
-        : dayDate(workout.startedAt);
-    final shown = workout.exercises.take(_shown).toList();
-    final more = workout.exercises.length - shown.length;
-
-    // A night-card band edge to edge, with ground showing between bands so
-    // stacked workouts read apart.
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Material(
-        color: NightColors.card,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$day · ${clockTime(workout.startedAt)}',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 4),
-                Text(workout.name, style: theme.textTheme.headlineMedium),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 28,
-                  runSpacing: 8,
+    // Each item stays whole and its dot sticks to it, so a wrapped line
+    // breaks between items and never starts with a dot.
+    final detail = [
+      clockTime(workout.startedAt),
+      shortLength(workout.length),
+      plural(workout.setCount, 'set'),
+    ].map((t) => t.replaceAll(' ', '\u00A0')).join('\u00A0· ');
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          decoration: BoxDecoration(
+            border: first
+                ? null
+                : const Border(top: BorderSide(color: NightColors.rule)),
+          ),
+          child: Row(
+            children: [
+              WorkoutTile(colour: colour),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Stat(label: 'Time', value: shortLength(workout.length)),
-                    Stat(label: 'Sets', value: '${workout.setCount}'),
+                    Text(
+                      workout.name,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: AppFonts.tabular,
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                for (final e in shown)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    // The set moves under the name when both don't fit.
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      children: [
-                        Text(
-                          log.exercise(e.exerciseId)?.name ?? 'Exercise',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.inkSoft,
-                          ),
-                        ),
-                        if (e.sets.isNotEmpty)
-                          SetSummary(
-                            bestSet(e.sets),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (more > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '+$more more',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.inkSoft,
+                size: 24,
+              ),
+            ],
           ),
         ),
       ),

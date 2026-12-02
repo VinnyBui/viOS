@@ -106,10 +106,30 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
       log = cached;
     }
     final pending = _readPending(_store);
-    return log.merge(
+    final merged = log.merge(
       [for (final p in pending) p.session],
       [for (final p in pending) ...p.exercises],
     );
+    final full = merged.withColours();
+    await _saveColours(repo, merged, full);
+    return full;
+  }
+
+  /// Stores the colours [after] has that [before] lacks. A failure is
+  /// ignored: the same colours are worked out again on the next load.
+  Future<void> _saveColours(
+    FitnessRepository repo,
+    FitnessLog before,
+    FitnessLog after,
+  ) async {
+    for (final e in after.colours.entries) {
+      if (before.colours[e.key] == e.value) continue;
+      try {
+        await repo.saveColour(e.key, e.value);
+      } on FitnessFailure {
+        return;
+      }
+    }
   }
 
   FitnessLog? _cached() {
@@ -144,18 +164,26 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
       (session: session, exercises: exercises),
     ]);
     final now = state.value ?? FitnessLog.empty;
-    state = AsyncData(now.merge([session], exercises));
+    state = AsyncData(now.merge([session], exercises).withColours());
     ref.invalidateSelf();
   }
 
   Future<void> retry() async => ref.invalidateSelf();
 
-  Future<void> rename(String workoutId, String name) => _edit(
-    workoutId,
-    (log) => log.renamed(workoutId, name),
-    (p) => (session: p.session.withName(name), exercises: p.exercises),
-    (repo) => repo.rename(workoutId, name),
-  );
+  Future<void> rename(String workoutId, String name) async {
+    final before = state.value ?? FitnessLog.empty;
+    await _edit(
+      workoutId,
+      (log) => log.renamed(workoutId, name),
+      (p) => (session: p.session.withName(name), exercises: p.exercises),
+      (repo) => repo.rename(workoutId, name),
+    );
+    await _saveColours(
+      ref.read(fitnessRepositoryProvider),
+      before,
+      state.value ?? before,
+    );
+  }
 
   Future<void> delete(String workoutId) => _edit(
     workoutId,
