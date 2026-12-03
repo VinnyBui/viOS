@@ -22,4 +22,4 @@ I built it for myself first. A few family members also use it, each with their o
 
 ## License
 
-[MIT](LICENSE)
+All rights reserved. The code is public for viewing only; see [LICENSE](LICENSE).
