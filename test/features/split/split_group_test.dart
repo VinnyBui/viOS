@@ -96,7 +96,23 @@ void main() {
       await bill(1000);
       expect(
         groupShareText(current()),
-        'Weekend trip:\nAnna pays V \$10.00\nBen pays V \$10.00\nTotal \$20.00',
+        'Weekend trip:\nAnna pays me \$10.00\nBen pays me \$10.00\nTotal \$20.00',
+      );
+    });
+
+    test('the shared text speaks as the owner when they owe', () async {
+      final g = current();
+      await repo.saveBill(
+        groupId: id,
+        paidBy: g.people[1].id,
+        place: 'Gas',
+        date: DateTime(2026, 11, 1),
+        shares: {g.me.id: 1000},
+        draft: const {},
+      );
+      expect(
+        groupShareText(current()),
+        'Weekend trip:\nI pay Anna \$10.00\nTotal \$10.00',
       );
     });
 
