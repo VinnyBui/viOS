@@ -84,8 +84,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   // Screens that hold data are night; fitness's are night with its red for
-  // the live field. Login is full cobalt.
-  final cobalt = AppTheme.cobalt();
+  // the live field. Login is plain black.
+  final login = AppTheme.login();
   final night = AppTheme.night();
   final fitness = AppTheme.fitness();
   final root = GlobalKey<NavigatorState>();
@@ -119,7 +119,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Signing out should feel quicker than signing in.
         pageBuilder: (context, state) => _fadePage(
           state,
-          Theme(data: cobalt, child: const LoginScreen()),
+          Theme(data: login, child: const LoginScreen()),
           Motion.fast,
         ),
       ),

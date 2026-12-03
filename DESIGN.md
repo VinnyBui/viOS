@@ -1,6 +1,6 @@
 ---
 name: viOS
-description: A personal hub for day-to-day life on night screens. Black, with at most one cobalt surface, for anything that holds data; full cobalt for login.
+description: A personal hub for day-to-day life on night screens. Black, with at most one cobalt surface, for anything that holds data; plain black for login.
 colors:
   night-ground: "#111111"
   night-card: "#1C1C1C"
@@ -193,14 +193,14 @@ components:
 
 **Creative North Star: "Black, with cobalt"**
 
-viOS is a personal hub for day-to-day life: money and training now, more modules later. It's used by the owner and a few family members, each signed in to their own data, so screens speak to whoever is signed in and never assume one person's names or habits. Every screen that holds data is a **night screen**: black and paper white, with each module adding its own colour (cobalt for Finance, red for Fitness). A finance screen has at most one cobalt surface, either a cobalt card or a cobalt field across the top. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is the one exception: cobalt from edge to edge.
+viOS is a personal hub for day-to-day life: money and training now, more modules later. It's used by the owner and a few family members, each signed in to their own data, so screens speak to whoever is signed in and never assume one person's names or habits. Every screen that holds data is a **night screen**: black and paper white, with each module adding its own colour (cobalt for Finance, red for Fitness). A finance screen has at most one cobalt surface, either a cobalt card or a cobalt field across the top. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is plain black too, with no module colour.
 
 The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: paper white and neutral greys do most of the work, teal means income or good news, seal red means over-limit or error, and cobalt, tile and chart colours are identity, never signals.
 
 Density is phone-first and thumb-led: 24px side margins, the main action bottom right or in the bottom third, the headline number left open above. Depth is tonal and textured, never shadowed.
 
 **Key characteristics:**
-- Night screens (`AppTheme.night()`) for anything with data; full cobalt (`AppTheme.cobalt()`) for login. Applied per route in `app_router.dart`. Neither follows the system light/dark setting.
+- Night screens (`AppTheme.night()`) for anything with data; `AppTheme.login()` for login. Applied per route in `app_router.dart`. Neither follows the system light/dark setting.
 - A big number up top, one plain-language line under it, then cards and rows.
 - Serif for titles, sans for reading and every figure; tabular digits.
 - One primary action per screen, in paper white on night.
@@ -223,7 +223,7 @@ Black and neutral greys, one colour per module (cobalt for Finance, red for Fitn
 - **Outline** (`outline` #7FA2E0): resting field underlines, outlined-button borders, the text cursor and selection.
 
 ### Cobalt (Finance)
-- **Cobalt** (`cobalt` #00216A): Finance's colour, and the one colourful surface on a finance screen. Login and the app icon use it too. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
+- **Cobalt** (`cobalt` #00216A): Finance's colour, and the one colourful surface on a finance screen. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
 - **The drifting light:** two soft lights, `light-bright` #1A5BD6 and `light-deep` #00429E, drift slowly across cobalt, out and back over `Motion.drift` (16s), with a faint fixed grain on top. They hold still under reduced motion.
 - **Cobalt card** (`CobaltCard`): the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
 - **Cobalt field** (`CobaltField`): cobalt behind the top of Entry, melting into the ground by about 400px. It stays put while content scrolls over it. Split screens sit on plain black.
@@ -252,12 +252,12 @@ Black and neutral greys, one colour per module (cobalt for Finance, red for Fitn
 - **Faces** (Split): the signed-in user is ink; the rest take azure, steel, bills orange and iris in turn. Azure and orange carry `night-ground` initials, steel and iris carry ink.
 
 ### Login
-The cobalt theme (`AppTheme.cobalt()`), used only by login: cobalt from edge to edge with the drifting lights and grain (`CobaltField`, no fade), paper-white ink and button with a cobalt label, soft ink for the tagline and field labels, outline blue for the field underlines, seal red for errors. No second colour: the screen is cobalt, paper white and a little blue.
+`AppTheme.login()`, used only by login: night ground, paper-white ink and button with a `night-ground` label, soft ink for the tagline and field labels, paper-white field underlines, cursor and selection, seal red for errors. No cobalt and no blue.
 
 Night is also the app's default theme, so new screens (settings included) start as night screens unless decided otherwise.
 
 ### Named rules
-**The One Action Rule.** One primary action per screen: the paper-white FAB or a full-width paper-white button on night (also on login, with a cobalt label). Everything else is a pill, an outlined or text button, or a row.
+**The One Action Rule.** One primary action per screen: the paper-white FAB or a full-width paper-white button on night (also on login). Everything else is a pill, an outlined or text button, or a row.
 
 **The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (cobalt, tiles, chart) never stand in for them.
 
@@ -317,7 +317,7 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 - **Tool pills:** `night-card`, 48px tall, an 18px ink icon and a `label-large` 600 label. Home's Analytics.
 
 ### Fields
-A `night-card` fill (none on login, where the field sits straight on cobalt) with 14px top corners and an underline: label in soft ink, underline paper white at rest and 2px outline blue while focused (login: the reverse), outline-blue cursor. Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
+A `night-card` fill (none on login, where the field sits straight on the ground) with 14px top corners and an underline: label in soft ink, underline paper white at rest and 2px outline blue while focused (login: paper white, 2px while focused), outline-blue cursor (login: paper white). Errors turn the underline seal red and put the message under it in seal-red `body-small`, wrapping to 3 lines. Form-level errors sit above the primary action as a seal-red error icon plus text.
 
 ### Rows
 Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `title-medium` amount on the right, a soft-ink chevron when the row opens something. Divided by `night-rule` hairlines.
@@ -390,10 +390,10 @@ Lifting first; runs join later. Plain black. There are no day types: the user na
 No spinners for a screen's data; spinners stay only inside a saving button. While data loads, the screen shows a **skeleton**: `night-card` blocks where each piece will land, sized from the same text roles and the same paddings, so nothing jumps when the data arrives. Bars have fixed widths that grow with the font-size setting like text does, capped at the space they have, so they don't stretch on a wide or unfolded screen. Retrying after a load error shows the skeleton again, so the tap visibly does something. If a skeleton is still up after 5 seconds (`Motion.stillLoading`), a snackbar says "Still loading. Check your connection." with **Try again**; it stays until the data lands or you tap it, and a retry starts the 5 seconds over. Blocks inside a card are `night-rule` on a `night-card` shell. Anything that doesn't need the data stays live: the top bar on Home and Budget, and on New entry the amount and keypad (only the category card waits; Save stays off until it's there). One soft `ink` band (18% at its peak, 220px wide) sweeps across every block at once (`Skeleton`, `Motion.shimmer`); under reduced motion the blocks fade between 100% and 50% instead (`Motion.pulse`). Screen readers hear one line ("Loading this month") instead of the blocks. The skeleton fades out in `Motion.exit` while the content fades in over `Motion.fast`.
 
 ### Login
-Light status-bar icons on full cobalt. From the top: a 56px gap, the 88px wordmark in paper white, a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the paper-white Sign in button with a cobalt label left and an arrow right.
+Light status-bar icons on `night-ground`. From the top: a 56px gap, the 88px wordmark in paper white, a short soft-ink tagline. In the thumb zone: two caps-labelled fields (`label-medium` bold, 1.4px tracking, visual only; the field carries the name for screen readers), then the paper-white Sign in button with a `night-ground` label left and an arrow right.
 
-### App icon (cobalt, Nov 2026)
-A Playfair Display ExtraBold Italic "v" in paper white on flat cobalt, no lights. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, flat cobalt background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
+### App icon (black, Dec 2026)
+A Playfair Display ExtraBold Italic "v" in paper white on flat `night-ground`. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, flat `night-ground` background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
 
 ### Motion
 Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger; 16s drift for the lights on cobalt (out and back, ease-in-out, ambient, held still under reduced motion); for a section opening in place (the Icon row), 350ms disclosure the same both ways with a 100ms row stagger, slower than the rest by the owner's choice; for loading skeletons only, 1800ms shimmer (the band crosses at a steady speed in the first 80%, then rests; easing it makes it dash across the middle and read as still) and 1200ms pulse. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.

@@ -19,7 +19,7 @@ Future<FakeAuthRepository> _pump(WidgetTester tester) async {
     ProviderScope(
       overrides: [authRepositoryProvider.overrideWithValue(auth)],
       child: MaterialApp(
-        theme: AppTheme.cobalt(),
+        theme: AppTheme.login(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(2)),
