@@ -573,7 +573,7 @@ class _GroupShareCard extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                '${_name(t.from)} pays ${_name(t.to)}',
+                                _shareLine(group, t),
                                 style: text.titleMedium,
                               ),
                             ),
@@ -614,13 +614,13 @@ class _GroupShareCard extends StatelessWidget {
   }
 
   int _indexOf(String id) => group.people.indexWhere((p) => p.id == id);
-
-  String _name(String id) => _shareName(group, id);
 }
 
-String _shareName(SplitGroup group, String id) {
-  final person = group.person(id);
-  return person.isMe ? 'V' : person.name;
+/// The owner is the one sending it, so it speaks as them.
+String _shareLine(SplitGroup group, Transfer t) {
+  final from = group.person(t.from), to = group.person(t.to);
+  final payer = from.isMe ? 'I pay' : '${from.name} pays';
+  return '$payer ${to.isMe ? 'me' : to.name}';
 }
 
 /// What changes hands to settle the group, not the bills behind it.
@@ -632,8 +632,7 @@ String groupShareText(SplitGroup group) {
   final transfers = group.transfers;
   final lines = [
     for (final t in transfers)
-      '${_shareName(group, t.from)} pays ${_shareName(group, t.to)} '
-          '${formatMoney(t.cents)}',
+      '${_shareLine(group, t)} ${formatMoney(t.cents)}',
   ].join('\n');
   return '${group.name}:\n$lines\nTotal ${formatMoney(_transfersCents(transfers))}';
 }
