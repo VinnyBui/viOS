@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../data/supabase_auth_repository.dart';
 import '../domain/auth_repository.dart';
@@ -108,189 +106,174 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColors.cobalt,
-        body: Stack(
-          children: [
-            const Positioned.fill(
-              child: CobaltField(height: null, fade: false),
-            ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: IntrinsicHeight(
-                      child: Form(
-                        key: _formKey,
-                        // Field errors clear as soon as the input is fixed.
-                        autovalidateMode:
-                            AutovalidateMode.onUserInteractionIfError,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Spacer(flex: 1),
-                            _Entrance(
-                              controller: _entrance,
-                              index: 0,
-                              count: _entranceItems,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Where the mark used to sit, so the wordmark
-                                  // keeps its place.
-                                  const SizedBox(height: 56),
-                                  const SizedBox(height: 20),
-                                  // A single word can't wrap, so at large system
-                                  // text it shrinks to fit rather than clip.
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      'viOS',
-                                      style: theme.textTheme.displayMedium,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            _Entrance(
-                              controller: _entrance,
-                              index: 1,
-                              count: _entranceItems,
-                              // Right padding keeps the tagline a short, two-line
-                              // measure. (A max-width box would mislead the
-                              // IntrinsicHeight above about how tall it is.)
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 48),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Form(
+                    key: _formKey,
+                    // Field errors clear as soon as the input is fixed.
+                    autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Spacer(flex: 1),
+                        _Entrance(
+                          controller: _entrance,
+                          index: 0,
+                          count: _entranceItems,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Where the mark used to sit, so the wordmark
+                              // keeps its place.
+                              const SizedBox(height: 56),
+                              const SizedBox(height: 20),
+                              // A single word can't wrap, so at large system
+                              // text it shrinks to fit rather than clip.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'One place, just for you.',
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
+                                  'viOS',
+                                  style: theme.textTheme.displayMedium,
                                 ),
                               ),
-                            ),
-                            const Spacer(flex: 3),
-                            _Shake(
-                              controller: _shake,
-                              child: AutofillGroup(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _Entrance(
-                                      controller: _entrance,
-                                      index: 2,
-                                      count: _entranceItems,
-                                      child: _LabelledField(
-                                        label: 'Email',
-                                        child: TextFormField(
-                                          controller: _email,
-                                          focusNode: _emailFocus,
-                                          scrollController: _emailScroll,
-                                          enabled: !_loading,
-                                          keyboardType:
-                                              TextInputType.emailAddress,
-                                          textInputAction: TextInputAction.next,
-                                          autofillHints: const [
-                                            AutofillHints.email,
-                                          ],
-                                          autocorrect: false,
-                                          decoration: _fieldDecoration,
-                                          onChanged: (_) => _clearError(),
-                                          validator: _validateEmail,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    _Entrance(
-                                      controller: _entrance,
-                                      index: 3,
-                                      count: _entranceItems,
-                                      child: _LabelledField(
-                                        label: 'Password',
-                                        child: TextFormField(
-                                          controller: _password,
-                                          enabled: !_loading,
-                                          obscureText: _obscure,
-                                          textInputAction: TextInputAction.done,
-                                          autofillHints: const [
-                                            AutofillHints.password,
-                                          ],
-                                          decoration: _fieldDecoration.copyWith(
-                                            suffixIcon: IconButton(
-                                              tooltip: _obscure
-                                                  ? 'Show password'
-                                                  : 'Hide password',
-                                              onPressed: () => setState(
-                                                () => _obscure = !_obscure,
-                                              ),
-                                              icon: Icon(
-                                                _obscure
-                                                    ? Icons.visibility_outlined
-                                                    : Icons
-                                                          .visibility_off_outlined,
-                                              ),
-                                            ),
-                                          ),
-                                          onChanged: (_) => _clearError(),
-                                          onFieldSubmitted: (_) => _submit(),
-                                          validator: (v) =>
-                                              (v == null || v.isEmpty)
-                                              ? 'Enter your password'
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            _ErrorMessage(message: _error),
-                            const SizedBox(height: 24),
-                            _Entrance(
-                              controller: _entrance,
-                              index: 4,
-                              count: _entranceItems,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  PressScale(
-                                    child: FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        alignment: Alignment.centerLeft,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                        ),
-                                      ),
-                                      onPressed: _submit,
-                                      child: _ButtonLabel(loading: _loading),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 32),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 20),
+                        _Entrance(
+                          controller: _entrance,
+                          index: 1,
+                          count: _entranceItems,
+                          // Right padding keeps the tagline a short, two-line
+                          // measure. (A max-width box would mislead the
+                          // IntrinsicHeight above about how tall it is.)
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 48),
+                            child: Text(
+                              'One place, just for you.',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Spacer(flex: 3),
+                        _Shake(
+                          controller: _shake,
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _Entrance(
+                                  controller: _entrance,
+                                  index: 2,
+                                  count: _entranceItems,
+                                  child: _LabelledField(
+                                    label: 'Email',
+                                    child: TextFormField(
+                                      controller: _email,
+                                      focusNode: _emailFocus,
+                                      scrollController: _emailScroll,
+                                      enabled: !_loading,
+                                      keyboardType: TextInputType.emailAddress,
+                                      textInputAction: TextInputAction.next,
+                                      autofillHints: const [
+                                        AutofillHints.email,
+                                      ],
+                                      autocorrect: false,
+                                      decoration: _fieldDecoration,
+                                      onChanged: (_) => _clearError(),
+                                      validator: _validateEmail,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                _Entrance(
+                                  controller: _entrance,
+                                  index: 3,
+                                  count: _entranceItems,
+                                  child: _LabelledField(
+                                    label: 'Password',
+                                    child: TextFormField(
+                                      controller: _password,
+                                      enabled: !_loading,
+                                      obscureText: _obscure,
+                                      textInputAction: TextInputAction.done,
+                                      autofillHints: const [
+                                        AutofillHints.password,
+                                      ],
+                                      decoration: _fieldDecoration.copyWith(
+                                        suffixIcon: IconButton(
+                                          tooltip: _obscure
+                                              ? 'Show password'
+                                              : 'Hide password',
+                                          onPressed: () => setState(
+                                            () => _obscure = !_obscure,
+                                          ),
+                                          icon: Icon(
+                                            _obscure
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                          ),
+                                        ),
+                                      ),
+                                      onChanged: (_) => _clearError(),
+                                      onFieldSubmitted: (_) => _submit(),
+                                      validator: (v) => (v == null || v.isEmpty)
+                                          ? 'Enter your password'
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        _ErrorMessage(message: _error),
+                        const SizedBox(height: 24),
+                        _Entrance(
+                          controller: _entrance,
+                          index: 4,
+                          count: _entranceItems,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              PressScale(
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    alignment: Alignment.centerLeft,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                    ),
+                                  ),
+                                  onPressed: _submit,
+                                  child: _ButtonLabel(loading: _loading),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// Fields sit straight on the cobalt screen: no fill, just the ledger rule,
+  /// Fields sit straight on the black screen: no fill, just the ledger rule,
   /// with the caps label drawn above by [_LabelledField].
   static const _fieldDecoration = InputDecoration(
     filled: false,

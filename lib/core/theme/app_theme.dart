@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 /// Two kinds of screen. Screens that hold data (finance, fitness)
 /// are night screens: black, with at most one cobalt surface:
-/// [NightColors], [AppTheme.night]. Login is full cobalt: [AppTheme.cobalt].
+/// [NightColors], [AppTheme.night]. Login is plain black: [AppTheme.login].
 /// Neither follows the system light/dark setting.
 ///
-/// [AppColors] holds what both share: ink, the signals and the brand cobalt.
+/// [AppColors] holds what both share: ink, the signals and cobalt.
 abstract final class AppColors {
-  /// The brand cobalt: the card or field on night screens, and the whole of
-  /// the login screen.
+  /// Finance's cobalt: the card or field on its night screens.
   static const cobalt = Color(0xFF00216A);
 
   /// Outlines on interactive fields (≥3:1 on the night card), the text
@@ -180,27 +179,9 @@ abstract final class AppTheme {
     fieldFocus: module,
   );
 
-  static ThemeData cobalt() => _build(
-    const _Palette(
-      brightness: Brightness.dark,
-      ground: AppColors.cobalt,
-      band: AppColors.cobalt,
-      bandInk: AppColors.ink,
-      page: NightColors.lightDeep,
-      rule: NightColors.lightDeep,
-      outline: AppColors.outline,
-      ink: AppColors.ink,
-      inkSoft: AppColors.inkSoft,
-      inkMuted: AppColors.inkMuted,
-      action: AppColors.ink,
-      onAction: AppColors.cobalt,
-      accent: AppColors.outline,
-      seal: AppColors.seal,
-      teal: AppColors.teal,
-      fieldLine: AppColors.outline,
-      fieldFocus: AppColors.ink,
-    ),
-  );
+  /// Night with no module colour: the focused field, cursor and selection
+  /// are paper white.
+  static ThemeData login() => _build(_night(module: AppColors.ink));
 
   static ThemeData _build(_Palette c) {
     final scheme = ColorScheme(
@@ -300,7 +281,7 @@ abstract final class AppTheme {
           textStyle: text.titleMedium,
         ),
       ),
-      // The action colour (paper white on night and on cobalt) is
+      // The action colour (paper white) is
       // reserved for the one primary action: filled button or FAB.
       // Everything else draws in ink, teal or the page colour.
       floatingActionButtonTheme: FloatingActionButtonThemeData(

@@ -28,7 +28,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 
 ## Brand Commitments
 - Name: viOS.
-- Base: black "night" screens with paper-white text. There is no single app colour; each module has its own: Finance is cobalt #00216A, Fitness is red #D0453A. Login and the app icon are cobalt. The full palette lives in `DESIGN.md`.
+- Base: black "night" screens with paper-white text. There is no single app colour; each module has its own: Finance is cobalt #00216A, Fitness is red #D0453A. Login and the app icon are black. The full palette lives in `DESIGN.md`.
 
 ## Evidence on Hand
 No real data yet. Do not invent balances, transactions or workout history in production screens.

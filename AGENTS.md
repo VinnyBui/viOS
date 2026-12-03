@@ -24,7 +24,7 @@ Read `README.md` for setup, `PRODUCT.md` for product context and `DESIGN.md` bef
 ```
 lib/
   main.dart                Supabase init, ProviderScope
-  app.dart                 MaterialApp.router (night and cobalt themes per route)
+  app.dart                 MaterialApp.router (themes per route)
   core/
     env.dart               compile-time config from env/dev.json
     router/app_router.dart routes + authRedirect (pure, unit-tested)
@@ -73,7 +73,7 @@ flutter run -t dev/break_ui_login.dart              # worst-case harnesses (also
 - Follow `DESIGN.md`. In short:
   - There's no single app colour. Each module has its own: Finance is cobalt, Fitness is recording red (and uses no blue).
   - Data screens are night screens: black. Finance uses `AppTheme.night()` with at most one cobalt surface (a `CobaltCard` or the `CobaltField`; the finance tabs have none). Fitness uses `AppTheme.fitness()` and has no cobalt.
-  - Login is full cobalt, with `AppTheme.cobalt()`. Themes are applied per route in `app_router.dart`.
+  - Login is plain black, with `AppTheme.login()`. Themes are applied per route in `app_router.dart`.
   - Playfair Display for titles. Geist for everything else, including every number.
   - One primary action per screen, in paper white on night.
   - Paper white is the only white. Cobalt is a fill, never text.
