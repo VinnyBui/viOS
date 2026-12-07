@@ -18,6 +18,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
+import 'month_switcher.dart';
 
 /// Log one transaction, or several in a row: the amount on the keypad, one
 /// category card, and the day and note as chips. Tapping the card swaps
@@ -56,7 +57,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     _ => const AmountEntry(),
   };
   String? _categoryId;
-  late DateTime _date = _today;
+  late DateTime _date;
+
+  /// The categories last shown, kept while another month's load.
+  FinanceMonth? _shown;
   late var _note = widget.prefill?.note.trim() ?? '';
   late var _location = widget.prefill?.location.trim() ?? '';
   var _picking = false;
@@ -74,6 +78,18 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   DateTime get _today {
     final t = ref.read(todayProvider);
     return DateTime(t.year, t.month, t.day);
+  }
+
+  /// Today, or the last day of a past month being viewed. A split's share
+  /// is always today's.
+  @override
+  void initState() {
+    super.initState();
+    final viewed = ref.read(viewedMonthProvider);
+    _date =
+        widget.prefill == null && viewed.isBefore(ref.read(thisMonthProvider))
+        ? DateTime(viewed.year, viewed.month + 1, 0)
+        : _today;
   }
 
   @override
@@ -211,9 +227,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
     final thisMonth = DateTime(today.year, today.month);
-    final data = ref.watch(financeMonthProvider(thisMonth));
-    // Keep showing the last good month while a save refreshes it.
-    final month = data.value;
+    // The categories and what's left of them follow the day picked. A day
+    // before the first budget has none, so it borrows this month's.
+    var wanted = DateTime(_date.year, _date.month);
+    var data = ref.watch(financeMonthProvider(wanted));
+    if (data.value?.categories.isEmpty ?? false) {
+      wanted = thisMonth;
+      data = ref.watch(financeMonthProvider(wanted));
+    }
+    // Keep showing the last good month while a save or a new day loads.
+    final month = _shown = data.value ?? _shown;
     final category = month == null ? null : _category(month);
 
     final Widget body;
@@ -224,14 +247,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           message: error is FinanceFailure
               ? error.message
               : "Couldn't load your categories. Try again.",
-          onRetry: () => ref.invalidate(financeMonthProvider(thisMonth)),
+          onRetry: () => ref.invalidate(financeMonthProvider(wanted)),
         ),
         _ => _LoadingEntry(
           amount: _amount,
           rejections: _rejections,
           onKey: _press,
           onBackspace: _backspace,
-          onRetry: () => ref.invalidate(financeMonthProvider(thisMonth)),
+          onRetry: () => ref.invalidate(financeMonthProvider(wanted)),
         ),
       };
     } else if (category == null) {
@@ -244,7 +267,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         amount: _amount,
         rejections: _rejections,
         sameMonth:
-            _date.year == thisMonth.year && _date.month == thisMonth.month,
+            _date.year == month.month.year && _date.month == month.month.month,
+        period: month.month.isBefore(thisMonth)
+            ? 'in ${monthLong(month.month)}'
+            : 'this month',
         picking: _picking,
         onTogglePicker: () => setState(() => _picking = !_picking),
         onPick: (c) => setState(() {
@@ -487,6 +513,7 @@ class _EntryBody extends StatelessWidget {
     required this.amount,
     required this.rejections,
     required this.sameMonth,
+    required this.period,
     required this.picking,
     required this.onTogglePicker,
     required this.onPick,
@@ -503,6 +530,9 @@ class _EntryBody extends StatelessWidget {
   final AmountEntry amount;
   final int rejections;
   final bool sameMonth, picking, saving;
+
+  /// "this month", or "in October" for a past month's numbers.
+  final String period;
   final VoidCallback onTogglePicker, onBackspace;
   final ValueChanged<Category> onPick;
   final ValueChanged<String> onKey;
@@ -518,6 +548,7 @@ class _EntryBody extends StatelessWidget {
       category,
       amount.cents,
       sameMonth: sameMonth,
+      period: period,
     );
     final amountLine = _AmountLine(amount: amount, rejections: rejections);
     final statusLine = _StatusLine(status: status);
@@ -752,9 +783,10 @@ class _CategoryCardSkeleton extends StatelessWidget {
   Category c,
   int amountCents, {
   bool sameMonth = true,
+  String period = 'this month',
 }) {
   final pending = sameMonth ? amountCents : 0;
-  final after = pending > 0 ? ' after this' : ' this month';
+  final after = pending > 0 ? ' after this' : ' $period';
   if (c.group == BudgetGroup.income) {
     final received = month.spentCents(c.id) + pending;
     return ('${formatMoney(received)} in$after', false);

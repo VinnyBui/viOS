@@ -257,7 +257,7 @@ Black and neutral greys, one colour per module (cobalt for Finance, red for Fitn
 Night is also the app's default theme, so new screens (settings included) start as night screens unless decided otherwise.
 
 ### Named rules
-**The One Action Rule.** One primary action per screen: the paper-white FAB or a full-width paper-white button on night (also on login). Everything else is a pill, an outlined or text button, or a row.
+**The One Action Rule.** One primary action per screen: the paper-white FAB or a full-width paper-white button on night (also on login). Everything else is a pill, an outlined or text button, or a row. The one exception: Finance's month pill is paper white on a past month, as a state rather than an action.
 
 **The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (cobalt, tiles, chart) never stand in for them.
 
@@ -313,7 +313,7 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 - **FAB:** 56px, ink fill with a ground-coloured +, bottom right. It's the screen's one primary action.
 
 ### Pills
-- **Month pill:** `night-card`; `label-large` 600.
+- **Month pill:** `night-card`; `label-large` 600. On Finance it opens the month sheet; on a past month it stays paper white with a `night-ground` label until you return to the current month.
 - **Tool pills:** `night-card`, 48px tall, an 18px ink icon and a `label-large` 600 label. Home's Analytics.
 
 ### Fields
@@ -326,7 +326,14 @@ Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `
 Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
 
 ### Top bar (night screens)
-No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance and Fitness, the open one's icon and name in its module colour: azure for Finance, recording red for Fitness; sign out at the bottom). Fitness heads its screen with "**Fitness ▾**", the same title and sheet, and the month pill sits on the right. Inner screens: a back arrow on the left and the month pill in the middle.
+No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance and Fitness, the open one's icon and name in its module colour: azure for Finance, recording red for Fitness; sign out at the bottom). Finance Home puts the month pill ("Oct 2026 ▾") on the right; Fitness heads its screen with "**Fitness ▾**", the same title and sheet, and today's date pill on the right. Inner screens: a back arrow on the left and the pill in the middle.
+
+### Month switcher (finance, shipped Dec 2026)
+One viewed month, shared by Home and Budget; a restart returns to the current month.
+- **Sheet:** the pill opens "Choose a month": newest first, three rows showing and the rest a scroll away, back to the first month with a budget or an entry, never ahead. The current month says "This month". The viewed row is filled `night-rule`, bold, with a teal check. The pill's arrow points up while the sheet is open.
+- **Picking:** the tapped row fills and takes the check, with a selection haptic, and the sheet closes after `Motion.picked`. The page slides 32px and fades in over `Motion.monthTurn` once the month has loaded: from the left for an older month, from the right for a newer one. Under reduced motion it only fades.
+- **Past month:** the pill stays paper white. Under the header a `night-card` row says "Past month" with "Back to October ›", which does the same slide and haptic. Copy reads as closed: "Unspent", "16 in September", "unpaid".
+- **Edits:** a past month's budget changes that month only ("September only" on the category sheet). A new entry starts on that month's last day.
 
 ### Finance tabs (shipped Oct 2026)
 A Material navigation bar along the bottom of finance: **Home · Budget · Split** (Analytics joins later). `night-ground` with a 1px `night-rule` line on top; the open tab's icon sits in a `night-rule` pill with a white `label-medium` 700 label, the others soft ink. Each tab keeps its place while another is open; tapping the open tab goes back to its start; system back on Budget or Split goes Home first. New entry, Entry and the steps of a split open full screen over the bar. "Finance ▾" (`ModuleTitle`) heads Home and Split.
@@ -341,11 +348,11 @@ Klarna layout on black, top to bottom: the top bar; "Left to spend" (or "Over bu
 
 ### Budget (shipped Oct 2026)
 It's the Budget tab: the overview has no back button, system back asks about unsaved changes and then goes Home, and a save stays put with an ink snackbar "Budget saved."
-- **Overview:** back, then the month pill with previous and next arrows. It shows the current month and earlier, never future months, and never before the earliest month a budget was saved for (read from the data; with nothing saved, only the current month). A 280px donut of income by group with "Left to assign" (or seal-red "Over-planned"), the amount and "of $income" in the hole. Below, one row per group (Income first): a 12px colour key, the name, "39% of income", the total and a chevron. Footer: a `body-small` note on what saving does, then "Save budget" / "Save 3 changes" (disabled with nothing to save).
-- **Group screen:** the group name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the total in the hole, the category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done". Tapping a row opens a sheet, after Klarna's "Set a budget": the category name centred in `headline-small`; the monthly amount big and centred in `display-total` white with a pencil that puts the cursor in it; "Each month, from October" in `night-note`; then Name and Due day as hairline rows (label left in soft ink, value typed on the right); for expenses only, an **Icon** disclosure row (see below); Save in ink and an outlined "Remove from budget" stacked under it. No close button: swipe it down or tap outside. The pencil hides while the amount is being edited, and entering any field puts the cursor after the last character. The budget and group screens end with the button alone, no note above it.
+- **Overview:** the month pill (see Month switcher), centred. A 280px donut of income by group with "Left to assign" (or seal-red "Over-planned"), the amount and "of $income" in the hole. Below, one row per group (Income first): a 12px colour key, the name, "39% of income", the total and a chevron. Footer: a `body-small` note on what saving does, then "Save budget" / "Save 3 changes" (disabled with nothing to save).
+- **Group screen:** the group name in `headline-large` with Reorder beside it, its share of income, a donut of its categories with the total in the hole, the category rows (due day as the subtitle for bills and debt), and "Add to Bills". The action becomes "Done". Tapping a row opens a sheet, after Klarna's "Set a budget": the category name centred in `headline-small`; the monthly amount big and centred in `display-total` white with a pencil that puts the cursor in it; "Each month, from October" (or "September only" on a past month) in `night-note`; then Name and Due day as hairline rows (label left in soft ink, value typed on the right); for expenses only, an **Icon** disclosure row (see below); Save in ink and an outlined "Remove from budget" stacked under it. No close button: swipe it down or tap outside. The pencil hides while the amount is being edited, and entering any field puts the cursor after the last character. The budget and group screens end with the button alone, no note above it.
 - **Icon (expenses):** a hairline row with only a soft-ink chevron and "Icon", no ripple. Tapping it turns the chevron down and opens the ten everyday icons under it, five to a row in rounded `night-rule` squares (12px corners, soft-ink glyph, at least 48dp). The chosen one fills with the group colour and a white glyph; tapping it again goes back to Other. Income, savings, bills and debt keep their group's icon and don't show the row. Opening and closing take `Motion.disclosure` both ways: the space grows while each row fades and scales up from 95%, the second row `Motion.disclosureStagger` behind the first; under reduced motion only the fade stays. Screen readers hear "Icon, Food" on the row and each icon's name with its selected state. Shipped Oct 2026.
 - **Donut:** 22/240 stroke, a 3px ground gap between slices, slivers drawn as a hairline. Tapping a slice opens its group; the rows do the same for anyone who can't hit a sliver. On a group screen the hole holds only the total (the group name is already the heading). The overview's "of $income" stays on one line and shrinks rather than break inside the amount. One image to screen readers, the hole read after the slices ("Income by group: Savings $200.00, .... Left to assign, $1,500.00, of $2,000.00").
-- **Leaving with unsaved edits** (back or another month) asks "Discard 3 changes?": the one confirmation in the app, because it's the one place work can be lost.
+- **Leaving with unsaved edits** (back, or another month picked from either tab) asks "Discard 3 changes?": the one confirmation in the app, because it's the one place work can be lost.
 
 ### New entry (shipped Oct 2026)
 Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad. The category card is the screen's cobalt card, its Change pill in `light-deep`.

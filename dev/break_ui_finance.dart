@@ -21,7 +21,10 @@ import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import 'finance_fixtures.dart';
 
-final _repository = FixtureFinanceRepository(demoMonth);
+final _repository = FixtureFinanceRepository(demoMonth, firstMonth: _lastYear);
+
+/// How far back the month sheet goes. Past months serve the same data.
+final _lastYear = DateTime(fixtureToday.year - 1, fixtureToday.month);
 
 final _scenarios = <String, void Function()>{
   'Demo': () => _set(demoMonth),
@@ -35,6 +38,15 @@ final _scenarios = <String, void Function()>{
   },
   'Error': () => _repository.failWith =
       "Couldn't reach Supabase. Check your connection and try again.",
+  // Pick a past month from the pill to see any of these as a closed month.
+  'Ten years of months': () {
+    _set(worstMonth);
+    _repository.firstMonth = DateTime(fixtureToday.year - 10);
+  },
+  'One month only': () {
+    _set(freshMonth);
+    _repository.firstMonth = null;
+  },
   'Save fails': () => _repository.saveFailsWith =
       'No connection. Check your internet and try again.',
   // Starts the app over with loads held, so the skeletons show. A refresh
@@ -67,6 +79,7 @@ void _set(FinanceMonth month) {
     ..saveFailsWith = null
     ..plan = null
     ..hold = null
+    ..firstMonth = _lastYear
     ..month = month;
 }
 

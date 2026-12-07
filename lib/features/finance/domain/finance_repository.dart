@@ -8,6 +8,10 @@ abstract interface class FinanceRepository {
   /// Throws [FinanceFailure] with a user-facing message on failure.
   Future<FinanceMonth> loadMonth(DateTime month);
 
+  /// The earliest month with a budget or a transaction; null when there's
+  /// neither. Throws [FinanceFailure] with a user-facing message on failure.
+  Future<DateTime?> firstDataMonth();
+
   /// Logs [amountCents] (always positive) against [categoryId] on the day
   /// of [date]. Throws [FinanceFailure] with a user-facing message on failure.
   Future<void> addTransaction({
@@ -33,7 +37,8 @@ abstract interface class FinanceRepository {
   /// user-facing message on failure.
   Future<BudgetPlan> loadPlan(DateTime month);
 
-  /// Saves [edits] from [month] on; earlier months keep what they had.
+  /// Saves [edits] from [month] on; earlier months keep what they had. A
+  /// past [month] changes on its own: later months keep theirs too.
   /// All or nothing. Throws [FinanceFailure] with a user-facing message on
   /// failure.
   Future<void> savePlan(DateTime month, List<PlanEdit> edits);

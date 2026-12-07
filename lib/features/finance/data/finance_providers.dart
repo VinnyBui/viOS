@@ -7,7 +7,10 @@ import '../domain/finance_repository.dart';
 import 'supabase_finance_repository.dart';
 
 final financeRepositoryProvider = Provider<FinanceRepository>(
-  (ref) => SupabaseFinanceRepository(ref.watch(supabaseClientProvider)),
+  (ref) => SupabaseFinanceRepository(
+    ref.watch(supabaseClientProvider),
+    today: () => ref.read(todayProvider),
+  ),
 );
 
 /// Today, overridable so tests and the dev harness can pin the date.
@@ -22,6 +25,42 @@ final budgetPlanProvider = FutureProvider.autoDispose
     .family<BudgetPlan, DateTime>(
       (ref, month) => ref.watch(financeRepositoryProvider).loadPlan(month),
     );
+
+final thisMonthProvider = Provider<DateTime>((ref) {
+  final today = ref.watch(todayProvider);
+  return DateTime(today.year, today.month);
+});
+
+/// The month Home and Budget show. Starts on this month each time the app
+/// opens.
+final viewedMonthProvider = NotifierProvider<ViewedMonth, DateTime>(
+  ViewedMonth.new,
+);
+
+class ViewedMonth extends Notifier<DateTime> {
+  @override
+  DateTime build() => ref.watch(thisMonthProvider);
+
+  void show(DateTime month) => state = DateTime(month.year, month.month);
+}
+
+/// How far back the month sheet goes; null when nothing is saved yet.
+final firstDataMonthProvider = FutureProvider.autoDispose<DateTime?>(
+  (ref) => ref.watch(financeRepositoryProvider).firstDataMonth(),
+);
+
+/// How many budget edits aren't saved, so a month change from any tab can
+/// ask before dropping them. Lives only while Budget does.
+final budgetChangesProvider = NotifierProvider.autoDispose<BudgetChanges, int>(
+  BudgetChanges.new,
+);
+
+class BudgetChanges extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void report(int count) => state = count;
+}
 
 /// What Home's card row is filtered to; null is "All transactions".
 /// Kept for as long as the app is open.

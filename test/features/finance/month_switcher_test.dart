@@ -1,0 +1,185 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
+import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
+import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
+import 'package:vi_os/features/finance/presentation/month_switcher.dart';
+
+import '../../../dev/finance_fixtures.dart';
+
+// fixtureToday is 24 Oct 2026.
+final _september = FinanceMonth(
+  month: DateTime(2026, 9),
+  categories: demoMonth.categories,
+  transactions: const [],
+);
+
+Future<ProviderContainer> _pump(
+  WidgetTester tester,
+  Widget screen, {
+  DateTime? viewed,
+  Size size = const Size(390, 844),
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final container = ProviderContainer(
+    overrides: [
+      financeRepositoryProvider.overrideWithValue(
+        FixtureFinanceRepository(
+          demoMonth,
+          firstMonth: DateTime(2025, 11),
+          others: {DateTime(2026, 9): _september},
+        ),
+      ),
+      todayProvider.overrideWithValue(fixtureToday),
+    ],
+  );
+  addTearDown(container.dispose);
+  if (viewed != null) {
+    container.read(viewedMonthProvider.notifier).show(viewed);
+  }
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: AppTheme.night(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: screen,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+Color? _pillColor(WidgetTester tester) {
+  final pill = tester.widget<Container>(
+    find
+        .descendant(
+          of: find.byType(MonthPill),
+          matching: find.byType(Container),
+        )
+        .last,
+  );
+  return (pill.decoration! as ShapeDecoration).color;
+}
+
+void main() {
+  testWidgets('Home on a past month reads as closed, with a way back', (
+    tester,
+  ) async {
+    await _pump(tester, const FinanceHomeScreen());
+
+    await tester.tap(find.byType(MonthPill));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('September 2026'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sep 2026'), findsOneWidget);
+    expect(find.text('Past month'), findsOneWidget);
+    expect(find.text('Unspent'), findsOneWidget);
+    expect(find.text('Everything stayed on plan.'), findsOneWidget);
+    expect(find.text('0 in September'), findsOneWidget);
+    expect(find.text('Nothing logged in September.'), findsOneWidget);
+    expect(find.textContaining('to go'), findsNothing);
+
+    await tester.tap(find.text('Back to October'));
+    await tester.pumpAndSettle();
+    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text('Past month'), findsNothing);
+  });
+
+  testWidgets('an entry from a past month is dated its last day', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AddTransactionScreen(),
+      viewed: DateTime(2026, 9),
+    );
+    expect(find.text('Wed 30 Sep'), findsOneWidget);
+    expect(find.textContaining('in September'), findsOneWidget);
+  });
+
+  testWidgets('the sheet and past row fit at 320dp and 200% text', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const FinanceHomeScreen(),
+      viewed: DateTime(2026, 9),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byType(MonthPill));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('September 2026'), findsOneWidget);
+  });
+
+  testWidgets('a pick shows before the sheet closes, and so does going back', (
+    tester,
+  ) async {
+    var ticks = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') ticks++;
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final container = await _pump(tester, const FinanceHomeScreen());
+
+    await tester.tap(find.byType(MonthPill));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('September 2026'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Choose a month'), findsOneWidget);
+    expect(container.read(viewedMonthProvider), DateTime(2026, 10));
+    expect(ticks, 1);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a month'), findsNothing);
+    expect(container.read(viewedMonthProvider), DateTime(2026, 9));
+
+    expect(_pillColor(tester), AppColors.ink);
+
+    await tester.tap(find.text('Back to October'));
+    await tester.pumpAndSettle();
+    expect(_pillColor(tester), NightColors.card);
+    expect(ticks, 2);
+  });
+
+  testWidgets('a sheet dismissed mid-pick changes nothing', (tester) async {
+    final container = await _pump(tester, const FinanceHomeScreen());
+    await tester.tap(find.byType(MonthPill));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('September 2026'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(container.read(viewedMonthProvider), DateTime(2026, 10));
+    expect(find.byType(FinanceHomeScreen), findsOneWidget);
+  });
+}

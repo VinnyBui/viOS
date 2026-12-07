@@ -7,6 +7,7 @@ import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/budget_screen.dart';
 import 'package:vi_os/features/finance/presentation/category_style.dart';
+import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 
 import '../../../dev/finance_fixtures.dart';
 
@@ -28,7 +29,6 @@ PlanCategory _c(
 /// The owner's sheet: $2,000 in, $1,995.26 planned.
 final _sheet = BudgetPlan(
   month: DateTime(2026, 10),
-  firstMonth: DateTime(2026, 10),
   categories: [
     _c('pay', BudgetGroup.income, 'Paychecks', 200000),
     _c('ot', BudgetGroup.income, 'OT', 0),
@@ -47,6 +47,14 @@ final _sheet = BudgetPlan(
   ],
 );
 
+/// Opens the sheet from the pill and picks [name].
+Future<void> _pickMonth(WidgetTester tester, String name) async {
+  await tester.tap(find.byType(MonthPill));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+}
+
 Future<FixtureFinanceRepository> _pump(
   WidgetTester tester,
   BudgetPlan plan, {
@@ -54,6 +62,7 @@ Future<FixtureFinanceRepository> _pump(
   double textScale = 1,
   String? failWith,
   DateTime? today,
+  DateTime? firstMonth,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -63,6 +72,7 @@ Future<FixtureFinanceRepository> _pump(
     emptyMonth,
     plan: plan,
     failWith: failWith,
+    firstMonth: firstMonth,
   );
   await tester.pumpWidget(
     ProviderScope(
@@ -98,9 +108,6 @@ Future<FixtureFinanceRepository> _pump(
   return repository;
 }
 
-IconButton _arrow(WidgetTester tester, IconData icon) =>
-    tester.widget<IconButton>(find.widgetWithIcon(IconButton, icon));
-
 Future<void> _tapRow(WidgetTester tester, String name) async {
   await tester.ensureVisible(find.text(name).last);
   await tester.tap(find.text(name).last);
@@ -129,7 +136,7 @@ void main() {
   testWidgets('overview: left to assign and each group', (tester) async {
     await _pump(tester, _sheet);
 
-    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.text('Oct 2026'), findsOneWidget);
     expect(find.text('Left to assign'), findsOneWidget);
     expect(find.text(r'$4.74'), findsOneWidget);
     expect(find.text(r'of $2,000.00'), findsOneWidget);
@@ -352,7 +359,12 @@ void main() {
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {
-    await _pump(tester, _sheet, today: DateTime(2027, 1, 10));
+    await _pump(
+      tester,
+      _sheet,
+      today: DateTime(2027, 1, 10),
+      firstMonth: DateTime(2026, 10),
+    );
 
     await _tapRow(tester, 'Savings');
     await _tapRow(tester, 'Roth IRA');
@@ -375,11 +387,10 @@ void main() {
     expect(find.text('Save 1 change'), findsOneWidget);
 
     // Changing month asks too.
-    await tester.tap(find.byTooltip('Previous month'));
-    await tester.pumpAndSettle();
+    await _pickMonth(tester, 'December 2026');
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
-    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Dec 2026'), findsOneWidget);
     expect(find.text('Save budget'), findsOneWidget);
   });
 
@@ -408,8 +419,6 @@ void main() {
     await _pump(tester, BudgetPlan(month: DateTime(2026, 10), categories: []));
 
     expect(find.text('Add income to start'), findsOneWidget);
-    // Nothing saved yet, so there's no earlier month to go back to.
-    expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
     expect(find.text(r'$0.00'), findsWidgets);
     expect(find.text('Nothing yet'), findsNWidgets(5));
 
@@ -417,28 +426,45 @@ void main() {
     expect(find.text('Nothing in Income yet.'), findsOneWidget);
   });
 
-  testWidgets('in the first budget month there is nowhere else to go', (
+  testWidgets('the month sheet goes back to the first month, never ahead', (
     tester,
   ) async {
-    await _pump(tester, _sheet);
-    expect(find.text('October 2026'), findsOneWidget);
-    expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
-    expect(_arrow(tester, Icons.chevron_right).onPressed, isNull);
+    await _pump(
+      tester,
+      _sheet,
+      today: DateTime(2027, 1, 10),
+      firstMonth: DateTime(2026, 8),
+    );
+    expect(find.text('Jan 2027'), findsOneWidget);
+    expect(find.text('Past month'), findsNothing);
+
+    await tester.tap(find.text('Jan 2027'));
+    await tester.pumpAndSettle();
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.text('February 2027'), findsNothing);
+    // Three showing; the rest are a scroll away.
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('October 2026').hitTestable(), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('August 2026'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aug 2026'), findsOneWidget);
+    expect(find.text('Past month'), findsOneWidget);
+    await tester.tap(find.text('Back to January'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jan 2027'), findsOneWidget);
   });
 
-  testWidgets('this month and earlier, never the future', (tester) async {
-    await _pump(tester, _sheet, today: DateTime(2027, 1, 10));
-    expect(find.text('January 2027'), findsOneWidget);
-    expect(_arrow(tester, Icons.chevron_right).onPressed, isNull);
-
-    for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('Previous month'));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('October 2026'), findsOneWidget);
-    // The first budget month is as far back as it goes.
-    expect(_arrow(tester, Icons.chevron_left).onPressed, isNull);
-    expect(_arrow(tester, Icons.chevron_right).onPressed, isNotNull);
+  testWidgets("a past month's category sheet says it changes that month", (
+    tester,
+  ) async {
+    await _pump(tester, _sheet, firstMonth: DateTime(2026, 8));
+    await _pickMonth(tester, 'September 2026');
+    await _tapRow(tester, 'Savings');
+    await _tapRow(tester, 'Roth IRA');
+    expect(find.text('September only'), findsOneWidget);
   });
 
   testWidgets('load error offers a retry', (tester) async {

@@ -68,6 +68,35 @@ Future<String> _failureOf(Future<void> Function() call) async {
 }
 
 void main() {
+  group('firstDataMonth', () {
+    Future<DateTime?> first(List<Object> budgets, List<Object> entries) =>
+        _repo(
+          (request) async => _json(
+            request.url.pathSegments.last == 'category_budgets'
+                ? budgets
+                : entries,
+          ),
+        ).firstDataMonth();
+
+    test('is the earlier of the first budget and the first entry', () async {
+      expect(
+        await first(
+          [
+            {'effective_month': '2026-03-01'},
+          ],
+          [
+            {'occurred_on': '2025-11-17'},
+          ],
+        ),
+        DateTime(2025, 11),
+      );
+    });
+
+    test('is null with nothing saved', () async {
+      expect(await first([], []), isNull);
+    });
+  });
+
   group('loadMonth', () {
     late FinanceMonth month;
     final requests = <Uri>[];
@@ -359,10 +388,6 @@ void main() {
       expect(plan.month, DateTime(2026, 10));
     });
 
-    test('knows the earliest month any budget was saved for', () {
-      expect(plan.firstMonth, DateTime(2026, 1));
-    });
-
     test('leaves out a category removed from this month on', () {
       expect(plan.categories.map((c) => c.id), ['apple', 'car', 'back']);
     });
@@ -417,6 +442,7 @@ void main() {
     ]);
     expect(url.path, '/rest/v1/rpc/save_plan');
     expect(body['p_month'], '2026-11-01');
+    expect(body['p_today'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
     expect(body['p_items'], [
       {
         'id': 'car',

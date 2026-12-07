@@ -14,6 +14,14 @@ abstract final class Motion {
   static const open = Duration(milliseconds: 160);
   static const medium = Duration(milliseconds: 250);
   static const shake = Duration(milliseconds: 280);
+
+  /// How long a picked row stays on show before its sheet closes: long enough
+  /// to see which one took.
+  static const picked = Duration(milliseconds: 220);
+
+  /// A new month arriving: the page sliding in and the month pill lighting up.
+  /// Slower than UI usually gets, by the owner's choice.
+  static const monthTurn = Duration(milliseconds: 450);
   static const enter = Duration(milliseconds: 300);
   static const stagger = Duration(milliseconds: 50);
 

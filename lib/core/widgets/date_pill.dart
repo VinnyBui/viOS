@@ -45,17 +45,21 @@ class DatePill extends StatelessWidget {
   }
 }
 
-/// A module's title on the left and today's date on the right, always on
-/// one row. If the date is tight it wraps inside its pill rather than
-/// dropping below the title; at very large text it stacks instead.
+/// A module's title on the left and today's date (or the module's own
+/// [pill]) on the right, always on one row. If the pill is tight its text
+/// wraps inside it rather than dropping below the title; at very large text
+/// it stacks instead.
 class DateHeader extends StatelessWidget {
-  const DateHeader({super.key, required this.title, required this.date});
+  const DateHeader({super.key, required this.title, this.date, this.pill})
+    : assert((date == null) != (pill == null));
 
   final Widget title;
-  final DateTime date;
+  final DateTime? date;
+  final Widget? pill;
 
   @override
   Widget build(BuildContext context) {
+    final trailing = pill ?? DatePill(date: date!);
     // Only at very large text is there no room for both on one row.
     if (MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3) {
       return Wrap(
@@ -63,10 +67,7 @@ class DateHeader extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
         runSpacing: 4,
-        children: [
-          title,
-          DatePill(date: date),
-        ],
+        children: [title, trailing],
       );
     }
     return Row(
@@ -74,10 +75,7 @@ class DateHeader extends StatelessWidget {
         title,
         const SizedBox(width: 8),
         Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: DatePill(date: date),
-          ),
+          child: Align(alignment: Alignment.centerRight, child: trailing),
         ),
       ],
     );
