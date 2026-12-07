@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/data/supabase_auth_repository.dart';
+import '../../features/finance/data/finance_providers.dart';
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
 
@@ -127,6 +128,8 @@ class ModuleTitle extends ConsumerWidget {
                     // session clears.
                     onPressed: () {
                       Navigator.of(context).pop();
+                      // The next account starts on this month.
+                      ref.invalidate(viewedMonthProvider);
                       ref.read(authRepositoryProvider).signOut();
                     },
                   ),

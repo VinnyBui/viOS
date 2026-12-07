@@ -9,7 +9,9 @@ import 'supabase_finance_repository.dart';
 final financeRepositoryProvider = Provider<FinanceRepository>(
   (ref) => SupabaseFinanceRepository(
     ref.watch(supabaseClientProvider),
-    today: () => ref.read(todayProvider),
+    // Read at each save, so an app left open over a month end still knows
+    // which months have started.
+    today: DateTime.now,
   ),
 );
 
@@ -49,17 +51,20 @@ final firstDataMonthProvider = FutureProvider.autoDispose<DateTime?>(
   (ref) => ref.watch(financeRepositoryProvider).firstDataMonth(),
 );
 
-/// How many budget edits aren't saved, so a month change from any tab can
-/// ask before dropping them. Lives only while Budget does.
-final budgetChangesProvider = NotifierProvider.autoDispose<BudgetChanges, int>(
-  BudgetChanges.new,
-);
+/// Budget's unsaved edits, and whether they're being saved, so a month change
+/// from any tab can ask before dropping them or wait. Lives only while Budget
+/// does.
+final budgetChangesProvider =
+    NotifierProvider.autoDispose<BudgetChanges, ({int count, bool saving})>(
+      BudgetChanges.new,
+    );
 
-class BudgetChanges extends Notifier<int> {
+class BudgetChanges extends Notifier<({int count, bool saving})> {
   @override
-  int build() => 0;
+  ({int count, bool saving}) build() => (count: 0, saving: false);
 
-  void report(int count) => state = count;
+  void report(int count, {required bool saving}) =>
+      state = (count: count, saving: saving);
 }
 
 /// What Home's card row is filtered to; null is "All transactions".

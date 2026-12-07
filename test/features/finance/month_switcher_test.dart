@@ -24,6 +24,7 @@ Future<ProviderContainer> _pump(
   DateTime? viewed,
   Size size = const Size(390, 844),
   double textScale = 1,
+  FinanceMonth? september,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -35,7 +36,7 @@ Future<ProviderContainer> _pump(
         FixtureFinanceRepository(
           demoMonth,
           firstMonth: DateTime(2025, 11),
-          others: {DateTime(2026, 9): _september},
+          others: {DateTime(2026, 9): september ?? _september},
         ),
       ),
       todayProvider.overrideWithValue(fixtureToday),
@@ -110,6 +111,53 @@ void main() {
     );
     expect(find.text('Wed 30 Sep'), findsOneWidget);
     expect(find.textContaining('in September'), findsOneWidget);
+  });
+
+  testWidgets("a day in a month without the category won't save", (
+    tester,
+  ) async {
+    final newer = demoMonth.expenses.first;
+    await _pump(
+      tester,
+      AddTransactionScreen(initialCategoryId: newer.id),
+      september: FinanceMonth(
+        month: DateTime(2026, 9),
+        categories: [
+          for (final c in demoMonth.categories)
+            if (c.id != newer.id) c,
+        ],
+        transactions: const [],
+      ),
+    );
+    await tester.tap(find.text('5'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^Date, ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15'));
+    await tester.pumpAndSettle();
+    if (find.text('OK').evaluate().isNotEmpty) {
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    expect(
+      find.text("${newer.name} isn't in September's budget. Pick another."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an entry for a month over two years old can change its day', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AddTransactionScreen(),
+      viewed: DateTime(2023, 5),
+    );
+    await tester.tap(find.bySemanticsLabel(RegExp('^Date, ')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the sheet and past row fit at 320dp and 200% text', (

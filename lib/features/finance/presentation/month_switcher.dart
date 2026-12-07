@@ -55,9 +55,21 @@ Future<void> showMonth(
   DateTime month,
 ) async {
   if (month == ref.read(viewedMonthProvider)) return;
-  final unsaved = ref.exists(budgetChangesProvider)
+  final budget = ref.exists(budgetChangesProvider)
       ? ref.read(budgetChangesProvider)
-      : 0;
+      : null;
+  // A save on its way can't be discarded, so the month stays until it lands.
+  if (budget != null && budget.saving) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Still saving the budget. Try again in a moment.'),
+        ),
+      );
+    return;
+  }
+  final unsaved = budget?.count ?? 0;
   if (unsaved > 0 && !await confirmDiscard(context, unsaved)) return;
   if (!context.mounted) return;
   ref.read(viewedMonthProvider.notifier).show(month);
