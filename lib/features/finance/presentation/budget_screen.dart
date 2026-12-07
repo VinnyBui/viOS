@@ -1459,6 +1459,19 @@ class _CategorySheetState extends State<_CategorySheet> {
                 () => _icon = icon == _icon ? defaultIcon(widget.group) : icon,
               ),
             ),
+          // Unlike the amount, the name and icon live on the category itself,
+          // so renaming one also renames it in every past month.
+          if (c != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              widget.group == BudgetGroup.expenses
+                  ? 'Name and icon change in every month.'
+                  : 'The name changes in every month.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: NightColors.note,
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           FilledButton(
             onPressed: _done,

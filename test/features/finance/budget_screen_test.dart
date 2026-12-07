@@ -465,6 +465,8 @@ void main() {
     await _tapRow(tester, 'Savings');
     await _tapRow(tester, 'Roth IRA');
     expect(find.text('September only'), findsOneWidget);
+    // The name isn't per month, so the sheet says so.
+    expect(find.text('The name changes in every month.'), findsOneWidget);
   });
 
   testWidgets('load error offers a retry', (tester) async {
