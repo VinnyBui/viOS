@@ -59,6 +59,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   String? _categoryId;
   late DateTime _date;
 
+  /// The picked category's name, to say so if another month doesn't have it.
+  String? _categoryName;
+
   /// The categories last shown, kept while another month's load.
   FinanceMonth? _shown;
   late var _note = widget.prefill?.note.trim() ?? '';
@@ -130,11 +133,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   Future<void> _pickDay() async {
     final today = _today;
+    // Whatever is on screen now counts as picked, so a day in another month
+    // can't quietly swap it.
+    if (_shown case final shown?) {
+      if (_categoryId == null || shown.category(_categoryId!) != null) {
+        final c = _category(shown);
+        _categoryId = c?.id;
+        _categoryName = c?.name;
+      }
+    }
+    // Never later than the day shown, however old the month being added to.
+    final limit = DateTime(today.year - 2, today.month, today.day);
+    final month = DateTime(_date.year, _date.month);
     final picked = await showDialog<DateTime>(
       context: context,
       builder: (_) => DayDialog(
         initial: _date,
-        first: DateTime(today.year - 2, today.month, today.day),
+        first: month.isBefore(limit) ? month : limit,
         last: today,
       ),
     );
@@ -235,12 +250,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       wanted = thisMonth;
       data = ref.watch(financeMonthProvider(wanted));
     }
-    // Keep showing the last good month while a save or a new day loads.
+    // Keep showing the last good month while a save or a new day loads, but
+    // never save against it.
     final month = _shown = data.value ?? _shown;
     final category = month == null ? null : _category(month);
+    final loaded = data.value != null;
+    final missing =
+        loaded &&
+        _categoryId != null &&
+        data.value!.category(_categoryId!) == null;
+    final failed = !loaded && data.hasError && !data.isLoading;
 
     final Widget body;
-    if (month == null) {
+    if (month == null || failed) {
       body = switch (data) {
         // A retry shows the skeleton, so the tap visibly did something.
         AsyncValue(:final error?, isLoading: false) => _LoadError(
@@ -275,13 +297,21 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         onTogglePicker: () => setState(() => _picking = !_picking),
         onPick: (c) => setState(() {
           _categoryId = c.id;
+          _categoryName = c.name;
           _picking = false;
         }),
         onKey: _press,
         onBackspace: _backspace,
-        status: _status,
+        status: missing
+            ? (
+                text:
+                    "${_categoryName ?? 'That category'} isn't in "
+                    "${monthLong(wanted)}'s budget. Pick another.",
+                error: true,
+              )
+            : _status,
         saving: _saving,
-        onSave: _amount.cents == 0
+        onSave: _amount.cents == 0 || !loaded || missing
             ? null
             : (another) => _save(category, another: another),
       );

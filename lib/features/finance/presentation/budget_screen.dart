@@ -58,8 +58,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     _reportChanges();
   }
 
-  void _reportChanges() =>
-      ref.read(budgetChangesProvider.notifier).report(_changes);
+  void _reportChanges() => ref
+      .read(budgetChangesProvider.notifier)
+      .report(_changes, saving: _saving);
 
   Future<bool> _discardOk() async {
     final n = _changes;
@@ -91,6 +92,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       _saving = true;
       _saveError = null;
     });
+    _reportChanges();
     try {
       await ref
           .read(financeRepositoryProvider)
@@ -103,6 +105,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             ? e.message
             : "Couldn't save the budget. Try again.";
       });
+      _reportChanges();
       return;
     }
     if (!mounted) return;
