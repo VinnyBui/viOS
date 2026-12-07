@@ -48,7 +48,7 @@ void main() {
   ) async {
     await _pump(tester, demoMonth);
 
-    expect(find.text('Oct 24th, 2026'), findsOneWidget);
+    expect(find.text('Oct 2026'), findsOneWidget);
     expect(find.text('Left to spend'), findsOneWidget);
     expect(find.text(r'$192.54'), findsOneWidget);
     expect(

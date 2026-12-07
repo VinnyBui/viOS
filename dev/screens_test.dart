@@ -16,6 +16,8 @@ import 'package:vi_os/app.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/split/data/split_group_providers.dart';
 import 'package:vi_os/features/split/data/supabase_receipt_scanner.dart';
@@ -195,6 +197,17 @@ List<SplitGroup> _groups() => [
   ),
 ];
 
+/// Last month, for the past-month screens: the same plan and entries, dated
+/// September.
+final _september = FinanceMonth(
+  month: DateTime(2026, 9),
+  categories: demoMonth.categories,
+  transactions: [
+    for (final t in demoMonth.transactions)
+      t.copyWith(date: DateTime(2026, 9, t.date.day)),
+  ],
+);
+
 Future<void> _app(
   WidgetTester tester, {
   bool signedIn = true,
@@ -203,7 +216,11 @@ Future<void> _app(
     FakeAuthRepository(signedIn: signedIn),
   ),
   financeRepositoryProvider.overrideWithValue(
-    FixtureFinanceRepository(demoMonth),
+    FixtureFinanceRepository(
+      demoMonth,
+      firstMonth: DateTime(2026, 7),
+      others: {DateTime(2026, 9): _september},
+    ),
   ),
   todayProvider.overrideWithValue(fixtureToday),
   splitGroupRepositoryProvider.overrideWithValue(
@@ -242,7 +259,29 @@ void main() {
       2: find.byTooltip('Add transaction'),
       4: find.byTooltip('Budget'),
       5: find.byTooltip('Split'),
+      6: find.byType(MonthPill),
     });
+
+    await _tap(tester, find.byType(MonthPill));
+    await _shot(tester, 'month_sheet', {1: find.text('September 2026')});
+    await _tap(tester, find.text('September 2026'));
+    await _shot(tester, 'home_past', {
+      1: find.text('Back to October'),
+      2: find.byTooltip('Add transaction'),
+      3: find.byTooltip('Budget'),
+    });
+    await _tap(tester, find.byTooltip('Add transaction'));
+    await _shot(tester, 'new_entry_past');
+    await _back(tester);
+    await _tap(tester, find.byTooltip('Budget'));
+    await _shot(tester, 'budget_past', {1: find.text('Bills')});
+    await _tap(tester, find.text('Bills'));
+    await _tap(tester, find.text('Car Payment'));
+    await _shot(tester, 'category_sheet_past');
+    await _back(tester);
+    await _back(tester);
+    await _tap(tester, find.text('Back to October'));
+    await _tap(tester, find.byTooltip('Home'));
 
     await _tap(tester, find.byTooltip('Add transaction'));
     await _shot(tester, 'new_entry');

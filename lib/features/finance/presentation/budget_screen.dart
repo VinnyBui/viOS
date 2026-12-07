@@ -17,6 +17,7 @@ import '../domain/money.dart';
 import 'add_transaction_screen.dart' show groupName;
 import 'amount_input.dart';
 import 'category_style.dart';
+import 'month_switcher.dart';
 
 /// Sets up the monthly plan: what comes in, and the job each dollar has.
 ///
@@ -31,11 +32,6 @@ class BudgetScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetScreenState extends ConsumerState<BudgetScreen> {
-  /// The month shown. It starts on the current month and can go back to the
-  /// first month with a budget, never forward past the current one.
-  late DateTime _month;
-  late final DateTime _thisMonth;
-
   /// The plan as loaded, and the owner's edits on top of it.
   BudgetPlan? _saved, _draft;
 
@@ -44,13 +40,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   bool _reordering = false;
   bool _saving = false;
   String? _saveError;
-
-  @override
-  void initState() {
-    super.initState();
-    final today = ref.read(todayProvider);
-    _month = _thisMonth = DateTime(today.year, today.month);
-  }
 
   int get _changes => switch ((_saved, _draft)) {
     (final saved?, final draft?) => planEdits(saved, draft).length,
@@ -62,34 +51,20 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     setState(() {
       _draft = BudgetPlan(
         month: draft.month,
-        firstMonth: draft.firstMonth,
         categories: change(draft.categories),
       );
       _saveError = null;
     });
+    _reportChanges();
   }
+
+  void _reportChanges() =>
+      ref.read(budgetChangesProvider.notifier).report(_changes);
 
   Future<bool> _discardOk() async {
     final n = _changes;
     if (n == 0) return true;
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Discard ${_count(n, 'change')}?'),
-        content: const Text("They haven't been saved."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-    return discard ?? false;
+    return confirmDiscard(context, n);
   }
 
   Future<void> _back() async {
@@ -99,21 +74,12 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     // Nothing left to keep, so the guard no longer applies. Budget is a
     // tab, so back from the overview goes Home.
     setState(() => _draft = _saved);
+    _reportChanges();
     if (GoRouter.maybeOf(context) case final router?) {
       router.go(Routes.finance);
     } else {
       Navigator.of(context).maybePop();
     }
-  }
-
-  Future<void> _changeMonth(int delta) async {
-    if (_saving || !await _discardOk() || !mounted) return;
-    setState(() {
-      _month = DateTime(_month.year, _month.month + delta);
-      _saved = _draft = null;
-      _reordering = false;
-      _saveError = null;
-    });
   }
 
   Future<void> _save() async {
@@ -126,7 +92,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       _saveError = null;
     });
     try {
-      await ref.read(financeRepositoryProvider).savePlan(_month, edits);
+      await ref
+          .read(financeRepositoryProvider)
+          .savePlan(ref.read(viewedMonthProvider), edits);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -145,6 +113,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       _saving = false;
       _draft = _saved = null;
     });
+    _reportChanges();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Budget saved.')));
@@ -160,7 +129,10 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       builder: (_) => _CategorySheet(
         group: group,
         category: category,
-        month: _month,
+        month: ref.read(viewedMonthProvider),
+        past: ref
+            .read(viewedMonthProvider)
+            .isBefore(ref.read(thisMonthProvider)),
         others: [
           for (final c in _draft!.inGroup(group))
             if (!identical(c, category)) c.name,
@@ -211,7 +183,19 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(budgetPlanProvider(_month));
+    final month = ref.watch(viewedMonthProvider);
+    // Another month, picked here or on Home, starts a fresh draft.
+    ref.listen(viewedMonthProvider, (_, _) {
+      setState(() {
+        _saved = _draft = null;
+        _reordering = false;
+        _saveError = null;
+      });
+      _reportChanges();
+    });
+    // Keeps the count alive for as long as this screen is.
+    ref.watch(budgetChangesProvider);
+    final data = ref.watch(budgetPlanProvider(month));
     // A fresh load (another month, or after saving) starts a new draft.
     if (data.value case final loaded? when !identical(loaded, _saved)) {
       _saved = _draft = loaded;
@@ -235,69 +219,68 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _TopBar(
-                      month: _month,
                       // The overview is a tab, so only a group has a back.
                       onBack: group == null ? null : _back,
-                      onMonth: _saving ? null : _changeMonth,
-                      canGoBack: switch (draft?.firstMonth) {
-                        final first? => _month.isAfter(first),
-                        null => false,
-                      },
-                      canGoForward: _month.isBefore(_thisMonth),
+                      enabled: !_saving,
                     ),
+                    PastMonthRow(enabled: !_saving),
                     Expanded(
-                      child: AnimatedSwitcher(
-                        duration: Motion.fast,
-                        // The skeleton clears faster than the plan fades in.
-                        reverseDuration: Motion.exit,
-                        switchInCurve: Motion.easeOut,
-                        child: switch (data) {
-                          _ when draft != null => SingleChildScrollView(
-                            key: const ValueKey('plan'),
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                            child: _Switch(
-                              child: group == null
-                                  ? _Overview(
-                                      key: const ValueKey('overview'),
-                                      plan: draft,
-                                      onGroup: (g) =>
-                                          setState(() => _group = g),
-                                    )
-                                  : _GroupView(
-                                      key: ValueKey(group),
-                                      plan: draft,
-                                      group: group,
-                                      reordering: _reordering,
-                                      onToggleReorder: () => setState(
-                                        () => _reordering = !_reordering,
+                      child: MonthTurn(
+                        month: month,
+                        ready: draft != null || data.hasError,
+                        child: AnimatedSwitcher(
+                          duration: Motion.fast,
+                          // The skeleton clears faster than the plan fades in.
+                          reverseDuration: Motion.exit,
+                          switchInCurve: Motion.easeOut,
+                          child: switch (data) {
+                            _ when draft != null => SingleChildScrollView(
+                              key: const ValueKey('plan'),
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                              child: _Switch(
+                                child: group == null
+                                    ? _Overview(
+                                        key: const ValueKey('overview'),
+                                        plan: draft,
+                                        onGroup: (g) =>
+                                            setState(() => _group = g),
+                                      )
+                                    : _GroupView(
+                                        key: ValueKey(group),
+                                        plan: draft,
+                                        group: group,
+                                        reordering: _reordering,
+                                        onToggleReorder: () => setState(
+                                          () => _reordering = !_reordering,
+                                        ),
+                                        onOpen: (c) => _openCategory(group, c),
+                                        onReorder: (from, to) =>
+                                            _reorder(group, from, to),
                                       ),
-                                      onOpen: (c) => _openCategory(group, c),
-                                      onReorder: (from, to) =>
-                                          _reorder(group, from, to),
-                                    ),
+                              ),
                             ),
-                          ),
-                          // A retry shows the skeleton, so the tap visibly
-                          // did something.
-                          AsyncValue(:final error?, isLoading: false) =>
-                            _LoadError(
-                              key: const ValueKey('error'),
-                              message: error is FinanceFailure
-                                  ? error.message
-                                  : "Couldn't load the budget. Try again.",
-                              onRetry: () =>
-                                  ref.invalidate(budgetPlanProvider(_month)),
+                            // A retry shows the skeleton, so the tap visibly
+                            // did something.
+                            AsyncValue(:final error?, isLoading: false) =>
+                              _LoadError(
+                                key: const ValueKey('error'),
+                                message: error is FinanceFailure
+                                    ? error.message
+                                    : "Couldn't load the budget. Try again.",
+                                onRetry: () =>
+                                    ref.invalidate(budgetPlanProvider(month)),
+                              ),
+                            _ => SingleChildScrollView(
+                              key: const ValueKey('loading'),
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                              child: _OverviewSkeleton(
+                                onRetry: () =>
+                                    ref.invalidate(budgetPlanProvider(month)),
+                              ),
                             ),
-                          _ => SingleChildScrollView(
-                            key: const ValueKey('loading'),
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                            child: _OverviewSkeleton(
-                              onRetry: () =>
-                                  ref.invalidate(budgetPlanProvider(_month)),
-                            ),
-                          ),
-                        },
+                          },
+                        ),
                       ),
                     ),
                     if (draft != null)
@@ -326,34 +309,18 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   }
 }
 
-/// Back from a group, and the month the plan applies from.
+/// Back from a group, and the month being planned.
 class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.month,
-    required this.onBack,
-    required this.onMonth,
-    required this.canGoBack,
-    required this.canGoForward,
-  });
-
-  final DateTime month;
+  const _TopBar({required this.onBack, required this.enabled});
 
   /// Back to the overview, from a group; null on the overview.
   final VoidCallback? onBack;
 
-  /// Moves the month by -1 or +1; null while saving.
-  final ValueChanged<int>? onMonth;
-
-  /// False on the first month the budget can have.
-  final bool canGoBack;
-
-  /// False on the current month: future months aren't planned here.
-  final bool canGoForward;
+  /// False while saving.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final move = onMonth;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Row(
@@ -368,44 +335,7 @@ class _TopBar extends StatelessWidget {
           else
             const SizedBox(width: 48),
           Expanded(
-            child: Center(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: NightColors.card,
-                  borderRadius: BorderRadius.circular(9999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous month',
-                      color: AppColors.ink,
-                      icon: const Icon(Icons.chevron_left),
-                      onPressed: move == null || !canGoBack
-                          ? null
-                          : () => move(-1),
-                    ),
-                    Flexible(
-                      child: Text(
-                        monthName(month),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Next month',
-                      color: AppColors.ink,
-                      icon: const Icon(Icons.chevron_right),
-                      onPressed: move == null || !canGoForward
-                          ? null
-                          : () => move(1),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: Center(child: MonthPill(enabled: enabled)),
           ),
           // Balances the back button so the pill sits centred.
           const SizedBox(width: 48),
@@ -1269,12 +1199,14 @@ class _CategorySheet extends StatefulWidget {
     required this.group,
     required this.category,
     required this.month,
+    required this.past,
     required this.others,
   });
 
   final BudgetGroup group;
   final PlanCategory? category;
   final DateTime month;
+  final bool past;
 
   /// The names already in this group, so a second one can't be added.
   final List<String> others;
@@ -1469,7 +1401,9 @@ class _CategorySheetState extends State<_CategorySheet> {
             ),
           ),
           Text(
-            'Each month, from ${monthName(widget.month)}',
+            widget.past
+                ? '${monthLong(widget.month)} only'
+                : 'Each month, from ${monthName(widget.month)}',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: NightColors.note,
@@ -1882,15 +1816,6 @@ String ordinal(int n) {
         };
   return '$n$suffix';
 }
-
-const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-  'August', 'September', 'October', 'November', 'December',
-];
-
-/// "October 2026".
-String monthName(DateTime month) =>
-    '${_monthNames[month.month - 1]} ${month.year}';
 
 String _count(int n, String one, [String? many]) =>
     '$n ${n == 1 ? one : many ?? '${one}s'}';

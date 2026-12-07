@@ -18,6 +18,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
+import 'month_switcher.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
@@ -122,7 +123,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
-    final month = DateTime(today.year, today.month);
+    final month = ref.watch(viewedMonthProvider);
     final data = ref.watch(financeMonthProvider(month));
     // A filter on a category or group that's no longer in the plan reads
     // as "All".
@@ -157,46 +158,54 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TopBar(today: today),
-                AnimatedSwitcher(
-                  duration: Motion.fast,
-                  // The skeleton clears faster than the month fades
-                  // in, so blocks never sit over the real text.
-                  reverseDuration: Motion.exit,
-                  switchInCurve: Motion.easeOut,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [...previous, ?current],
-                  ),
-                  child: switch (data) {
-                    AsyncValue(:final value?) => HomeSettle(
-                      key: const ValueKey('month'),
-                      child: _MonthBody(
-                        month: value.without(_hidden),
-                        today: today,
-                        filter: filter,
-                        onFilter: ref.read(homeFilterProvider.notifier).choose,
-                        onAnalytics: () => _comingSoon('Analytics'),
-                        onOpen: _open,
-                        onDelete: _delete,
+                const _TopBar(),
+                const PastMonthRow(),
+                MonthTurn(
+                  month: month,
+                  ready: data.hasValue || data.hasError,
+                  child: AnimatedSwitcher(
+                    duration: Motion.fast,
+                    // The skeleton clears faster than the month fades
+                    // in, so blocks never sit over the real text.
+                    reverseDuration: Motion.exit,
+                    switchInCurve: Motion.easeOut,
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previous, ?current],
+                    ),
+                    child: switch (data) {
+                      AsyncValue(:final value?) => HomeSettle(
+                        key: const ValueKey('month'),
+                        child: _MonthBody(
+                          month: value.without(_hidden),
+                          viewed: month,
+                          today: today,
+                          filter: filter,
+                          onFilter: ref
+                              .read(homeFilterProvider.notifier)
+                              .choose,
+                          onAnalytics: () => _comingSoon('Analytics'),
+                          onOpen: _open,
+                          onDelete: _delete,
+                        ),
                       ),
-                    ),
-                    // A retry shows the skeleton, so the tap visibly
-                    // did something.
-                    AsyncValue(:final error?, isLoading: false) => _ErrorBody(
-                      key: const ValueKey('error'),
-                      message: error is FinanceFailure
-                          ? error.message
-                          : "Couldn't load this month. Try again.",
-                      onRetry: () =>
-                          ref.invalidate(financeMonthProvider(month)),
-                    ),
-                    _ => _LoadingBody(
-                      key: const ValueKey('loading'),
-                      onRetry: () =>
-                          ref.invalidate(financeMonthProvider(month)),
-                    ),
-                  },
+                      // A retry shows the skeleton, so the tap visibly
+                      // did something.
+                      AsyncValue(:final error?, isLoading: false) => _ErrorBody(
+                        key: const ValueKey('error'),
+                        message: error is FinanceFailure
+                            ? error.message
+                            : "Couldn't load this month. Try again.",
+                        onRetry: () =>
+                            ref.invalidate(financeMonthProvider(month)),
+                      ),
+                      _ => _LoadingBody(
+                        key: const ValueKey('loading'),
+                        onRetry: () =>
+                            ref.invalidate(financeMonthProvider(month)),
+                      ),
+                    },
+                  ),
                 ),
                 // Clears the floating add button.
                 const SizedBox(height: 96),
@@ -273,22 +282,15 @@ class _ToolPill extends StatelessWidget {
   }
 }
 
-/// The module and today's date.
+/// The module and the month being viewed.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.today});
-
-  final DateTime today;
-
-  static const _months = [
-    'January', 'February', 'March', 'April', 'May', 'June', 'July', //
-    'August', 'September', 'October', 'November', 'December',
-  ];
+  const _TopBar();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 24, 0),
-      child: DateHeader(title: const ModuleTitle(), date: today),
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 24, 0),
+      child: DateHeader(title: ModuleTitle(), pill: MonthPill()),
     );
   }
 }
@@ -441,7 +443,7 @@ String _dayLabel(DateTime date, DateTime today) {
   ).difference(DateTime(date.year, date.month, date.day)).inDays;
   if (days == 0) return 'Today';
   if (days == 1) return 'Yesterday';
-  final month = _TopBar._months[date.month - 1].substring(0, 3);
+  final month = monthLong(date).substring(0, 3);
   return '${_SpendLineState._weekdays[date.weekday - 1]}, $month ${date.day}';
 }
 
@@ -492,6 +494,7 @@ class _RecentList extends StatelessWidget {
 class _MonthBody extends StatelessWidget {
   const _MonthBody({
     required this.month,
+    required this.viewed,
     required this.today,
     required this.filter,
     required this.onFilter,
@@ -501,6 +504,9 @@ class _MonthBody extends StatelessWidget {
   });
 
   final FinanceMonth month;
+
+  /// The 1st of the month shown.
+  final DateTime viewed;
   final DateTime today;
 
   /// What Recent is narrowed to; null shows everything.
@@ -511,7 +517,12 @@ class _MonthBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!month.hasBudget) return const _NoBudgetBody();
+    final past = viewed.isBefore(DateTime(today.year, today.month));
+    // The month's name once it's over, where "this month" would be wrong.
+    final closed = past ? monthLong(viewed) : null;
+    final period = closed == null ? 'this month' : 'in $closed';
+
+    if (!month.hasBudget) return _NoBudgetBody(closed: closed);
 
     final theme = Theme.of(context);
     final left = month.leftToSpendCents;
@@ -549,7 +560,11 @@ class _MonthBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  left < 0 ? 'Over budget' : 'Left to spend',
+                  left < 0
+                      ? 'Over budget'
+                      : past
+                      ? 'Unspent'
+                      : 'Left to spend',
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: AppColors.inkSoft,
                   ),
@@ -568,7 +583,7 @@ class _MonthBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  monthSummary(month, today),
+                  past ? closedSummary(month) : monthSummary(month, today),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: NightColors.note,
                     fontWeight: FontWeight.w500,
@@ -583,7 +598,8 @@ class _MonthBody extends StatelessWidget {
           byDay: month.expensesByDay(today),
           days: month.length,
           planCents: month.expenseBudgetCents,
-          month: DateTime(today.year, today.month),
+          month: viewed,
+          closed: closed,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
@@ -615,6 +631,7 @@ class _MonthBody extends StatelessWidget {
             colors: colors,
             selected: filter,
             onSelect: onFilter,
+            closed: closed,
           ),
         ),
         Padding(
@@ -632,8 +649,10 @@ class _MonthBody extends StatelessWidget {
                     Text(
                       switch ((picked, group)) {
                         (final c?, _) =>
-                          '${formatMoney(month.spentCents(c.id))} spent this month',
-                        (_, final g?) => groupStatus(month, g),
+                          '${formatMoney(month.spentCents(c.id))} spent $period',
+                        (_, final g?) => groupStatus(month, g, closed: closed),
+                        _ when past =>
+                          '${formatMoney(-month.outCents)} out $period',
                         _ =>
                           'This week · '
                               '${formatMoney(-month.outThisWeekCents(today))} out',
@@ -651,8 +670,12 @@ class _MonthBody extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     filter == null
-                        ? 'Nothing logged this month yet.'
-                        : 'Nothing in $title this month yet.',
+                        ? (past
+                              ? 'Nothing logged in $closed.'
+                              : 'Nothing logged this month yet.')
+                        : (past
+                              ? 'Nothing in $title in $closed.'
+                              : 'Nothing in $title this month yet.'),
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: AppColors.inkSoft,
                     ),
@@ -670,6 +693,7 @@ class _MonthBody extends StatelessWidget {
                           paidCents: month.spentCents(c.id),
                           color: colors.of(c),
                           group: group,
+                          past: past,
                         ),
                       ),
                     for (final (i, t) in recent.indexed) ...[
@@ -720,6 +744,22 @@ String monthSummary(FinanceMonth month, DateTime today) {
   return '$when $status';
 }
 
+/// A finished month: "Eat Out ended $64.10 over. Everything else stayed on
+/// plan."
+@visibleForTesting
+String closedSummary(FinanceMonth month) {
+  final over = month.overBudget;
+  return switch (over.length) {
+    0 => 'Everything stayed on plan.',
+    1 =>
+      '${over.single.name} ended '
+          '${formatMoney(month.spentCents(over.single.id) - over.single.budgetCents)}'
+          ' over. Everything else stayed on plan.',
+    2 => '${over[0].name} and ${over[1].name} ended over budget.',
+    _ => '${over.length} categories ended over budget.',
+  };
+}
+
 /// The groups that get a card after the expense cards, in that order.
 const _cardGroups = [
   BudgetGroup.bills,
@@ -754,17 +794,23 @@ String _groupVerb(BudgetGroup group) => switch (group) {
 /// The line under a group's title: "$1,240.00 paid this month · 2 still
 /// due", or for income "$3,200.00 in this month · $800.00 still expected".
 @visibleForTesting
-String groupStatus(FinanceMonth month, BudgetGroup group) {
+String groupStatus(FinanceMonth month, BudgetGroup group, {String? closed}) {
   final logged = month.loggedCents(group);
-  final head = '${formatMoney(logged)} ${_groupVerb(group)} this month';
+  final period = closed == null ? 'this month' : 'in $closed';
+  // "in in October" reads wrong, so a closed month's income is "received".
+  final verb = group == BudgetGroup.income && closed != null
+      ? 'received'
+      : _groupVerb(group);
+  final head = '${formatMoney(logged)} $verb $period';
   if (group == BudgetGroup.income) {
     final expected = month.plannedCents(group) - logged;
-    return expected > 0
-        ? '$head · ${formatMoney(expected)} still expected'
-        : head;
+    if (expected <= 0) return head;
+    final short = closed == null ? 'still expected' : 'short of plan';
+    return '$head · ${formatMoney(expected)} $short';
   }
   final due = month.unpaid(group).length;
-  return '$head · ${due == 0 ? 'all done' : '$due still due'}';
+  final left = closed == null ? 'still due' : 'unpaid';
+  return '$head · ${due == 0 ? 'all done' : '$due $left'}';
 }
 
 /// The "All transactions" card, one card per expense category, then a
@@ -776,8 +822,11 @@ class _CardRow extends StatelessWidget {
     required this.colors,
     required this.selected,
     required this.onSelect,
+    this.closed,
   });
 
+  /// The month's name once it's over.
+  final String? closed;
   final FinanceMonth month;
   final CategoryColors colors;
   final HomeFilter? selected;
@@ -800,7 +849,10 @@ class _CardRow extends StatelessWidget {
               iconColor: NightColors.ground,
               name: 'All transactions',
               lines: [
-                (count == 1 ? '1 this month' : '$count this month', null),
+                (
+                  closed == null ? '$count this month' : '$count in $closed',
+                  null,
+                ),
                 ('${formatMoney(-month.outCents)} out', AppColors.ink),
               ],
               selected: selected == null,
@@ -1138,12 +1190,14 @@ class _DueRow extends StatelessWidget {
     required this.paidCents,
     required this.color,
     this.group,
+    this.past = false,
   });
 
   final Category category;
   final int paidCents;
   final Color color;
   final BudgetGroup? group;
+  final bool past;
 
   @override
   Widget build(BuildContext context) {
@@ -1169,9 +1223,12 @@ class _DueRow extends StatelessWidget {
                   Text(c.name, style: theme.textTheme.bodyLarge),
                   Text(
                     paidCents == 0
-                        ? (group == BudgetGroup.savings
-                              ? 'Not contribute yet'
-                              : 'Not paid yet')
+                        ? switch ((group == BudgetGroup.savings, past)) {
+                            (true, false) => 'Not contribute yet',
+                            (true, true) => 'Nothing contributed',
+                            (false, false) => 'Not paid yet',
+                            (false, true) => 'Not paid',
+                          }
                         : '${formatMoney(paidCents)} of '
                               '${formatMoney(c.budgetCents)} paid',
                     style: theme.textTheme.bodySmall,
@@ -1190,7 +1247,8 @@ class _DueRow extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Text(
-                  '${formatMoney(c.budgetCents - paidCents)} due',
+                  '${formatMoney(c.budgetCents - paidCents)} '
+                  '${past ? 'unpaid' : 'due'}',
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: AppColors.inkSoft,
                   ),
@@ -1206,7 +1264,10 @@ class _DueRow extends StatelessWidget {
 
 /// Before the budget exists there's nothing to spend against.
 class _NoBudgetBody extends StatelessWidget {
-  const _NoBudgetBody();
+  const _NoBudgetBody({this.closed});
+
+  /// The month's name once it's over.
+  final String? closed;
 
   @override
   Widget build(BuildContext context) {
@@ -1216,11 +1277,16 @@ class _NoBudgetBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('No budget yet', style: theme.textTheme.headlineMedium),
+          Text(
+            closed == null ? 'No budget yet' : 'No budget for $closed',
+            style: theme.textTheme.headlineMedium,
+          ),
           const SizedBox(height: 12),
           Text(
-            "Once your budget is set up, you'll see what's left to spend "
-            'this month and how each category is doing.',
+            closed == null
+                ? "Once your budget is set up, you'll see what's left to "
+                      'spend this month and how each category is doing.'
+                : "Set up $closed's budget to see how the month went.",
             style: theme.textTheme.bodyLarge?.copyWith(
               color: AppColors.inkSoft,
             ),
@@ -1448,7 +1514,11 @@ class _SpendLine extends StatefulWidget {
     required this.days,
     required this.planCents,
     required this.month,
+    this.closed,
   });
+
+  /// The month's name once it's over.
+  final String? closed;
 
   final List<int> byDay;
   final int days;
@@ -1487,7 +1557,9 @@ class _SpendLineState extends State<_SpendLine> {
         byDay[i] - (i == 0 ? 0 : byDay[i - 1]),
     ];
     // Today isn't over, so nothing logged yet isn't a $0 day.
-    if (daily.length > 1 && daily.last == 0) daily.removeLast();
+    if (widget.closed == null && daily.length > 1 && daily.last == 0) {
+      daily.removeLast();
+    }
     final picked = _picked != null && _picked! < daily.length ? _picked : null;
     final scope = _SettleScope.of(context);
     final draw = scope == null || scope.reduced
@@ -1495,7 +1567,8 @@ class _SpendLineState extends State<_SpendLine> {
         : scope.span(Motion.stagger * 5, _SettleScope.timeline);
     return Semantics(
       label:
-          '${formatMoney(byDay.isEmpty ? 0 : byDay.last)} spent this month, '
+          '${formatMoney(byDay.isEmpty ? 0 : byDay.last)} spent '
+          '${widget.closed == null ? 'this month' : 'in ${widget.closed}'}, '
           'against ${formatMoney(days == 0 ? 0 : widget.planCents ~/ days)} '
           'a day',
       child: SizedBox(
@@ -1569,7 +1642,7 @@ class _SpendLineState extends State<_SpendLine> {
 
   String _label(int i, int cents) {
     final date = DateTime(widget.month.year, widget.month.month, i + 1);
-    final month = _TopBar._months[date.month - 1].substring(0, 3);
+    final month = monthLong(date).substring(0, 3);
     return '${_weekdays[date.weekday - 1]}, $month ${date.day} · '
         '${formatMoney(cents)}';
   }

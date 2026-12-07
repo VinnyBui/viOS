@@ -11,9 +11,13 @@ class SupabaseFinanceRepository implements FinanceRepository {
   SupabaseFinanceRepository(
     this._client, {
     this.timeout = const Duration(seconds: 15),
-  });
+    DateTime Function()? today,
+  }) : _today = today ?? DateTime.now;
 
   final SupabaseClient _client;
+
+  /// Which month has started is the app's call, not the server's.
+  final DateTime Function() _today;
 
   /// A request that never returns gives up after this, so screens don't
   /// sit on a spinner.
@@ -79,6 +83,33 @@ class SupabaseFinanceRepository implements FinanceRepository {
           ),
       ],
     );
+  }
+
+  @override
+  Future<DateTime?> firstDataMonth() async {
+    final [budgets, transactions] = await _guard(
+      "Couldn't load older months. Try again.",
+      () => Future.wait([
+        _client
+            .from('category_budgets')
+            .select('effective_month')
+            .order('effective_month', ascending: true)
+            .limit(1),
+        _client
+            .from('transactions')
+            .select('occurred_on')
+            .order('occurred_on', ascending: true)
+            .limit(1),
+      ]),
+    );
+    final dates = [
+      for (final row in budgets)
+        DateTime.parse(row['effective_month'] as String),
+      for (final row in transactions)
+        DateTime.parse(row['occurred_on'] as String),
+    ]..sort();
+    if (dates.isEmpty) return null;
+    return DateTime(dates.first.year, dates.first.month);
   }
 
   @override
@@ -156,18 +187,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
       ]),
     );
 
-    // Every row on or before this month came back, so the earliest of them
-    // is the earliest budget there is, if any.
-    final months = [
-      for (final row in budgets)
-        DateTime.parse(row['effective_month'] as String),
-    ];
-
     return BudgetPlan(
       month: first,
-      firstMonth: months.isEmpty
-          ? null
-          : months.reduce((a, b) => a.isBefore(b) ? a : b),
       categories: [
         for (final (row, budget) in _inPlan(categories, budgets, first))
           PlanCategory(
@@ -191,6 +212,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
         'save_plan',
         params: {
           'p_month': _date(DateTime(month.year, month.month)),
+          'p_today': _date(_today()),
           'p_items': [
             for (final e in edits)
               {
