@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
@@ -469,6 +470,19 @@ void main() {
     expect(find.text('The name changes in every month.'), findsOneWidget);
   });
 
+  testWidgets('a month change is announced to screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, _sheet, firstMonth: DateTime(2026, 8));
+    await _pickMonth(tester, 'September 2026');
+    expect(
+      tester.getSemantics(
+        find.bySemanticsLabel('Viewing September 2026. Change month'),
+      ),
+      isSemantics(isLiveRegion: true),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('load error offers a retry', (tester) async {
     await _pump(
       tester,
@@ -483,6 +497,14 @@ void main() {
     await _pump(tester, worstPlan, size: const Size(320, 640), textScale: 2);
     expect(tester.takeException(), isNull);
     expect(find.text('Over-planned'), findsOneWidget);
+    // On one line, shrunk to fit rather than broken mid-word.
+    final title = tester.renderObject<RenderParagraph>(
+      find.text('Over-planned'),
+    );
+    expect(
+      title.size.height,
+      lessThan(title.getMaxIntrinsicHeight(double.infinity) * 1.5),
+    );
     // Amounts are never cut short.
     expect(find.text(r'$99,999.99'), findsOneWidget);
 
