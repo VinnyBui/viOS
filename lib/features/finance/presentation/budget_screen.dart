@@ -855,6 +855,18 @@ class _Donut extends StatelessWidget {
   static const _turn = -200 * math.pi / 180;
   static const _startScale = 0.86;
 
+  /// Words wrap onto a second line; a single word shrinks instead of breaking.
+  static Widget _title(ThemeData theme, String title) {
+    final oneWord = !title.contains(' ');
+    final text = Text(
+      title,
+      textAlign: TextAlign.center,
+      maxLines: oneWord ? 1 : 2,
+      style: theme.textTheme.bodyMedium,
+    );
+    return oneWord ? FittedBox(fit: BoxFit.scaleDown, child: text) : text;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -936,13 +948,7 @@ class _Donut extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (title case final title?)
-                            Text(
-                              title,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              style: theme.textTheme.bodyMedium,
-                            ),
+                          if (title case final title?) _title(theme, title),
                           // Never truncate an amount: shrink it to fit.
                           FittedBox(
                             fit: BoxFit.scaleDown,
@@ -1462,13 +1468,16 @@ class _CategorySheetState extends State<_CategorySheet> {
           // Unlike the amount, the name and icon live on the category itself,
           // so renaming one also renames it in every past month.
           if (c != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              widget.group == BudgetGroup.expenses
-                  ? 'Name and icon change in every month.'
-                  : 'The name changes in every month.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: NightColors.note,
+            Padding(
+              // Lines up with the field labels above.
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+              child: Text(
+                widget.group == BudgetGroup.expenses
+                    ? 'Name and icon change in every month.'
+                    : 'The name changes in every month.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: NightColors.note,
+                ),
               ),
             ),
           ],

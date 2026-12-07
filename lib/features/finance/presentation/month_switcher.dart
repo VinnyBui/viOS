@@ -115,6 +115,8 @@ class _MonthPillState extends ConsumerState<MonthPill> {
       button: true,
       enabled: enabled,
       label: 'Viewing ${monthName(month)}. Change month',
+      // So a screen reader says the new month when it changes.
+      liveRegion: true,
       onTap: enabled ? _pick : null,
       excludeSemantics: true,
       child: PressScale(
