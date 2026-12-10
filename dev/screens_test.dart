@@ -296,10 +296,10 @@ void main() {
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
     await tester.pumpAndSettle();
-    await _shot(tester, 'home_recent', {1: find.text('Pho Saigon')});
-    await tester.tap(find.text('Pho Saigon'));
+    await _shot(tester, 'home_recent', {1: find.text('Noodle Bar')});
+    await tester.tap(find.text('Noodle Bar'));
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(find.text('Pho Saigon'));
+    await tester.tap(find.text('Noodle Bar'));
     await tester.pumpAndSettle();
     await _shot(tester, 'entry');
     await _back(tester);
@@ -388,7 +388,9 @@ void main() {
     });
 
     await _tap(tester, find.byTooltip('Group options'));
-    await _shot(tester, 'group_menu');
+    await _shot(tester, 'group_menu', {1: find.text('Edit')});
+    await _tap(tester, find.text('Edit'));
+    await _shot(tester, 'group_edit');
     await _back(tester);
 
     await _tap(tester, bills);

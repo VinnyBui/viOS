@@ -61,7 +61,7 @@ void main() {
     expect(find.text(r'$18.40 over'), findsOneWidget);
     expect(find.text(r'$7.13 left of $150.00'), findsOneWidget);
     expect(find.text('This week · −\$172.87 out'), findsOneWidget);
-    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text('Noodle Bar'), findsOneWidget);
     expect(find.text(r'+$1,000.00'), findsOneWidget);
     expect(find.byTooltip('Add transaction'), findsOneWidget);
     // Budget is a tab now, so only Analytics has a pill.
@@ -218,7 +218,7 @@ void main() {
     expect(find.text(r'$262.27 due'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Car Payment')).dy, greaterThan(due));
     // Other groups' entries are filtered out.
-    expect(find.text('Pho Saigon'), findsNothing);
+    expect(find.text('Noodle Bar'), findsNothing);
   });
 
   testWidgets('worst-case groups fit at 320dp and 200% text', (tester) async {

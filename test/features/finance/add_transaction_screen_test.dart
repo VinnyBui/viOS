@@ -122,7 +122,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Add a location or note'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Hayes St');
-    await tester.enterText(find.byType(TextField).at(1), 'Pho Saigon');
+    await tester.enterText(find.byType(TextField).at(1), 'Noodle Bar');
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Details, 2 added. Edit'), findsOneWidget);
@@ -134,14 +134,14 @@ void main() {
     expect(added.categoryId, 'eat');
     expect(added.amountCents, 1840);
     expect(added.date, fixtureToday);
-    expect(added.note, 'Pho Saigon');
+    expect(added.note, 'Noodle Bar');
     expect(added.location, 'Hayes St');
 
     // Back on Home, refreshed.
     expect(find.text('New entry'), findsNothing);
     expect(find.text(r'$751.60'), findsOneWidget);
     expect(find.text('Hayes St'), findsOneWidget);
-    expect(find.text('Pho Saigon'), findsNothing);
+    expect(find.text('Noodle Bar'), findsNothing);
   });
 
   testWidgets('starts on the category Home is filtered to', (tester) async {
@@ -338,7 +338,7 @@ void main() {
     await _pump(tester);
     await tester.tap(find.bySemanticsLabel('Add a location or note'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), 'Pho Saigon');
+    await tester.enterText(find.byType(TextField).at(1), 'Noodle Bar');
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.byType(DetailsSheet), findsNothing);

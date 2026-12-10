@@ -72,8 +72,8 @@ Future<void> _open(WidgetTester tester, Finder row) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openPho(WidgetTester tester) =>
-    _open(tester, find.text('Pho Saigon'));
+Future<void> _openNoodles(WidgetTester tester) =>
+    _open(tester, find.text('Noodle Bar'));
 
 Finder get _amount => find.byKey(const ValueKey('amount'));
 
@@ -82,14 +82,14 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
 
     expect(find.byType(EntryScreen), findsOneWidget);
     expect(find.text('18.40'), findsOneWidget);
     expect(find.text('Eat Out'), findsOneWidget);
     expect(find.text('Today, Sat 24'), findsOneWidget);
     // The location is the title and a row; the note is a row.
-    expect(find.text('Pho Saigon'), findsNWidgets(3));
+    expect(find.text('Noodle Bar'), findsNWidgets(3));
     expect(find.byTooltip('Delete entry'), findsOneWidget);
     expect(find.byTooltip('Edit amount'), findsOneWidget);
   });
@@ -98,7 +98,7 @@ void main() {
     tester,
   ) async {
     final repository = await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
 
     await tester.tap(find.byTooltip('Edit amount'));
     await tester.pump();
@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('an empty amount goes back and says what to do', (tester) async {
     final repository = await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
 
     await tester.tap(_amount);
     await tester.enterText(_amount, '');
@@ -137,7 +137,7 @@ void main() {
     tester,
   ) async {
     final repository = await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
     repository.saveFailsWith =
         'No connection. Check your internet and try again.';
 
@@ -157,7 +157,7 @@ void main() {
 
   testWidgets('picking another category saves it', (tester) async {
     final repository = await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
 
     await tester.tap(find.bySemanticsLabel('Category, Eat Out. Change'));
     await tester.pumpAndSettle();
@@ -170,9 +170,9 @@ void main() {
 
   testWidgets('clearing the location drops the title line', (tester) async {
     final repository = await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
 
-    await tester.tap(find.bySemanticsLabel('Location, Pho Saigon. Change'));
+    await tester.tap(find.bySemanticsLabel('Location, Noodle Bar. Change'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '');
     await tester.tap(find.text('Done'));
@@ -181,46 +181,46 @@ void main() {
     expect(_pho(repository).location, isNull);
     expect(find.text('Add a location'), findsOneWidget);
     // Left: the note row only.
-    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text('Noodle Bar'), findsOneWidget);
   });
 
   testWidgets('the trash deletes, back on Home, with Undo', (tester) async {
     final repository = await _pump(tester);
-    await _openPho(tester);
+    await _openNoodles(tester);
 
     await tester.tap(find.byTooltip('Delete entry'));
     await tester.pumpAndSettle();
 
     expect(find.byType(EntryScreen), findsNothing);
-    expect(find.text(r'Deleted $18.40 · Pho Saigon'), findsOneWidget);
+    expect(find.text(r'Deleted $18.40 · Noodle Bar'), findsOneWidget);
     expect(repository.month.transactions.any((t) => t.id == 't16'), isFalse);
-    expect(find.text('Pho Saigon'), findsNothing);
+    expect(find.text('Noodle Bar'), findsNothing);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(_pho(repository).amountCents, 1840);
-    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text('Noodle Bar'), findsOneWidget);
   });
 
   testWidgets('swiping a row left deletes it, with Undo', (tester) async {
     final repository = await _pump(tester);
 
-    await tester.ensureVisible(find.text('Pho Saigon'));
+    await tester.ensureVisible(find.text('Noodle Bar'));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('Pho Saigon'), const Offset(-500, 0));
+    await tester.drag(find.text('Noodle Bar'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pho Saigon'), findsNothing);
-    expect(find.text(r'Deleted $18.40 · Pho Saigon'), findsOneWidget);
+    expect(find.text('Noodle Bar'), findsNothing);
+    expect(find.text(r'Deleted $18.40 · Noodle Bar'), findsOneWidget);
     expect(repository.month.transactions.any((t) => t.id == 't16'), isFalse);
   });
 
   testWidgets('swiping a row right opens it and the row stays', (tester) async {
     final repository = await _pump(tester);
 
-    await tester.ensureVisible(find.text('Pho Saigon'));
+    await tester.ensureVisible(find.text('Noodle Bar'));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('Pho Saigon'), const Offset(500, 0));
+    await tester.drag(find.text('Noodle Bar'), const Offset(500, 0));
     await tester.pumpAndSettle();
 
     expect(find.byType(EntryScreen), findsOneWidget);
@@ -228,7 +228,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text('Noodle Bar'), findsOneWidget);
   });
 
   testWidgets('a delete that fails brings the row back and says so', (
@@ -237,12 +237,12 @@ void main() {
     final repository = await _pump(tester);
     repository.saveFailsWith = "Couldn't delete it. Try again.";
 
-    await tester.ensureVisible(find.text('Pho Saigon'));
+    await tester.ensureVisible(find.text('Noodle Bar'));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('Pho Saigon'), const Offset(-500, 0));
+    await tester.drag(find.text('Noodle Bar'), const Offset(-500, 0));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pho Saigon'), findsOneWidget);
+    expect(find.text('Noodle Bar'), findsOneWidget);
     expect(find.text("Couldn't delete it. Try again."), findsOneWidget);
   });
 

@@ -126,8 +126,8 @@ void main() {
               'category_id': 'eat',
               'amount_cents': 1840,
               'occurred_on': '2026-10-24',
-              'note': 'Pho',
-              'location': 'Pho Saigon, Hayes St',
+              'note': 'Noodles',
+              'location': 'Noodle Bar, Hayes St',
             },
             {
               'id': 't2',
@@ -160,12 +160,12 @@ void main() {
       expect(month.category('eat')!.group, BudgetGroup.expenses);
       expect(month.category('eat')!.icon, CategoryIcon.food);
       expect(month.category('charge')!.icon, CategoryIcon.misc);
-      final pho = month.transactions.first;
-      expect(pho.amountCents, 1840);
-      expect(pho.date, DateTime(2026, 10, 24));
-      expect(pho.note, 'Pho');
+      final noodles = month.transactions.first;
+      expect(noodles.amountCents, 1840);
+      expect(noodles.date, DateTime(2026, 10, 24));
+      expect(noodles.note, 'Noodles');
       expect(month.transactions.last.note, '');
-      expect(pho.location, 'Pho Saigon, Hayes St');
+      expect(noodles.location, 'Noodle Bar, Hayes St');
       expect(month.transactions.last.location, isNull);
     });
 
@@ -205,7 +205,7 @@ void main() {
       categoryId: 'eat',
       amountCents: 1840,
       date: DateTime(2026, 10, 3, 23, 59),
-      note: '  Pho  ',
+      note: '  Noodles  ',
       location: '  Hayes St  ',
     );
     expect(method, 'POST');
@@ -213,7 +213,7 @@ void main() {
       'category_id': 'eat',
       'amount_cents': 1840,
       'occurred_on': '2026-10-03',
-      'note': 'Pho',
+      'note': 'Noodles',
       'location': 'Hayes St',
     });
   });
@@ -232,12 +232,12 @@ void main() {
     expect(body, containsPair('location', null));
   });
 
-  final pho = Transaction(
+  final noodles = Transaction(
     id: 'abc',
     categoryId: 'eat',
     amountCents: 2150,
     date: DateTime(2026, 10, 3),
-    note: ' Pho ',
+    note: ' Noodles ',
     location: '   ',
   );
 
@@ -246,14 +246,14 @@ void main() {
     await _repo((request) async {
       sent = request;
       return http.Response('', 204);
-    }).updateTransaction(pho);
+    }).updateTransaction(noodles);
     expect(sent.method, 'PATCH');
     expect(sent.url.queryParameters['id'], 'eq.abc');
     expect(jsonDecode(sent.body), {
       'category_id': 'eat',
       'amount_cents': 2150,
       'occurred_on': '2026-10-03',
-      'note': 'Pho',
+      'note': 'Noodles',
       'location': null,
     });
   });
@@ -273,7 +273,7 @@ void main() {
     await _repo((request) async {
       sent = request;
       return http.Response('', 201);
-    }).restoreTransaction(pho);
+    }).restoreTransaction(noodles);
     expect(sent.method, 'POST');
     expect(jsonDecode(sent.body), containsPair('id', 'abc'));
     expect(jsonDecode(sent.body), containsPair('amount_cents', 2150));
