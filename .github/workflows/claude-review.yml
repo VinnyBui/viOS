@@ -1,0 +1,75 @@
+name: Claude PR Review
+
+on:
+  pull_request:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    # The repo is public: only review PRs from this repo (forks get no
+    # secrets anyway), and only let the owner summon a review with @claude,
+    # so strangers can't spend the owner's Claude subscription.
+    if: |
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request != null &&
+       github.event.comment.author_association == 'OWNER' &&
+       contains(github.event.comment.body, '@claude'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+
+            Review this PR against AGENTS.md (CLAUDE.md points to it) and, for UI,
+            DESIGN.md. Read the changes with `gh pr diff`; on a comment-triggered run
+            the checked-out files are main, not the PR branch.
+
+            Focus, in this order:
+            - Bugs: logic errors, unhandled null/empty/error cases, missing awaits,
+              use after dispose, double submits, leaked controllers or subscriptions.
+            - Per-user safety: every new table in supabase/migrations/ has user_id,
+              RLS enabled and policies on (select auth.uid()) = user_id; child
+              tables reference parents by (id, user_id); nothing assumes one user;
+              no hard-coded names, currency or preferences.
+            - Secrets: only the Supabase publishable key in the app; nothing from env/.
+            - Layering: screens use the domain/ repository interface, never Supabase
+              directly; tests override providers with fakes from test/.
+            - UI: theme tokens only (no raw hex, ad-hoc font sizes or one-off
+              durations); tabular digits for amounts, never truncated; error copy
+              says what happened and what to do, never raw server text;
+              Motion.reduced respected.
+            - Tests: changed behaviour with no test.
+
+            Only real problems. No style nitpicks that dart format handles.
+            Group findings by severity (blocker / warning / nit). Be concise.
+            If the PR is clean, say so in one line.
+
+            This repository is public. For a security problem, say what is wrong
+            and where in plain terms, without writing out how to exploit it.
+            Never quote secrets, env values, emails or personal data.
+
+            How to post (nothing else reaches GitHub):
+            - Inline: `mcp__github_inline_comment__create_inline_comment` with `confirmed: true`.
+            - Summary: one `gh pr comment` with the findings by severity, or the one-line "clean".
+            Only post GitHub comments; don't put the review in your final message.
+
+          # Agent mode posts nothing on its own: Claude can only comment
+          # through the tools allowed here.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

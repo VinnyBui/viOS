@@ -39,9 +39,33 @@ lib/
 dev/                       dev-only entry points and harnesses (never shipped)
 supabase/migrations/       schema as SQL
 test/                      tests; fake repositories in test/fake_*.dart
+docs/specs/                one spec per feature in progress; deleted once it ships
+.claude/agents/            the team (below)
+.claude/skills/            team playbooks: feature, tweak, ui-design, app-map-update,
+                           device-check, new-table, release
 ```
 
 Screens depend on the repository interface in `domain/`, never on Supabase directly. Tests override the provider with a fake.
+
+## Team
+
+The main session is PM and tech lead. It's the only one that talks to the owner. Subagents do the work and return short reports; they never ask the owner, commit or push, and put open questions under "Needs owner".
+
+| Agent | Model | Owns |
+|---|---|---|
+| `product-researcher` | inherit | Feature specs in `docs/specs/` |
+| `designer` | inherit | Mobbin research, brief, draft flows, approve pass (`ui-design`) |
+| `backend-engineer` | inherit | Migrations, RLS, repositories, fakes (`new-table`) |
+| `flutter-engineer` | sonnet | Screens and widgets from the spec's implementation plan, polish, fixes |
+| `qa` | sonnet | analyze, test, break-ui, impeccable audit → punch list |
+| `map-keeper` | haiku | App Map renders and status labels (`app-map-update`) |
+| `release-docs` | sonnet | Docs after each merge; release APK (`release`) |
+| `pr-writer` | sonnet | PR title and description; opens the PR with the owner's OK |
+
+- **New feature or screen:** `/feature`. Spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
+- **Small tweak:** `/tweak`. **Release:** `/release` (owner only).
+- **PR review:** `.github/workflows/claude-review.yml` reviews each PR on GitHub when it's opened and posts its comments as the Claude bot. The owner can comment `@claude` on a PR to ask again.
+- **Specs:** `product-researcher` drafts `docs/specs/<module>-<feature>.md`. The main session settles its open questions with the owner and adds the implementation plan. `release-docs` deletes it after the feature ships.
 
 ## Commands
 
