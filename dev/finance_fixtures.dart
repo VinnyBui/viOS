@@ -208,8 +208,8 @@ final demoMonth = FinanceMonth(
       categoryId: 'eat',
       amountCents: 1840,
       date: _oct(24),
-      note: 'Pho Saigon',
-      location: 'Pho Saigon',
+      note: 'Noodle Bar',
+      location: 'Noodle Bar',
     ),
   ],
 );

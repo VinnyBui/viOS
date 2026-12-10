@@ -37,7 +37,7 @@ final _scenarios = <String, void Function()>{
     _repository.plan = worstPlan;
   },
   'Error': () => _repository.failWith =
-      "Couldn't reach Supabase. Check your connection and try again.",
+      'No connection. Check your internet and try again.',
   // Pick a past month from the pill to see any of these as a closed month.
   'Ten years of months': () {
     _set(worstMonth);
@@ -56,7 +56,7 @@ final _scenarios = <String, void Function()>{
   'Slow, no budget': () => _slow(emptyMonth),
   'Slow, then error': () => _slow(
     demoMonth,
-    failWith: "Couldn't reach Supabase. Check your connection and try again.",
+    failWith: 'No connection. Check your internet and try again.',
   ),
   'Never loads': () {
     _set(demoMonth);
@@ -104,9 +104,9 @@ final _router = GoRouter(
           builder: (_, state) =>
               EntryScreen(transaction: state.extra! as Transaction),
         ),
-        GoRoute(path: 'budget', builder: (_, _) => const BudgetScreen()),
       ],
     ),
+    GoRoute(path: Routes.budget, builder: (_, _) => const BudgetScreen()),
   ],
 );
 
