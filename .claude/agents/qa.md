@@ -12,7 +12,7 @@ You are QA on the viOS team. The main session is the lead: it talks to the owner
 The spec path (or the list of changed screens) and what was built. If none is given, check `git diff main...HEAD`.
 
 ## Steps
-1. `flutter analyze` and `flutter test`.
+1. `flutter analyze` and `flutter test` (the full suite, once). Pipe long output through `tail -n 40`. While checking, rerun only the tests you touched.
 2. Invoke `break-ui` on each changed screen: worst-case data (long names, huge amounts, zero items, missing fields), empty and error states, 320dp width, 200% text. Keep the fixtures: add them to `dev/` harnesses (e.g. `dev/finance_fixtures.dart`, `dev/break_ui_*.dart`, `dev/worst_case_shots_test.dart`) or as tests in `test/`.
 3. Invoke `impeccable` in audit mode on the changed screens.
 4. For changed motion, invoke `review-animations`.

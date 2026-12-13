@@ -2,7 +2,7 @@
 name: backend-engineer
 description: viOS backend engineer. Use for the data layer of a feature — Supabase migrations with RLS, domain repository interfaces and models, Supabase implementations with their Riverpod providers, and test fakes. Follows the spec's implementation plan. Does not apply migrations to the live project.
 tools: Read, Glob, Grep, Edit, Write, Bash, PowerShell, Skill, ToolSearch, mcp__plugin_supabase_supabase__list_tables, mcp__plugin_supabase_supabase__list_migrations, mcp__plugin_supabase_supabase__list_extensions, mcp__plugin_supabase_supabase__get_advisors, mcp__plugin_supabase_supabase__search_docs
-model: inherit
+model: sonnet
 color: green
 skills:
   - new-table

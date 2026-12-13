@@ -1,0 +1,27 @@
+{
+  "skillOverrides": {
+    "animate-expo": "off",
+    "animation-performance": "off",
+    "animation-vocabulary": "off",
+    "ask-sonner": "off",
+    "brandkit": "off",
+    "design-taste-frontend": "off",
+    "design-taste-frontend-v1": "off",
+    "design-taste-frontend-v2-experimental": "off",
+    "find-animation-opportunities": "off",
+    "full-output-enforcement": "off",
+    "gpt-taste": "off",
+    "high-end-visual-design": "off",
+    "image-to-code": "off",
+    "imagegen-frontend-mobile": "off",
+    "imagegen-frontend-web": "off",
+    "improve-animations": "off",
+    "industrial-brutalist-ui": "off",
+    "minimalist-ui": "off",
+    "mobile-native": "off",
+    "pick-ui-library": "off",
+    "redesign-existing-projects": "off",
+    "stitch-design-taste": "off",
+    "write-swift": "off"
+  }
+}

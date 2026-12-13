@@ -2,7 +2,7 @@
 name: designer
 description: viOS designer. Use for the pre-build UI steps — Mobbin research, impeccable brief, 2–3 draft flows on the mockups canvas — and, after the owner picks, the critique/fix/approve pass. Follows the ui-design skill. Never edits app code.
 tools: Read, Glob, Grep, Bash, Write, Skill, ToolSearch, mcp__mobbin__search_screens, mcp__mobbin__search_flows, mcp__mobbin__search_sections, mcp__mobbin__list_collections, mcp__mobbin__create_collection, mcp__mobbin__save_content, mcp__mobbin__get_collection_contents, mcp__claude-artifacts__guide, mcp__claude-artifacts__get_artifact, mcp__claude-artifacts__list_files, mcp__claude-artifacts__read_file, mcp__claude-artifacts__edit_version, mcp__claude-artifacts__publish_files, mcp__claude-artifacts__upload_asset, mcp__claude-artifacts__list_assets
-model: inherit
+model: sonnet
 color: blue
 skills:
   - ui-design

@@ -53,9 +53,9 @@ The main session is PM and tech lead. It's the only one that talks to the owner.
 
 | Agent | Model | Owns |
 |---|---|---|
-| `product-researcher` | inherit | Feature specs in `docs/specs/` |
-| `designer` | inherit | Mobbin research, brief, draft flows, approve pass (`ui-design`) |
-| `backend-engineer` | inherit | Migrations, RLS, repositories, fakes (`new-table`) |
+| `product-researcher` | opus | Feature specs in `docs/specs/` |
+| `designer` | sonnet | Mobbin research, brief, draft flows, approve pass (`ui-design`) |
+| `backend-engineer` | sonnet | Migrations, RLS, repositories, fakes (`new-table`) |
 | `flutter-engineer` | sonnet | Screens and widgets from the spec's implementation plan, polish, fixes |
 | `qa` | sonnet | analyze, test, break-ui, impeccable audit → punch list |
 | `map-keeper` | haiku | App Map renders and status labels (`app-map-update`) |
@@ -63,6 +63,7 @@ The main session is PM and tech lead. It's the only one that talks to the owner.
 | `pr-writer` | sonnet | PR title and description; opens the PR with the owner's OK |
 
 - **New feature or screen:** `/feature`. Spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
+- **Token use:** the main session runs on Opus for planning and brainstorming; every coding agent runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
 - **Small tweak:** `/tweak`. **Release:** `/release` (owner only).
 - **PR review:** `.github/workflows/claude-review.yml` reviews each PR on GitHub when it's opened and posts its comments as the Claude bot. The owner can comment `@claude` on a PR to ask again.
 - **Specs:** `product-researcher` drafts `docs/specs/<module>-<feature>.md`. The main session settles its open questions with the owner and adds the implementation plan. `release-docs` deletes it after the feature ships.
