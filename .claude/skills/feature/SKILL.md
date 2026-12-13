@@ -24,10 +24,10 @@ Tell the owner which canvas row to look at and ask the pick question with short 
 Add `/prototype` only if a gesture or motion needs feeling (throw it away after).
 
 ## 4. Build plan (main session)
-Write `## Implementation plan` into the spec (use `superpowers:writing-plans` for structure): the exact files, the repository interface, each widget with its values from the approved artboard source mapped to theme tokens, the screens_test additions, the tests. It must be complete enough for a Sonnet engineer to follow without design judgment.
+Write `## Implementation plan` into the spec (use `superpowers:writing-plans` for structure): the exact files, the repository interface, each widget with its values from the approved artboard source mapped to theme tokens, the screens_test additions, the tests. It must be complete enough for a Sonnet engineer to follow without design judgment. Name every file to read and edit, and the existing widgets and tokens to reuse, so agents don't explore.
 
 ## 5. Build
-→ `backend-engineer` (if the feature needs data) and → `flutter-engineer`, **in parallel**, both with the spec path. The Flutter side works against the interface and the fake.
+→ `backend-engineer` (if the feature needs data) and → `flutter-engineer`, **in parallel**, both with the spec path. One screen or file group per run; if the plan is bigger, split it into sequential runs. The Flutter side works against the interface and the fake.
 If the backend wrote a migration: ask the owner, then apply it (Supabase MCP `apply_migration`, or `supabase db push`).
 
 ## 6. Harden
@@ -39,6 +39,12 @@ Run `/security-review` on the branch.
 
 ## 8. App Map
 → `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`.
+
+## Token budget
+- Brief each agent once, with every instruction and all feedback in one message. A rerun rebuilds its whole context.
+- Do work inline when it takes about a dozen tool calls or fewer (for example small fixes after QA). An agent costs about 25k tokens before it starts.
+- Agents run only the tests for what they touched. The full `flutter analyze` and `flutter test` run once, in QA.
+- After steps 4, 6 and 8, tell the owner this is a good point to `/compact` or start a fresh session. The spec holds the state.
 
 ## 9. ★ Approve and close
 Report what every step found (and which couldn't run). Ask the owner to approve. Then commit on a branch off `main` and fast-forward merge (no Claude attribution).

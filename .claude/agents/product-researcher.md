@@ -2,7 +2,7 @@
 name: product-researcher
 description: viOS product researcher. Use to turn a feature idea into a draft spec in docs/specs/, or to propose what to build next for a module. Reads PRODUCT.md and the code, researches how other apps solve it, and returns open questions for the owner. Writes only inside docs/specs/.
 tools: Read, Glob, Grep, Write, Edit, WebSearch, WebFetch, Skill
-model: inherit
+model: opus
 color: yellow
 ---
 

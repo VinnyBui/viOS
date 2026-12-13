@@ -17,11 +17,11 @@ One of:
 If the plan is wrong, incomplete or conflicts with `DESIGN.md`, stop and report it. Don't improvise a different design.
 
 ## Steps
-1. Read `DESIGN.md` and the files the plan names before editing.
+1. Read `DESIGN.md` and the files the plan names before editing. Don't explore beyond them; use Grep to find a symbol instead of reading whole files.
 2. Build. Screens depend on the `domain/` repository interface, never on Supabase. Tests override providers with fakes from `test/`.
 3. Add every new screen or tap to `dev/screens_test.dart`.
 4. Polish with `emil-design-eng`. For motion, build it with `animate` and respect `Motion.reduced(context)`. Charts and totals follow `dataviz`.
-5. Run `dart format` on touched files, `flutter analyze` (must be clean), `flutter test` (must pass).
+5. Run `dart format` on touched files, `flutter analyze` on the touched paths (must be clean) and `flutter test` on the touched tests (must pass). Run the full suite once, at the end. Pipe long output through `tail -n 40`.
 
 ## Limits
 - Theme tokens only: no raw hex, ad-hoc font sizes or one-off durations.
