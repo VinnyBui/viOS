@@ -328,20 +328,12 @@ class _DayCell extends StatelessWidget {
     return SizedBox(
       height: 44,
       child: Center(
-        child: on
-            ? RingDot(colour: rings[d] ?? AppColors.ink, child: number)
-            : Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: isToday
-                      ? Border.all(color: AppColors.ink, width: 1.5)
-                      : null,
-                ),
-                child: number,
-              ),
+        child: DayDot(
+          colour: on ? rings[d] ?? AppColors.ink : null,
+          today: isToday,
+          future: date.isAfter(today),
+          child: number,
+        ),
       ),
     );
   }

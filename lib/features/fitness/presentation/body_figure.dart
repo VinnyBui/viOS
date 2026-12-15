@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -19,6 +19,10 @@ Color bodyColor(BodyGroup g) =>
       BodyGroup.core => 5,
     }];
 
+/// A body group's helper-muscle colour: [bodyColor] mixed toward the card.
+Color bodyTint(BodyGroup g) =>
+    FitnessColors.workoutTint[FitnessColors.workout.indexOf(bodyColor(g))];
+
 /// A group's muscles in the order their tiles come.
 List<Muscle> tileMuscles(BodyGroup g) => g == BodyGroup.arms
     ? const [Muscle.biceps, Muscle.forearms, Muscle.triceps]
@@ -27,7 +31,14 @@ List<Muscle> tileMuscles(BodyGroup g) => g == BodyGroup.arms
 /// What one drawing of the body shows: which side, how much of it, and the
 /// regions lit.
 class BodyArt {
-  const BodyArt._(this.back, this.crop, this.lit, this.color);
+  const BodyArt._(
+    this.back,
+    this.crop,
+    this.lit,
+    this.color, {
+    this.helper = const {},
+    this.fills = const {},
+  });
 
   factory BodyArt.group(BodyGroup g) {
     final (back, crop, lit) = switch (g) {
@@ -103,7 +114,134 @@ class BodyArt {
     return BodyArt._(back, crop, {p.name}, bodyColor(p.muscle.group));
   }
 
+  /// One side of a past workout. Each lit region takes its body group's
+  /// colour: [main] muscles in full, [helper] muscles in the group's tint. The
+  /// crop is the same for both sides, so a figure turning between them holds
+  /// still: the smallest that covers every muscle lit on either side.
+  factory BodyArt.workout({
+    required bool back,
+    required Set<Muscle> main,
+    required Set<Muscle> helper,
+  }) {
+    final all = {...main, ...helper};
+    final groups = {for (final m in all) m.group};
+    final Rect crop;
+    if (groups.length == 1) {
+      crop = switch (groups.single) {
+        BodyGroup.back || BodyGroup.chest => _torso,
+        BodyGroup.shoulders => const Rect.fromLTWH(60, 60, 280, 420),
+        BodyGroup.arms => const Rect.fromLTWH(60, 100, 280, 420),
+        BodyGroup.core => const Rect.fromLTWH(85, 150, 230, 345),
+        BodyGroup.legs =>
+          all.every(_isBack)
+              ? const Rect.fromLTWH(85, 380, 230, 345)
+              : const Rect.fromLTWH(85, 350, 230, 345),
+      };
+    } else if (groups.isNotEmpty && !groups.contains(BodyGroup.legs)) {
+      crop = _torso;
+    } else {
+      crop = _fullBody;
+    }
+    final lit = <String>{}, tinted = <String>{};
+    final fills = <String, Color>{};
+    for (final m in main) {
+      for (final r in _regions(m, back)) {
+        lit.add(r);
+        fills[r] = bodyColor(m.group);
+      }
+    }
+    for (final m in helper) {
+      for (final r in _regions(m, back)) {
+        if (lit.contains(r)) continue;
+        tinted.add(r);
+        fills[r] = bodyTint(m.group);
+      }
+    }
+    return BodyArt._(
+      back,
+      crop,
+      lit,
+      NightColors.rule,
+      helper: tinted,
+      fills: fills,
+    );
+  }
+
+  /// What a past workout looks like: the front, then the back, for each side
+  /// it lights. Nothing lit gives one grey full-body front.
+  static List<BodyArt> workoutViews({
+    required Set<Muscle> main,
+    required Set<Muscle> helper,
+  }) {
+    final all = {...main, ...helper};
+    final sides = [
+      if (all.any((m) => !_isBack(m))) false,
+      if (all.any(_isBack)) true,
+    ];
+    if (sides.isEmpty) {
+      return const [BodyArt._(false, _fullBody, {}, NightColors.rule)];
+    }
+    return [
+      for (final back in sides)
+        BodyArt.workout(back: back, main: main, helper: helper),
+    ];
+  }
+
+  /// The side to hold when nothing turns: the one with more main muscles, the
+  /// front on a tie.
+  static BodyArt workoutStill({
+    required Set<Muscle> main,
+    required Set<Muscle> helper,
+  }) {
+    final views = workoutViews(main: main, helper: helper);
+    if (views.length == 1) return views.single;
+    final backs = main.where(_isBack).length;
+    return backs > main.length - backs ? views.last : views.first;
+  }
+
+  /// Muscles seen from behind; the rest are seen from the front.
+  static bool _isBack(Muscle m) => const {
+    Muscle.lats,
+    Muscle.middleBack,
+    Muscle.lowerBack,
+    Muscle.traps,
+    Muscle.triceps,
+    Muscle.hamstrings,
+    Muscle.glutes,
+    Muscle.calves,
+  }.contains(m);
+
+  /// The drawn regions of [m] on the [back] or front of the body.
+  static Set<String> _regions(Muscle m, bool back) {
+    if (back) {
+      return switch (m) {
+        Muscle.lats => const {'lats'},
+        Muscle.middleBack => const {'middleBack'},
+        Muscle.lowerBack => const {'lowerBack'},
+        Muscle.traps => const {'traps'},
+        Muscle.triceps => const {'triceps'},
+        Muscle.hamstrings => const {'hamstrings'},
+        Muscle.glutes => const {'glutes'},
+        Muscle.calves => const {'calves'},
+        Muscle.shoulders => const {'rearDelts'},
+        _ => const {},
+      };
+    }
+    return switch (m) {
+      Muscle.abdominals => const {'abs', 'obliques'},
+      Muscle.chest => const {'upperChest', 'midChest', 'lowerChest'},
+      Muscle.shoulders => const {'sideDelts', 'frontDelts'},
+      Muscle.biceps => const {'upperArm', 'biceps'},
+      Muscle.forearms => const {'forearms'},
+      Muscle.quadriceps => const {'quads'},
+      Muscle.adductors => const {'innerThigh'},
+      Muscle.abductors => const {'outerThigh'},
+      _ => const {},
+    };
+  }
+
   static const _torso = Rect.fromLTWH(85, 85, 230, 345);
+  static const _fullBody = Rect.fromLTWH(40, 20, 320, 800);
   static Rect _leg(double top) => Rect.fromLTWH(95, top, 210, 315);
 
   final bool back;
@@ -112,6 +250,15 @@ class BodyArt {
   final Rect crop;
   final Set<String> lit;
   final Color color;
+
+  /// A workout's helper regions, in each group's tint.
+  final Set<String> helper;
+
+  /// The colour of each lit region, when it isn't one [color] for all.
+  final Map<String, Color> fills;
+
+  /// The whole body, drawn tall and thin.
+  bool get fullBody => crop == _fullBody;
 }
 
 /// The body with [art]'s regions lit; [lit] false leaves it all grey. Purely
@@ -189,7 +336,16 @@ class _BodyPainter extends CustomPainter {
       for (final (name, path) in regions) {
         canvas
           ..drawPath(path, body)
-          ..drawPath(path, lit && art.lit.contains(name) ? on : unlit)
+          ..drawPath(
+            path,
+            !lit
+                ? unlit
+                : art.fills[name] != null
+                ? (Paint()..color = art.fills[name]!)
+                : art.lit.contains(name)
+                ? on
+                : unlit,
+          )
           ..drawPath(path, edge);
       }
       if (detail) {
@@ -211,6 +367,8 @@ class _BodyPainter extends CustomPainter {
       old.art.back != art.back ||
       old.art.crop != art.crop ||
       old.art.color != art.color ||
+      !mapEquals(old.art.fills, art.fills) ||
+      !setEquals(old.art.helper, art.helper) ||
       !setEquals(old.art.lit, art.lit);
 }
 

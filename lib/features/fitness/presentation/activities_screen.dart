@@ -295,7 +295,7 @@ class _MatchCard extends StatelessWidget {
   }
 }
 
-/// Monday to Sunday of this week, a trained day filled in paper white.
+/// Monday to Sunday of this week, a trained day a disc in its workout's colour.
 class _ThisWeek extends StatelessWidget {
   const _ThisWeek({required this.log, required this.now});
 
@@ -316,7 +316,7 @@ class _ThisWeek extends StatelessWidget {
         if (!dateOnly(s.startedAt).isBefore(monday)) s,
     ];
     final trained = {for (final s in week) dateOnly(s.startedAt)};
-    // Each trained day's ring: the colour of its first workout.
+    // Each trained day's disc: the colour of its first workout.
     final rings = <DateTime, Color>{};
     final named = <DateTime, String>{};
     if (log case final l?) {
@@ -358,23 +358,22 @@ class _ThisWeek extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      if (trained.contains(d))
-                        RingDot(colour: rings[d] ?? AppColors.ink)
-                      else
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: d.isAfter(today) ? null : NightColors.card,
-                            border: d == today
-                                ? Border.all(color: AppColors.ink, width: 1.5)
-                                : d.isAfter(today)
-                                ? Border.all(color: NightColors.rule)
-                                : null,
-                          ),
+                      DayDot(
+                        colour: trained.contains(d)
+                            ? rings[d] ?? AppColors.ink
+                            : null,
+                        today: d == today,
+                        future: d.isAfter(today),
+                        child: _DayNumber(
+                          d.day,
+                          colour: trained.contains(d)
+                              ? NightColors.ground
+                              : d.isAfter(today)
+                              ? AppColors.inkMuted
+                              : AppColors.inkSoft,
                         ),
-                      const SizedBox(height: 6),
+                      ),
+                      const SizedBox(height: 8),
                       // Big text shrinks to its cell instead of running into
                       // the next day's label.
                       FittedBox(
@@ -400,6 +399,27 @@ class _ThisWeek extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A date inside a [DayDot], shrunk to fit at big text.
+class _DayNumber extends StatelessWidget {
+  const _DayNumber(this.day, {required this.colour});
+
+  final int day;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      '$day',
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: colour,
+        fontWeight: FontWeight.w600,
+        fontFeatures: AppFonts.tabular,
+      ),
+    ),
+  );
 }
 
 /// One day's workouts under a label and that day's total.

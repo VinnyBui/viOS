@@ -6,7 +6,7 @@ import 'catalog.dart';
 const maxWorkoutName = 60;
 
 /// How many colours workouts take turns in.
-const workoutPaletteSize = 6;
+const workoutPaletteSize = 10;
 
 /// A workout name as compared: edge spaces and case ignored.
 String nameKey(String name) => name.trim().toLowerCase();
@@ -289,7 +289,7 @@ class FitnessLog {
   }
 
   /// This log with a colour stored for every workout name that has none,
-  /// handed out in order of first use and repeating after six.
+  /// handed out in order of first use and repeating after ten.
   FitnessLog withColours() {
     final next = {...colours};
     for (final k in _namesByFirstUse()) {
@@ -437,6 +437,27 @@ class FitnessLog {
     // that entry trains, so it isn't lost from every group until matched.
     if (!e.custom) return catalog.byName(e.name)?.primary ?? const [];
     return const [];
+  }
+
+  /// The muscles [w] trains: [main] are its exercises' primary muscles and
+  /// [helper] their secondary ones that aren't also main. Exercises with no
+  /// muscles known (unmatched, untagged) add nothing.
+  ({Set<Muscle> main, Set<Muscle> helper}) musclesOf(
+    Workout w,
+    ExerciseCatalog catalog,
+  ) {
+    final main = <Muscle>{};
+    final helper = <Muscle>{};
+    for (final x in w.exercises) {
+      final e = exercise(x.exerciseId);
+      if (e == null) continue;
+      main.addAll(primaryMuscles(e, catalog));
+      final lib = e.catalogId != null
+          ? catalog.byId(e.catalogId!)
+          : (e.custom ? null : catalog.byName(e.name));
+      if (lib != null) helper.addAll(lib.secondary);
+    }
+    return (main: main, helper: helper.difference(main));
   }
 
   /// The chest and shoulder parts [e] is listed under: the user's own if set,

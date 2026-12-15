@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -51,45 +53,79 @@ class WorkoutTile extends StatelessWidget {
   );
 }
 
-/// A trained day: a paper-white dot ringed 3px in its workout's colour.
-class RingDot extends StatelessWidget {
-  const RingDot({super.key, required this.colour, this.child});
+/// One day in a week or month. A trained day is a solid disc in its
+/// workout's [colour] with the date in [child]. [today] ringed 1.5px in paper
+/// white: outside the disc when trained (it overflows the 36px box, unclipped),
+/// on the circle's edge otherwise. A day to come ([future]) is a 1px outline.
+class DayDot extends StatelessWidget {
+  const DayDot({
+    super.key,
+    this.colour,
+    this.child,
+    this.today = false,
+    this.future = false,
+  });
 
-  final Color colour;
+  final Color? colour;
   final Widget? child;
+  final bool today, future;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: const Size.square(36),
-    painter: _RingPainter(colour),
-    child: SizedBox.square(dimension: 36, child: Center(child: child)),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => CustomPaint(
+      size: const Size.square(36),
+      painter: _DayPainter(
+        colour,
+        today: today,
+        future: future,
+        // A ring wider than its cell runs into the next day's disc.
+        ringRadius: box.hasBoundedWidth
+            ? math.max(18.75, math.min(20.5, box.maxWidth / 2 - 0.75))
+            : 20.5,
+      ),
+      child: SizedBox.square(dimension: 36, child: Center(child: child)),
+    ),
   );
 }
 
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.colour);
+class _DayPainter extends CustomPainter {
+  const _DayPainter(
+    this.colour, {
+    required this.today,
+    required this.future,
+    required this.ringRadius,
+  });
 
-  static const _ring = 3.0;
-
-  final Color colour;
+  final Color? colour;
+  final double ringRadius;
+  final bool today, future;
 
   @override
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final radius = size.width / 2;
-    canvas.drawCircle(centre, radius, Paint()..color = AppColors.ink);
-    canvas.drawCircle(
-      centre,
-      radius - _ring / 2,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _ring
-        ..color = colour,
-    );
+    Paint stroke(Color c, double w) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..color = c;
+    if (colour case final c?) {
+      canvas.drawCircle(centre, radius, Paint()..color = c);
+      if (today) {
+        canvas.drawCircle(centre, ringRadius, stroke(AppColors.ink, 1.5));
+      }
+    } else if (today) {
+      canvas.drawCircle(centre, radius - 0.75, stroke(AppColors.ink, 1.5));
+    } else if (future) {
+      canvas.drawCircle(centre, radius - 0.5, stroke(NightColors.rule, 1));
+    }
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.colour != colour;
+  bool shouldRepaint(_DayPainter old) =>
+      old.colour != colour ||
+      old.today != today ||
+      old.future != future ||
+      old.ringRadius != ringRadius;
 }
 
 /// The colour [name] has in [log].
