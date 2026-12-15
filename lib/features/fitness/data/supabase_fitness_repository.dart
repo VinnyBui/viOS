@@ -252,16 +252,10 @@ class SupabaseFitnessRepository implements FitnessRepository {
     Map<String, Object?> values,
     List<String> parts,
   ) async {
-    Future<void> update(Map<String, Object?> v) =>
-        _client.from('fitness_exercises').update(v).eq('id', exerciseId);
-    try {
-      await update({...values, 'parts': parts});
-    } on PostgrestException catch (e) {
-      // A database without the parts column yet: with none to store, the rest
-      // can still be saved.
-      if (e.code != 'PGRST204' || parts.isNotEmpty) rethrow;
-      await update(values);
-    }
+    await _client
+        .from('fitness_exercises')
+        .update({...values, 'parts': parts})
+        .eq('id', exerciseId);
   }
 
   /// Runs [call] and turns every way it can fail into a [FitnessFailure].
