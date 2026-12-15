@@ -18,6 +18,33 @@ abstract interface class FitnessRepository {
 
   /// Deletes an exercise, its sets, and any workout left with none.
   Future<void> deleteExercise(String exerciseId);
+
+  /// Links [exerciseId] to library entry [catalogId] and renames it [name]
+  /// (the library's name). Another exercise already linked to that entry or
+  /// already called [name] merges with it: its sets join one history.
+  /// Returns the id that was kept, which may be the other one's.
+  Future<String> link(String exerciseId, String catalogId, String name);
+
+  /// Sets the user's own primary [muscles] (library muscle ids) and chest or
+  /// shoulder [parts] on an exercise, replacing both; empty means "use the
+  /// library's".
+  Future<void> setMuscles(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  });
+
+  /// Stores [exercise] with no sets yet: a library exercise the user retagged
+  /// before ever doing it.
+  Future<void> addExercise(Exercise exercise);
+
+  /// Makes [exerciseId] the user's own: unlinked, tagged with [muscles] and
+  /// [parts].
+  Future<void> markCustom(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  });
 }
 
 /// Something went wrong reaching the workouts; [message] is safe to show.

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'catalog.dart';
+
 /// The longest workout name the database takes.
 const maxWorkoutName = 60;
 
@@ -9,19 +11,89 @@ const workoutPaletteSize = 6;
 /// A workout name as compared: edge spaces and case ignored.
 String nameKey(String name) => name.trim().toLowerCase();
 
+const _keep = Object();
+
+/// The parts a merge leaves on [kept]: its own, or, when it has none, those of
+/// the exercises merged into it (as `link_exercise` does).
+List<String> mergedParts(Exercise? kept, Iterable<Exercise> gone) {
+  if (kept != null && kept.parts.isNotEmpty) return kept.parts;
+  return {for (final e in gone) ...e.parts}.toList();
+}
+
+/// One of the user's exercises. Linked to a library entry ([catalogId]), it
+/// carries the library's name; otherwise it's either still to be matched or,
+/// once [custom], the user's own.
 class Exercise {
-  const Exercise({required this.id, required this.name});
+  const Exercise({
+    required this.id,
+    required this.name,
+    this.catalogId,
+    this.muscles = const [],
+    this.parts = const [],
+    this.custom = false,
+  });
 
   final String id;
 
-  /// Includes the variation ("Iso cable rear delts"), so each variation has
-  /// its own history.
+  /// Includes the variation ("Iso cable rear delts", "Wide-Grip Lat
+  /// Pulldown"), so each variation has its own history.
   final String name;
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name};
+  /// The library entry it's linked to, if any.
+  final String? catalogId;
 
-  static Exercise fromJson(Map<String, Object?> json) =>
-      Exercise(id: json['id']! as String, name: json['name']! as String);
+  /// The user's own primary muscles, as library muscle ids. A custom
+  /// exercise's tags; on a linked one, empty means the library's muscles and
+  /// anything else is the user's correction.
+  final List<String> muscles;
+
+  /// The chest and shoulder parts the user picked ([MusclePart] ids); empty
+  /// means the library's, if any.
+  final List<String> parts;
+
+  /// The user said it's their own, not a library exercise.
+  final bool custom;
+
+  bool get linked => catalogId != null;
+
+  Exercise copyWith({
+    String? id,
+    String? name,
+    Object? catalogId = _keep,
+    List<String>? muscles,
+    List<String>? parts,
+    bool? custom,
+  }) => Exercise(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    catalogId: identical(catalogId, _keep)
+        ? this.catalogId
+        : catalogId as String?,
+    muscles: muscles ?? this.muscles,
+    parts: parts ?? this.parts,
+    custom: custom ?? this.custom,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    if (catalogId != null) 'catalog_id': catalogId,
+    if (muscles.isNotEmpty) 'muscles': muscles,
+    if (parts.isNotEmpty) 'parts': parts,
+    if (custom) 'custom': true,
+  };
+
+  /// Reads exercises saved on the phone before they had library fields too.
+  static Exercise fromJson(Map<String, Object?> json) => Exercise(
+    id: json['id']! as String,
+    name: json['name']! as String,
+    catalogId: json['catalog_id'] as String?,
+    muscles: [
+      for (final m in (json['muscles'] as List?) ?? const []) m as String,
+    ],
+    parts: [for (final p in (json['parts'] as List?) ?? const []) p as String],
+    custom: json['custom'] as bool? ?? false,
+  );
 }
 
 /// One set as logged: pounds and reps.
@@ -123,6 +195,32 @@ class Workout {
         if (e.exerciseId != exerciseId) e,
     ],
   );
+
+  /// [from]'s sets filed under [to]. Where both were done, they become one
+  /// exercise in the earlier slot, its sets in the order they were done.
+  Workout withExerciseId(String from, String to) {
+    if (from == to || !exercises.any((e) => e.exerciseId == from)) return this;
+    final out = <ExerciseSets>[];
+    for (final e in exercises) {
+      final id = e.exerciseId == from ? to : e.exerciseId;
+      final at = id == to ? out.indexWhere((x) => x.exerciseId == to) : -1;
+      if (at >= 0) {
+        out[at] = ExerciseSets(
+          exerciseId: to,
+          sets: [...out[at].sets, ...e.sets],
+        );
+      } else {
+        out.add(ExerciseSets(exerciseId: id, sets: e.sets));
+      }
+    }
+    return Workout(
+      id: id,
+      name: name,
+      startedAt: startedAt,
+      finishedAt: finishedAt,
+      exercises: out,
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -302,6 +400,112 @@ class FitnessLog {
       if (s.name.trim().toLowerCase() == key) return s;
     }
     return null;
+  }
+
+  /// The exercise linked to library entry [catalogId], if the user has it.
+  Exercise? linkedTo(String catalogId) {
+    for (final e in exercises) {
+      if (e.catalogId == catalogId) return e;
+    }
+    return null;
+  }
+
+  /// The other exercise that linking [exerciseId] to [catalogId] under
+  /// [name] would merge it with (one already linked to it, or already
+  /// called that), or null when linking merges nothing.
+  Exercise? mergeTarget(String exerciseId, String catalogId, String name) {
+    final key = nameKey(name);
+    Exercise? byName;
+    for (final e in exercises) {
+      if (e.id == exerciseId) continue;
+      if (e.catalogId == catalogId) return e;
+      if (nameKey(e.name) == key) byName ??= e;
+    }
+    return byName;
+  }
+
+  /// [e]'s primary muscles: the user's own if set, else the library's, else
+  /// none (an untagged custom exercise, or a link the library dropped).
+  List<Muscle> primaryMuscles(Exercise e, ExerciseCatalog catalog) {
+    if (e.muscles.isNotEmpty) {
+      return [for (final id in e.muscles) ?Muscle.byId(id)];
+    }
+    if (e.catalogId case final id?) {
+      return catalog.byId(id)?.primary ?? const [];
+    }
+    // Not matched yet but already named like a library entry: it trains what
+    // that entry trains, so it isn't lost from every group until matched.
+    if (!e.custom) return catalog.byName(e.name)?.primary ?? const [];
+    return const [];
+  }
+
+  /// The chest and shoulder parts [e] is listed under: the user's own if set,
+  /// else its library entry's. Only parts of a muscle it trains count, so an
+  /// exercise retagged away from the chest isn't listed under a chest part.
+  Set<MusclePart> partsOf(Exercise e, ExerciseCatalog catalog) {
+    final muscles = primaryMuscles(e, catalog);
+    final parts = e.parts.isNotEmpty
+        ? [for (final id in e.parts) ?MusclePart.byId(id)]
+        : [?catalog.byId(e.catalogId ?? '')?.part];
+    return {
+      for (final p in parts)
+        if (muscles.contains(p.muscle)) p,
+    };
+  }
+
+  /// The groups [e] trains: those of its primary muscles.
+  Set<BodyGroup> groupsOf(Exercise e, ExerciseCatalog catalog) => {
+    for (final m in primaryMuscles(e, catalog)) m.group,
+  };
+
+  /// The groups to offer first for a workout called [workoutName]: those
+  /// its last workout under that name trained, most sets first; else the
+  /// groups its words point at; else none.
+  List<BodyGroup> suggestedGroups(String workoutName, ExerciseCatalog catalog) {
+    if (lastNamed(workoutName) case final past?) {
+      final sets = <BodyGroup, int>{};
+      for (final x in past.exercises) {
+        final e = exercise(x.exerciseId);
+        if (e == null) continue;
+        for (final g in groupsOf(e, catalog)) {
+          sets[g] = (sets[g] ?? 0) + x.sets.length;
+        }
+      }
+      if (sets.isNotEmpty) {
+        return BodyGroup.values.where(sets.containsKey).toList()
+          ..sort((a, b) => sets[b]!.compareTo(sets[a]!));
+      }
+    }
+    return catalog.groupsFromName(workoutName);
+  }
+
+  /// Exercises neither linked nor marked custom: the matching list's to-do,
+  /// the most sets first, then A–Z.
+  List<Exercise> get unmatched {
+    final sets = {for (final e in exercises) e.id: usage(e.id).sets};
+    return [
+      for (final e in exercises)
+        if (e.catalogId == null && !e.custom) e,
+    ]..sort((a, b) {
+      final bySets = sets[b.id]!.compareTo(sets[a.id]!);
+      return bySets != 0
+          ? bySets
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+  }
+
+  /// When [exerciseId] was last done, if it's in the recent workouts.
+  DateTime? lastDone(String exerciseId) {
+    DateTime? last;
+    for (final s in sessions) {
+      if (!s.exercises.any(
+        (e) => e.exerciseId == exerciseId && e.sets.isNotEmpty,
+      )) {
+        continue;
+      }
+      if (last == null || s.startedAt.isAfter(last)) last = s.startedAt;
+    }
+    return last;
   }
 
   /// The days [month] (any day in it) had a workout.
@@ -528,3 +732,10 @@ String notesLine(List<SetEntry> sets) {
       .map((g) => '${weightLabel(g.weight)} × ${g.reps.join(', ')}')
       .join(' · ');
 }
+
+/// An own exercise's name, written like the library's: each word starts with a
+/// capital. The other letters stay as typed, so "EZ" and "DB" survive.
+String capitalizeWords(String name) => name.replaceAllMapped(
+  RegExp(r'(^|[\s\-/(])(\p{Ll})', unicode: true),
+  (m) => '${m[1]}${m[2]!.toUpperCase()}',
+);

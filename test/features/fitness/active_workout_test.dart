@@ -190,6 +190,17 @@ void main() {
       expect(w.current!.exercise.id, 'bench');
     });
 
+    test('move reorders, keeping the sets and the exercise on screen', () {
+      var w = chest().logSet().add(delts, sampleLog()).goTo(0);
+      w = w.move(2, 0);
+      expect(w.items.map((i) => i.exercise.id), ['delts', 'incline', 'bench']);
+      expect(w.current!.exercise.id, 'incline');
+      expect(w.current!.sets, hasLength(1));
+      w = w.move(0, 2);
+      expect(w.items.map((i) => i.exercise.id), ['incline', 'bench', 'delts']);
+      expect(w.index, 0);
+    });
+
     test('swap replaces the exercise and starts it fresh', () {
       var w = chest().logSet();
       w = w.swap(0, delts, sampleLog());
