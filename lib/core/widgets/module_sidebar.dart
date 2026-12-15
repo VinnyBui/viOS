@@ -288,7 +288,12 @@ class _ModuleSidebar extends ConsumerWidget {
     // The next account starts on this month.
     container.invalidate(viewedMonthProvider);
     // The router redirect sends us to login once the session clears.
-    await auth.signOut();
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // The session on this phone is cleared before the server is told, so
+      // they are already signed out. There is nothing to tell them.
+    }
   }
 
   /// Closes the sidebar, and says whether to go ahead with leaving. "Keep
