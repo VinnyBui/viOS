@@ -26,6 +26,7 @@ Future<MuscleTags?> showTagSheet(
   String? note,
   BodyGroup? open,
   bool cancel = false,
+  TextEditingController? nameField,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   // The fitness theme is applied per route, so it has to come along.
@@ -43,6 +44,7 @@ Future<MuscleTags?> showTagSheet(
           note: note,
           open: open,
           cancel: cancel,
+          nameField: nameField,
         ),
       ),
       // Rises like the other full-screen sheets; reduced motion only fades.
@@ -81,7 +83,12 @@ class _TagScreen extends StatefulWidget {
     required this.note,
     required this.open,
     required this.cancel,
+    required this.nameField,
   });
+
+  /// When set, the name is an editable field on the first screen; the caller
+  /// reads it after Save.
+  final TextEditingController? nameField;
 
   final String name;
   final List<String> initial;
@@ -109,6 +116,22 @@ class _TagScreenState extends State<_TagScreen> {
     for (final id in widget.initial) ?Muscle.byId(id),
     ..._parts.keys,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    widget.nameField?.addListener(_nameChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.nameField?.removeListener(_nameChanged);
+    super.dispose();
+  }
+
+  void _nameChanged() => setState(() {});
+
+  bool get _nameOk => widget.nameField?.text.trim().isNotEmpty ?? true;
 
   /// The open group; none on the group tiles.
   late BodyGroup? _group = widget.open;
@@ -253,13 +276,24 @@ class _TagScreenState extends State<_TagScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            group?.label ?? widget.name,
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                        ),
+                        child: group == null && widget.nameField != null
+                            ? TextField(
+                                controller: widget.nameField,
+                                maxLength: 80,
+                                textCapitalization: TextCapitalization.words,
+                                textInputAction: TextInputAction.done,
+                                decoration: const InputDecoration(
+                                  labelText: 'Name',
+                                  counterText: '',
+                                ),
+                              )
+                            : Semantics(
+                                header: true,
+                                child: Text(
+                                  group?.label ?? widget.name,
+                                  style: theme.textTheme.headlineMedium,
+                                ),
+                              ),
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
@@ -320,7 +354,7 @@ class _TagScreenState extends State<_TagScreen> {
             ),
           ),
         FilledButton(
-          onPressed: _muscles.isEmpty || missing.isNotEmpty
+          onPressed: _muscles.isEmpty || missing.isNotEmpty || !_nameOk
               ? null
               : () => Navigator.of(context).pop(_chosen),
           child: const Text('Save'),
@@ -336,6 +370,65 @@ class _TagScreenState extends State<_TagScreen> {
                 ? 'Cancel'
                 : 'Skip',
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for a new name for [name], in a sheet. Null when it's dismissed.
+Future<String?> askExerciseName(BuildContext context, String name) =>
+    showNightSheet<String>(context, (context) => _NameForm(name: name));
+
+class _NameForm extends StatefulWidget {
+  const _NameForm({required this.name});
+
+  final String name;
+
+  @override
+  State<_NameForm> createState() => _NameFormState();
+}
+
+class _NameFormState extends State<_NameForm> {
+  late final _field = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _field.text.trim();
+    if (name.isNotEmpty) Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Rename exercise', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _field,
+          autofocus: true,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _save(),
+          decoration: const InputDecoration(
+            labelText: 'Exercise name',
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: _field.text.trim().isEmpty ? null : _save,
+          child: const Text('Save'),
         ),
       ],
     );

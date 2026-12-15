@@ -25,6 +25,14 @@ abstract interface class FitnessRepository {
   /// Returns the id that was kept, which may be the other one's.
   Future<String> link(String exerciseId, String catalogId, String name);
 
+  /// Renames the user's own exercise [exerciseId]. Fails when another of
+  /// theirs already has that name.
+  Future<void> renameExercise(String exerciseId, String name);
+
+  /// Merges [fromId] into the user's own exercise [intoId]: its sets join
+  /// that one's history and it is deleted. Returns [intoId].
+  Future<String> merge(String fromId, String intoId);
+
   /// Sets the user's own primary [muscles] (library muscle ids) and chest or
   /// shoulder [parts] on an exercise, replacing both; empty means "use the
   /// library's".

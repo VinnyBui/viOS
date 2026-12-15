@@ -50,39 +50,56 @@ Future<void> linkExercise(
   () => ref.read(fitnessLogProvider.notifier).link(e.id, c.id, c.name),
 );
 
+Future<bool?> _confirmMergeInto(
+  BuildContext context,
+  FitnessLog log,
+  Exercise a,
+  Exercise b,
+) => _mergeSheet(
+  context,
+  '${a.name} becomes ${b.name}. '
+  'Their ${plural(log.usage(a.id).sets + log.usage(b.id).sets, 'set')} '
+  'join one history.',
+);
+
 Future<bool?> _confirmMerge(
   BuildContext context,
   FitnessLog log,
   Exercise a,
   Exercise b,
   CatalogExercise c,
-) => showNightSheet<bool>(context, (context) {
-  final theme = Theme.of(context);
-  return Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('Merge exercises?', style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 8),
-      Text(
-        mergeSentence(log, a, b, c),
-        style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
-      ),
-      Text('This can’t be undone.', style: theme.textTheme.bodySmall),
-      const SizedBox(height: 24),
-      FilledButton(
-        onPressed: () => Navigator.of(context).pop(true),
-        child: const Text('Merge'),
-      ),
-      const SizedBox(height: 4),
-      TextButton(
-        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        onPressed: () => Navigator.of(context).pop(false),
-        child: const Text('Cancel'),
-      ),
-    ],
-  );
-});
+) => _mergeSheet(context, mergeSentence(log, a, b, c));
+
+Future<bool?> _mergeSheet(BuildContext context, String sentence) =>
+    showNightSheet<bool>(context, (context) {
+      final theme = Theme.of(context);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Merge exercises?', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(
+            sentence,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.inkSoft,
+            ),
+          ),
+          Text('This can’t be undone.', style: theme.textTheme.bodySmall),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Merge'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+        ],
+      );
+    });
 
 /// Opens the library to pick what [e] is, and links it, asking first when
 /// that would merge it with another of the user's exercises.
@@ -99,14 +116,26 @@ Future<void> pickAndLink(
     log: log,
     catalog: catalog,
     workoutName: '',
-    skip: const {},
+    skip: {e.id},
     title: 'Pick a match',
     libraryOnly: true,
     initialQuery: e.name,
     now: now,
   );
-  final id = picked?.catalogId;
-  if (picked == null || id == null || !context.mounted) return;
+  if (picked == null || !context.mounted) return;
+  if (picked.catalogId == null) {
+    final into = log.exercise(picked.id);
+    if (into == null) return;
+    final sure = await _confirmMergeInto(context, log, e, into);
+    if (sure != true || !context.mounted) return;
+    await runGuarded(
+      context,
+      () => ref.read(fitnessLogProvider.notifier).merge(e.id, into.id),
+    );
+    return;
+  }
+  final id = picked.catalogId;
+  if (id == null) return;
   final c = catalog.byId(id);
   if (c == null) return;
   final other = picked.id != e.id ? log.exercise(picked.id) : null;
@@ -283,18 +312,21 @@ class _ListState extends ConsumerState<_List> {
           now: now,
         );
       case _Choice.custom:
+        final nameField = TextEditingController(text: e.name);
         final tags = await showTagSheet(
           context,
           name: e.name,
           initial: e.muscles,
           parts: log.partsOf(e, catalog),
+          nameField: nameField,
         );
+        final name = nameField.text;
         if (tags == null || !context.mounted) return;
         await runGuarded(
           context,
           () => ref
               .read(fitnessLogProvider.notifier)
-              .markCustom(e.id, tags.muscles, parts: tags.parts),
+              .markCustom(e.id, tags.muscles, parts: tags.parts, name: name),
         );
     }
   }

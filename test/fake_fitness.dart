@@ -159,6 +159,28 @@ class FakeFitnessRepository implements FitnessRepository {
   }
 
   @override
+  Future<void> renameExercise(String exerciseId, String name) async {
+    _check();
+    _update(exerciseId, (e) => e.copyWith(name: name.trim()));
+  }
+
+  @override
+  Future<String> merge(String fromId, String intoId) async {
+    _check();
+    if (fromId == intoId ||
+        !exercises.any((e) => e.id == fromId) ||
+        !exercises.any((e) => e.id == intoId)) {
+      throw const FitnessFailure("Couldn't merge the exercises. Try again.");
+    }
+    workouts = [for (final w in workouts) w.withExerciseId(fromId, intoId)];
+    exercises = [
+      for (final e in exercises)
+        if (e.id != fromId) e,
+    ];
+    return intoId;
+  }
+
+  @override
   Future<void> setMuscles(
     String exerciseId,
     List<String> muscles, {

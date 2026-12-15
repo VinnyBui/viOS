@@ -211,6 +211,24 @@ class SupabaseFitnessRepository implements FitnessRepository {
       );
 
   @override
+  Future<void> renameExercise(String exerciseId, String name) =>
+      _guard("Couldn't rename the exercise. Try again.", () async {
+        await _client
+            .from('fitness_exercises')
+            .update({'name': name.trim()})
+            .eq('id', exerciseId);
+      });
+
+  @override
+  Future<String> merge(String fromId, String intoId) => _guard(
+    "Couldn't merge the exercises. Try again.",
+    () async => await _client.rpc<Object?>(
+      'merge_exercise',
+      params: {'p_from': fromId, 'p_into': intoId},
+    ) as String,
+  );
+
+  @override
   Future<void> setMuscles(
     String exerciseId,
     List<String> muscles, {

@@ -287,6 +287,39 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     return kept;
   }
 
+  /// Renames the user's own exercise. Another already called [name] is a
+  /// failure, not a merge: matching is where exercises merge.
+  Future<void> renameExercise(String exerciseId, String name) async {
+    final trimmed = name.trim();
+    final before = state.value ?? FitnessLog.empty;
+    if (before.exercises.any(
+      (e) => e.id != exerciseId && nameKey(e.name) == nameKey(trimmed),
+    )) {
+      throw FitnessFailure('You already have an exercise called $trimmed.');
+    }
+    final repo = await _uploadFirst();
+    await repo.renameExercise(exerciseId, trimmed);
+    _refreshCopies(exerciseId, (e) => e.copyWith(name: trimmed));
+    ref.invalidateSelf();
+  }
+
+  /// Merges [fromId] into the user's own exercise [intoId]. The open workout
+  /// and any workout left on the phone follow [intoId].
+  Future<String> merge(String fromId, String intoId) async {
+    final repo = await _uploadFirst();
+    final before = state.value ?? FitnessLog.empty;
+    final kept = await repo.merge(fromId, intoId);
+    final target = before.exercise(kept);
+    final workout = ref.read(workoutProvider.notifier);
+    workout.remap(fromId, kept);
+    if (target != null) {
+      workout.refresh(target);
+      await _rewritePending({fromId}, target);
+    }
+    ref.invalidateSelf();
+    return kept;
+  }
+
   /// Sets the user's own primary muscles and chest or shoulder parts on
   /// [exerciseId]; empty goes back to the library's.
   Future<void> setMuscles(
@@ -330,7 +363,12 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     String exerciseId,
     List<String> muscles, {
     List<String> parts = const [],
+    String? name,
   }) async {
+    final current = state.value?.exercise(exerciseId)?.name;
+    if (name != null && name.trim().isNotEmpty && name.trim() != current) {
+      await renameExercise(exerciseId, name);
+    }
     final repo = await _uploadFirst();
     await repo.markCustom(exerciseId, muscles, parts: parts);
     _refreshCopies(

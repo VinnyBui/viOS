@@ -23,10 +23,11 @@ import 'tag_sheet.dart';
 /// tagged with the open group's muscles or, from the first screen, whatever
 /// the tag sheet gives.
 ///
-/// [libraryOnly] is for matching an existing exercise to the library: library
-/// rows only, [initialQuery] already typed, no tiles and no add row. What
-/// comes back always carries the library's name and id, under the user's id
-/// when they already have it.
+/// [libraryOnly] is for matching an existing exercise: the user's own custom
+/// exercises (except those in [skip]) then library rows, [initialQuery]
+/// already typed, no tiles and no add row. A library row comes back with the
+/// library's name and id, under the user's id when they already have it; a
+/// custom one comes back as it is, with no library id.
 ///
 /// Swiping one of the user's own left deletes it; [usage] says what goes with
 /// it. Deletes wait for the sheet to close so they can be undone, then go to
@@ -296,13 +297,22 @@ class _PickerState extends ConsumerState<_Picker> {
     final catalog = _catalog;
     final out = <_Item>[];
     if (widget.libraryOnly) {
+      // The user's own custom exercises come first: a match to one merges.
+      for (final e in _mine) {
+        if (e.custom &&
+            !widget.skip.contains(e.id) &&
+            ExerciseCatalog.matches(typed, e.name)) {
+          out.add(_Item.own(e));
+        }
+      }
+      out.sort(_byName);
       if (catalog == null) return out;
       final hits = typed.isEmpty ? catalog.all : catalog.search(typed);
       // Nothing matches: fall back to the whole library, A to Z.
-      for (final c in hits.isEmpty ? catalog.all : hits) {
-        out.add(_Item.lib(c));
-      }
-      return out..sort(_byName);
+      final library = [
+        for (final c in hits.isEmpty ? catalog.all : hits) _Item.lib(c),
+      ]..sort(_byName);
+      return out..addAll(library);
     }
     final covered = <String>{};
     for (final e in _mine) {
