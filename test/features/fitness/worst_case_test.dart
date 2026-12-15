@@ -9,6 +9,7 @@ import 'package:vi_os/features/fitness/domain/fitness.dart';
 
 import '../../../dev/finance_fixtures.dart';
 import '../../fake_auth_repository.dart';
+import '../../fake_catalog.dart';
 import '../../fake_fitness.dart';
 
 // Worst realistic data for the fitness screens. Limits come from the schema:
@@ -108,6 +109,7 @@ Future<void> _pump(
         ),
         todayProvider.overrideWithValue(fixtureToday),
         fitnessRepositoryProvider.overrideWithValue(FakeFitnessRepository(log)),
+        fakeCatalogOverride,
         fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
         fitnessUserIdProvider.overrideWithValue('test-user'),
         fitnessClockProvider.overrideWithValue(
