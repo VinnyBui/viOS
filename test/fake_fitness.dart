@@ -178,7 +178,7 @@ class FakeFitnessRepository implements FitnessRepository {
           (exercise.catalogId != null && e.catalogId == exercise.catalogId),
     )) {
       throw const FitnessFailure(
-        "Couldn't save the muscles. Try again.",
+        "Couldn't save the exercise. Try again.",
         permanent: true,
       );
     }
