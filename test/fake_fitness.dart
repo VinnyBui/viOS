@@ -16,6 +16,7 @@ class FakeFitnessRepository implements FitnessRepository {
   String? failWith;
 
   var saves = 0;
+  var links = 0;
 
   void _check() {
     if (failWith case final message?) throw FitnessFailure(message);
@@ -82,6 +83,128 @@ class FakeFitnessRepository implements FitnessRepository {
             when kept.exercises.isNotEmpty)
           kept,
     ];
+  }
+
+  /// Links the way `link_exercise` does: any other exercise linked to
+  /// [catalogId] or called [name] merges in. The kept one is the one already
+  /// linked, else the one done most recently.
+  @override
+  Future<String> link(String exerciseId, String catalogId, String name) async {
+    _check();
+    links++;
+    if (!exercises.any((e) => e.id == exerciseId)) {
+      throw const FitnessFailure("Couldn't match the exercise. Try again.");
+    }
+    final key = nameKey(name);
+    final all = [
+      for (final e in exercises)
+        if (e.id == exerciseId ||
+            e.catalogId == catalogId ||
+            nameKey(e.name) == key)
+          e,
+    ];
+    DateTime? last(String id) {
+      DateTime? at;
+      for (final w in workouts) {
+        if (w.exercises.any((x) => x.exerciseId == id && x.sets.isNotEmpty) &&
+            (at == null || w.startedAt.isAfter(at))) {
+          at = w.startedAt;
+        }
+      }
+      return at;
+    }
+
+    int rank(bool b) => b ? 0 : 1;
+    final kept =
+        ([...all]..sort((a, b) {
+              var c =
+                  rank(a.catalogId == catalogId) -
+                  rank(b.catalogId == catalogId);
+              if (c != 0) return c;
+              c =
+                  rank(a.id != exerciseId && a.catalogId != null) -
+                  rank(b.id != exerciseId && b.catalogId != null);
+              if (c != 0) return c;
+              final la = last(a.id), lb = last(b.id);
+              if (la != lb) {
+                if (la == null) return 1;
+                if (lb == null) return -1;
+                return lb.compareTo(la);
+              }
+              return rank(a.id == exerciseId) - rank(b.id == exerciseId);
+            }))
+            .first;
+    final gone = {
+      for (final e in all)
+        if (e.id != kept.id) e.id,
+    };
+    workouts = [
+      for (final w in workouts)
+        gone.fold(w, (w, id) => w.withExerciseId(id, kept.id)),
+    ];
+    final parts = mergedParts(kept, all);
+    exercises = [
+      for (final e in exercises)
+        if (e.id == kept.id)
+          e.copyWith(
+            name: name.trim(),
+            catalogId: catalogId,
+            parts: parts,
+            custom: false,
+          )
+        else if (!gone.contains(e.id))
+          e,
+    ];
+    return kept.id;
+  }
+
+  @override
+  Future<void> setMuscles(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) async {
+    _check();
+    _update(exerciseId, (e) => e.copyWith(muscles: muscles, parts: parts));
+  }
+
+  @override
+  Future<void> addExercise(Exercise exercise) async {
+    _check();
+    if (exercises.any(
+      (e) =>
+          e.id == exercise.id ||
+          nameKey(e.name) == nameKey(exercise.name) ||
+          (exercise.catalogId != null && e.catalogId == exercise.catalogId),
+    )) {
+      throw const FitnessFailure(
+        "Couldn't save the muscles. Try again.",
+        permanent: true,
+      );
+    }
+    exercises.add(exercise);
+  }
+
+  @override
+  Future<void> markCustom(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) async {
+    _check();
+    _update(
+      exerciseId,
+      (e) => e.copyWith(
+        catalogId: null,
+        muscles: muscles,
+        parts: parts,
+        custom: true,
+      ),
+    );
+  }
+
+  void _update(String id, Exercise Function(Exercise) change) {
+    exercises = [for (final e in exercises) e.id == id ? change(e) : e];
   }
 }
 

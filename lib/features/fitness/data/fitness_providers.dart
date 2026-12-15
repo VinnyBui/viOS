@@ -1,16 +1,25 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/supabase/supabase_providers.dart';
 import '../domain/active_workout.dart';
+import '../domain/catalog.dart';
 import '../domain/fitness.dart';
 import '../domain/fitness_repository.dart';
 import 'supabase_fitness_repository.dart';
 
 final fitnessRepositoryProvider = Provider<FitnessRepository>(
   (ref) => SupabaseFitnessRepository(ref.watch(supabaseClientProvider)),
+);
+
+/// The bundled exercise library (assets/fitness/exercises.json).
+final exerciseCatalogProvider = FutureProvider<ExerciseCatalog>(
+  (ref) async => ExerciseCatalog.fromJson(
+    await rootBundle.loadString('assets/fitness/exercises.json'),
+  ),
 );
 
 /// The phone's storage. `main` provides it once SharedPreferences is ready.
@@ -226,6 +235,151 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
 
   Future<void> retry() async => ref.invalidateSelf();
 
+  static const _offline = FitnessFailure(
+    "Can't save while offline. Your last workout hasn't uploaded yet.",
+  );
+
+  /// Uploads waiting workouts first: they hold exercise ids that linking may
+  /// merge away. Throws when one still can't go (workouts the server refused
+  /// for good don't count; they are rewritten instead).
+  Future<FitnessRepository> _uploadFirst() async {
+    final repo = ref.read(fitnessRepositoryProvider);
+    await _upload(repo);
+    if (_queue.any((p) => !_stuck.contains(p.session.id))) throw _offline;
+    return repo;
+  }
+
+  /// Links [exerciseId] to library entry [catalogId] under its [name],
+  /// merging any other exercise already linked to it or called that. The
+  /// open workout and any workout left on the phone follow the kept id.
+  /// Returns the kept id.
+  Future<String> link(String exerciseId, String catalogId, String name) async {
+    final repo = await _uploadFirst();
+    final before = state.value ?? FitnessLog.empty;
+    final kept = await repo.link(exerciseId, catalogId, name);
+    final key = nameKey(name);
+    final gone = {
+      for (final e in before.exercises)
+        if (e.id != kept &&
+            (e.id == exerciseId ||
+                e.catalogId == catalogId ||
+                nameKey(e.name) == key))
+          e.id,
+    };
+    final keptBefore = before.exercise(kept) ?? before.exercise(exerciseId);
+    final linked = Exercise(
+      id: kept,
+      name: name.trim(),
+      catalogId: catalogId,
+      muscles: keptBefore?.muscles ?? const [],
+      parts: mergedParts(keptBefore, [
+        for (final e in before.exercises)
+          if (gone.contains(e.id)) e,
+      ]),
+    );
+    final workout = ref.read(workoutProvider.notifier);
+    for (final id in gone) {
+      workout.remap(id, kept);
+    }
+    workout.refresh(linked);
+    await _rewritePending(gone, linked);
+    ref.invalidateSelf();
+    return kept;
+  }
+
+  /// Sets the user's own primary muscles and chest or shoulder parts on
+  /// [exerciseId]; empty goes back to the library's.
+  Future<void> setMuscles(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) async {
+    final repo = await _uploadFirst();
+    await repo.setMuscles(exerciseId, muscles, parts: parts);
+    _refreshCopies(
+      exerciseId,
+      (e) => e.copyWith(muscles: muscles, parts: parts),
+    );
+    ref.invalidateSelf();
+  }
+
+  /// Tags library entry [catalogId], which the user hasn't done yet, with
+  /// their own [muscles] and [parts]. It joins their exercises, with no sets,
+  /// under the library's [name].
+  Future<void> tagLibrary(
+    String catalogId,
+    String name,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) async {
+    final repo = await _uploadFirst();
+    await repo.addExercise(
+      Exercise(
+        id: newId(),
+        name: name,
+        catalogId: catalogId,
+        muscles: muscles,
+        parts: parts,
+      ),
+    );
+    ref.invalidateSelf();
+  }
+
+  /// Makes [exerciseId] the user's own, tagged with [muscles] and [parts].
+  Future<void> markCustom(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) async {
+    final repo = await _uploadFirst();
+    await repo.markCustom(exerciseId, muscles, parts: parts);
+    _refreshCopies(
+      exerciseId,
+      (e) => e.copyWith(
+        catalogId: null,
+        muscles: muscles,
+        parts: parts,
+        custom: true,
+      ),
+    );
+    ref.invalidateSelf();
+  }
+
+  /// Updates the open workout's copy of an exercise, so finishing it
+  /// doesn't upload what it was before.
+  void _refreshCopies(String exerciseId, Exercise Function(Exercise) change) {
+    final open = ref.read(workoutProvider);
+    for (final i in open?.items ?? const <WorkoutItem>[]) {
+      if (i.exercise.id == exerciseId) {
+        ref.read(workoutProvider.notifier).refresh(change(i.exercise));
+        return;
+      }
+    }
+  }
+
+  /// Workouts still on the phone (refused by the server) with [gone]'s sets
+  /// moved onto [kept].
+  Future<void> _rewritePending(Set<String> gone, Exercise kept) =>
+      _mutatePending(
+        (all) => [
+          for (final p in all)
+            if (p.exercises.any((e) => gone.contains(e.id) || e.id == kept.id))
+              (
+                session: gone.fold(
+                  p.session,
+                  (w, id) => w.withExerciseId(id, kept.id),
+                ),
+                exercises: [
+                  kept,
+                  for (final e in p.exercises)
+                    if (!gone.contains(e.id) && e.id != kept.id) e,
+                ],
+              )
+            else
+              p,
+        ],
+      );
+
   Future<void> rename(String workoutId, String name) async {
     final before = state.value ?? FitnessLog.empty;
     await _edit(
@@ -368,6 +522,12 @@ class WorkoutController extends Notifier<ActiveWorkout?> {
   }
 
   void discard() => _set(null);
+
+  /// The open workout with exercise [from] filed under [to] (a merge).
+  void remap(String from, String to) => change((w) => w.remap(from, to));
+
+  /// The open workout with its copy of [exercise] brought up to date.
+  void refresh(Exercise exercise) => change((w) => w.refresh(exercise));
 
   /// Ends the workout. One with no sets is simply dropped.
   Future<void> finish() async {

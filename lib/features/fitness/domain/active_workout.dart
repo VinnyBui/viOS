@@ -199,9 +199,55 @@ class ActiveWorkout {
     ],
   );
 
+  /// Moves item [from] so it ends up at [to]. The exercise on screen stays
+  /// on screen.
+  ActiveWorkout move(int from, int to) {
+    final next = [...items];
+    next.insert(to, next.removeAt(from));
+    return _with(
+      items: next,
+      index: next.indexWhere((x) => x.exercise.id == current?.exercise.id),
+    );
+  }
+
   ActiveWorkout remove(int i) => _with(
     items: [...items]..removeAt(i),
     index: i < index ? index - 1 : index,
+  );
+
+  /// Exercise [from] filed under [to], after the two were merged. If both
+  /// are in the workout they become one item in the earlier place, its sets
+  /// in the order they were logged; the exercise on screen stays on screen.
+  ActiveWorkout remap(String from, String to) {
+    if (from == to || !items.any((i) => i.exercise.id == from)) return this;
+    final out = <WorkoutItem>[];
+    var at = 0;
+    for (var k = 0; k < items.length; k++) {
+      var item = items[k];
+      if (item.exercise.id == from) {
+        item = item.copyWith(exercise: item.exercise.copyWith(id: to));
+      }
+      final same = item.exercise.id == to
+          ? out.indexWhere((x) => x.exercise.id == to)
+          : -1;
+      if (same >= 0) {
+        out[same] = out[same].copyWith(sets: [...out[same].sets, ...item.sets]);
+        if (k == index) at = same;
+      } else {
+        if (k == index) at = out.length;
+        out.add(item);
+      }
+    }
+    return _with(items: out, index: at);
+  }
+
+  /// Every item for [exercise]'s id now carries [exercise] (its name, link
+  /// or muscles changed).
+  ActiveWorkout refresh(Exercise exercise) => _with(
+    items: [
+      for (final x in items)
+        x.exercise.id == exercise.id ? x.copyWith(exercise: exercise) : x,
+    ],
   );
 
   /// The workout as a finished session: exercises with no sets are left out.

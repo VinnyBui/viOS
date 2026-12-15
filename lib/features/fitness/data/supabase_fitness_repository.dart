@@ -27,62 +27,71 @@ class SupabaseFitnessRepository implements FitnessRepository {
   static const _noResponse = "Supabase didn't respond. Try again.";
 
   @override
-  Future<FitnessLog> load() =>
-      _guard("Couldn't load your workouts. Try again.", () async {
-        final [exercises, workouts, colours] = await Future.wait([
-          _client.from('fitness_exercises').select('id, name'),
-          _client
-              .from('fitness_workouts')
-              .select('id, name, started_at, finished_at')
-              .order('started_at', ascending: false)
-              .limit(recent),
-          _client
-              .from('fitness_workout_colours')
-              .select('name_key, palette_index'),
-        ]);
-        final ids = [for (final w in workouts) w['id'] as String];
-        final batches = await Future.wait([
-          for (var i = 0; i < ids.length; i += _setsBatch)
-            _client
-                .from('fitness_sets')
-                .select(
-                  'id, workout_id, exercise_id, exercise_position, position, '
-                  'weight, reps, note',
-                )
-                .inFilter(
-                  'workout_id',
-                  ids.sublist(i, (i + _setsBatch).clamp(0, ids.length)),
-                ),
-        ]);
-        final sets = [for (final b in batches) ...b];
+  Future<FitnessLog>
+  load() => _guard("Couldn't load your workouts. Try again.", () async {
+    final [exercises, workouts, colours] = await Future.wait([
+      // Every column, so loading doesn't depend on the newest one.
+      _client.from('fitness_exercises').select(),
+      _client
+          .from('fitness_workouts')
+          .select('id, name, started_at, finished_at')
+          .order('started_at', ascending: false)
+          .limit(recent),
+      _client.from('fitness_workout_colours').select('name_key, palette_index'),
+    ]);
+    final ids = [for (final w in workouts) w['id'] as String];
+    final batches = await Future.wait([
+      for (var i = 0; i < ids.length; i += _setsBatch)
+        _client
+            .from('fitness_sets')
+            .select(
+              'id, workout_id, exercise_id, exercise_position, position, '
+              'weight, reps, note',
+            )
+            .inFilter(
+              'workout_id',
+              ids.sublist(i, (i + _setsBatch).clamp(0, ids.length)),
+            ),
+    ]);
+    final sets = [for (final b in batches) ...b];
 
-        final byWorkout = <String, List<Map<String, dynamic>>>{};
-        for (final s in sets) {
-          (byWorkout[s['workout_id'] as String] ??= []).add(s);
-        }
+    final byWorkout = <String, List<Map<String, dynamic>>>{};
+    for (final s in sets) {
+      (byWorkout[s['workout_id'] as String] ??= []).add(s);
+    }
 
-        return FitnessLog(
-          colours: {
-            for (final c in colours)
-              c['name_key'] as String: (c['palette_index'] as num).toInt(),
-          },
-          exercises: [
-            for (final e in exercises)
-              Exercise(id: e['id'] as String, name: e['name'] as String),
-          ],
-          sessions: [
-            for (final w in workouts)
-              Workout(
-                id: w['id'] as String,
-                name: w['name'] as String,
-                startedAt: DateTime.parse(w['started_at'] as String).toLocal(),
-                finishedAt: DateTime.parse(w['finished_at'] as String)
-                    .toLocal(),
-                exercises: _group(byWorkout[w['id']] ?? const []),
-              ),
-          ],
-        );
-      });
+    return FitnessLog(
+      colours: {
+        for (final c in colours)
+          c['name_key'] as String: (c['palette_index'] as num).toInt(),
+      },
+      exercises: [
+        for (final e in exercises)
+          Exercise(
+            id: e['id'] as String,
+            name: e['name'] as String,
+            catalogId: e['catalog_id'] as String?,
+            muscles: [
+              for (final m in (e['muscles'] as List?) ?? const []) m as String,
+            ],
+            parts: [
+              for (final p in (e['parts'] as List?) ?? const []) p as String,
+            ],
+            custom: e['custom'] as bool? ?? false,
+          ),
+      ],
+      sessions: [
+        for (final w in workouts)
+          Workout(
+            id: w['id'] as String,
+            name: w['name'] as String,
+            startedAt: DateTime.parse(w['started_at'] as String).toLocal(),
+            finishedAt: DateTime.parse(w['finished_at'] as String).toLocal(),
+            exercises: _group(byWorkout[w['id']] ?? const []),
+          ),
+      ],
+    );
+  });
 
   /// A workout's set rows as exercises in order, each with its sets in order.
   static List<ExerciseSets> _group(List<Map<String, dynamic>> rows) {
@@ -125,7 +134,15 @@ class SupabaseFitnessRepository implements FitnessRepository {
           'started_at': session.startedAt.toUtc().toIso8601String(),
           'finished_at': session.finishedAt.toUtc().toIso8601String(),
           'exercises': [
-            for (final e in exercises) {'id': e.id, 'name': e.name.trim()},
+            for (final e in exercises)
+              {
+                'id': e.id,
+                'name': e.name.trim(),
+                'catalog_id': e.catalogId,
+                'muscles': e.muscles,
+                'parts': e.parts,
+                'custom': e.custom,
+              },
           ],
           'sets': [
             for (final (i, e) in session.exercises.indexed)
@@ -178,6 +195,74 @@ class SupabaseFitnessRepository implements FitnessRepository {
       params: {'p_exercise_id': exerciseId},
     ),
   );
+
+  @override
+  Future<String> link(String exerciseId, String catalogId, String name) =>
+      _guard(
+        "Couldn't match the exercise. Try again.",
+        () async => await _client.rpc<Object?>(
+          'link_exercise',
+          params: {
+            'p_exercise_id': exerciseId,
+            'p_catalog_id': catalogId,
+            'p_name': name.trim(),
+          },
+        ) as String,
+      );
+
+  @override
+  Future<void> setMuscles(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) => _guard(
+    "Couldn't save the muscles. Try again.",
+    () => _tag(exerciseId, {'muscles': muscles}, parts),
+  );
+
+  @override
+  Future<void> addExercise(Exercise exercise) => _guard(
+    "Couldn't save the muscles. Try again.",
+    () => _client.from('fitness_exercises').insert({
+      'id': exercise.id,
+      'name': exercise.name.trim(),
+      'catalog_id': exercise.catalogId,
+      'muscles': exercise.muscles,
+      'parts': exercise.parts,
+      'custom': exercise.custom,
+    }),
+  );
+
+  @override
+  Future<void> markCustom(
+    String exerciseId,
+    List<String> muscles, {
+    List<String> parts = const [],
+  }) => _guard(
+    "Couldn't save the muscles. Try again.",
+    () => _tag(exerciseId, {
+      'custom': true,
+      'catalog_id': null,
+      'muscles': muscles,
+    }, parts),
+  );
+
+  Future<void> _tag(
+    String exerciseId,
+    Map<String, Object?> values,
+    List<String> parts,
+  ) async {
+    Future<void> update(Map<String, Object?> v) =>
+        _client.from('fitness_exercises').update(v).eq('id', exerciseId);
+    try {
+      await update({...values, 'parts': parts});
+    } on PostgrestException catch (e) {
+      // A database without the parts column yet: with none to store, the rest
+      // can still be saved.
+      if (e.code != 'PGRST204' || parts.isNotEmpty) rethrow;
+      await update(values);
+    }
+  }
 
   /// Runs [call] and turns every way it can fail into a [FitnessFailure].
   /// Server wording is never shown; [failed] says what didn't happen.
