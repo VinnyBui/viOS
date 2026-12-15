@@ -59,7 +59,7 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _openFitness(WidgetTester tester) async {
-  await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+  await _tap(tester, find.bySemanticsLabel('Menu'));
   await _tap(tester, find.text('Fitness'));
 }
 

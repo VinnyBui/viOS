@@ -156,7 +156,7 @@ Future<void> _tap(
 }
 
 Future<void> _openRecord(WidgetTester tester, {bool settle = true}) async {
-  await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+  await _tap(tester, find.bySemanticsLabel('Menu'));
   await _tap(tester, find.text('Fitness'));
   await _tap(tester, find.byTooltip('Record'), settle: settle);
 }
@@ -332,7 +332,7 @@ void main() {
         t,
       ) async {
         await _pump(t, week(), size: size, textScale: scale);
-        await _tap(t, find.bySemanticsLabel('Finance, switch module'));
+        await _tap(t, find.bySemanticsLabel('Menu'));
         await _tap(t, find.text('Fitness'));
         expect(t.takeException(), isNull, reason: 'This week');
         expect(find.byType(DayDot), findsNWidgets(7));
@@ -356,7 +356,7 @@ void main() {
 
     testWidgets('empty week: every dot is plain, none filled', (t) async {
       await _pump(t, FitnessLog.empty);
-      await _tap(t, find.bySemanticsLabel('Finance, switch module'));
+      await _tap(t, find.bySemanticsLabel('Menu'));
       await _tap(t, find.text('Fitness'));
       expect(t.takeException(), isNull);
       expect(find.text('Nothing yet'), findsOneWidget);
@@ -368,7 +368,7 @@ void main() {
       t,
     ) async {
       await _pump(t, week(), size: const Size(320, 700));
-      await _tap(t, find.bySemanticsLabel('Finance, switch module'));
+      await _tap(t, find.bySemanticsLabel('Menu'));
       await _tap(t, find.text('Fitness'));
       final today = t.getRect(find.byType(DayDot).at(2));
       // 42.5px ring around a 36px disc.

@@ -345,7 +345,7 @@ void main() {
   testWidgets('finance', (tester) async {
     await _app(tester);
     await _shot(tester, 'home', {
-      1: find.bySemanticsLabel('Finance, switch module'),
+      1: find.bySemanticsLabel('Menu'),
       2: find.byTooltip('Add transaction'),
       4: find.byTooltip('Budget'),
       5: find.byTooltip('Split'),
@@ -377,12 +377,21 @@ void main() {
     await _shot(tester, 'new_entry');
     await _back(tester);
 
-    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _shot(tester, 'modules', {
       1: find.text('Fitness'),
       2: find.text('Sign out'),
     });
     await _back(tester);
+
+    await _tap(tester, find.bySemanticsLabel('Menu'));
+    await _tap(tester, find.text('Fitness'));
+    await _tap(tester, find.bySemanticsLabel('Menu'));
+    await _shot(tester, 'modules_fitness', {
+      1: find.text('Finance'),
+      2: find.text('Sign out'),
+    });
+    await _tap(tester, find.text('Finance'));
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
     await tester.pumpAndSettle();
@@ -498,7 +507,7 @@ void main() {
 
   testWidgets('fitness', (tester) async {
     await _app(tester);
-    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _tap(tester, find.text('Fitness'));
     await _shot(tester, 'activities', {
       1: find.byTooltip('Record'),
@@ -560,7 +569,7 @@ void main() {
 
   testWidgets('fitness, repeat cards with matched exercises', (tester) async {
     await _app(tester, log: _libraryLog());
-    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _tap(tester, find.text('Fitness'));
     await _shot(tester, 'activities_library');
     await _tap(tester, find.byTooltip('Progress'));
@@ -579,7 +588,7 @@ void main() {
 
   testWidgets('fitness, a new workout', (tester) async {
     await _app(tester);
-    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _tap(tester, find.text('Fitness'));
     await _tap(tester, find.byTooltip('Record'));
     await tester.enterText(find.byType(TextField), 'Back day');
@@ -591,7 +600,7 @@ void main() {
 
   testWidgets('fitness, exercise library', (tester) async {
     await _app(tester, log: _libraryLog());
-    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _tap(tester, find.text('Fitness'));
 
     final card = find.textContaining('Match your');

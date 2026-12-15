@@ -60,8 +60,11 @@ class DateHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trailing = pill ?? DatePill(date: date!);
-    // Only at very large text is there no room for both on one row.
-    if (MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3) {
+    // Only at very large text, sooner on a narrow screen, is there no room
+    // for both on one row.
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    if (MediaQuery.textScalerOf(context).scale(14) / 14 >
+        (narrow ? 1.15 : 1.3)) {
       return Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,

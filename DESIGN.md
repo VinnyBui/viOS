@@ -204,7 +204,7 @@ Density is phone-first and thumb-led: 24px side margins, the main action bottom 
 - A big number up top, one plain-language line under it, then cards and rows.
 - Serif for titles, sans for reading and every figure; tabular digits.
 - One primary action per screen, in paper white on night.
-- Two shapes: 14px rounded corners for cards, buttons and sheets; full pills for the month and tool pills.
+- Two shapes: 14px rounded corners for cards, buttons and sheets; full pills for the month and tool pills. The module sidebar alone has 24px corners on its right edge.
 - Short, strong ease-out motion that drops movement (keeps fades) under reduced motion.
 
 ## Colors
@@ -282,7 +282,7 @@ Night is also the app's default theme, so new screens (settings included) start 
 - **Display, entry** (sans 700, 76px, -2px): the amount being typed on New entry, the only thing on that screen. Shrinks to fit.
 - **Display, wordmark** (serif 800, 88px, -4px): "viOS" on login. Scales down rather than clip.
 - **Display, small** (sans 700, 36px): secondary totals.
-- **Headline** (serif 800, 32/28/24px): screen and group titles ("Bills"), section heads ("Recent"); `headline-small` is the "Finance ▾" module title and sheet titles.
+- **Headline** (serif 800, 32/28/24px): screen and group titles ("Bills"), section heads ("Recent"); `headline-small` is the module title and sheet titles.
 - **Title, large** (serif 600, 22px): empty-state lines.
 - **Title, medium** (sans 700, 16px): button labels, card names, row amounts.
 - **Body** (sans 400, 16/14/12px): row titles, field text, messages; `body-small` in soft ink for subtitles and notes.
@@ -297,7 +297,7 @@ Night is also the app's default theme, so new screens (settings included) start 
 
 Single column. 24px side margins inside the safe area. Vertical rhythm steps through 8, 12, 16, 20, 24 and 32px. Rows are at least 48px tall (64px for rows you tap into); touch targets are at least 48px.
 
-Never truncate an amount: shrink it to fit, or move it under its label at large text. Long names wrap. At 320dp and 200% text nothing overflows; side-by-side items wrap onto a second line instead (the top bar's month drops under "Finance", pill labels wrap).
+Never truncate an amount: shrink it to fit, or move it under its label at large text. Long names wrap. At 320dp and 200% text nothing overflows; side-by-side items wrap onto a second line instead (the top bar's month drops under the module title, pill labels wrap).
 
 ## Elevation & depth
 
@@ -306,6 +306,7 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 ## Shapes
 
 - **14px** on cards, tiles' outer boxes, buttons, the FAB, bottom sheets, menu rows and the top corners of fields. Category icon tiles use 12px.
+- **24px** on the module sidebar's top-right and bottom-right corners only.
 - **Pill** (fully rounded) for the month pill and tool pills only.
 - Fields are open at the top and close on a single underline (1px at rest, 2px focused).
 
@@ -331,7 +332,7 @@ Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `
 Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
 
 ### Top bar (night screens)
-No Material app bar. Home: "**Finance ▾**" (`headline-small`, white) opens the **Modules** sheet (Finance and Fitness, the open one's icon and name in its module colour: azure for Finance, recording red for Fitness; sign out at the bottom). Finance Home puts the month pill ("Oct 2026 ▾") on the right; Fitness heads its screen with "**Fitness ▾**", the same title and sheet, and today's date pill on the right. Inner screens: a back arrow on the left and the pill in the middle.
+No Material app bar. A module's screens open with a menu button (a 36px `night-card` disc with two paper-white lines, in a 48px target) and the module name (`headline-small`, white); Finance Home puts the month pill ("Oct 2026 ▾") on the right, Fitness today's date pill. The button, or a swipe in from the left edge, opens the **module sidebar**: `night-card`, 88% of the width, over a scrim, with a lighter line down its right edge. It holds "viOS", Finance and Fitness (the open one's row filled, its tile in the module colour: azure for Finance, recording red for Fitness), dimmed Coming soon rows that don't tap (Email, Contacts, Vault), then the signed-in email and Sign out. It slides in; under reduced motion it fades. Inner screens: a back arrow on the left and the pill in the middle.
 
 ### Month switcher (finance, shipped Dec 2026)
 One viewed month, shared by Home and Budget; a restart returns to the current month.
@@ -427,5 +428,5 @@ Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering a
 - **Don't** use teal or seal red for decoration, or identity colours for meaning.
 - **Don't** use cobalt for text, icons or outlines; it's a fill only.
 - **Don't** use pure white; paper white is the one white.
-- **Don't** add a third shape beside 14px corners and pills.
+- **Don't** add another shape beside 14px corners, pills and the sidebar's 24px edge.
 - **Don't** set numbers in the serif.

@@ -55,10 +55,17 @@ Future<void> showMonth(
   DateTime month,
 ) async {
   if (month == ref.read(viewedMonthProvider)) return;
+  if (!await mayLeaveBudget(context, ref) || !context.mounted) return;
+  ref.read(viewedMonthProvider.notifier).show(month);
+}
+
+/// Whether unsaved budget edits can be left behind: asks before discarding
+/// them, and says no while they're saving.
+Future<bool> mayLeaveBudget(BuildContext context, WidgetRef ref) async {
   final budget = ref.exists(budgetChangesProvider)
       ? ref.read(budgetChangesProvider)
       : null;
-  // A save on its way can't be discarded, so the month stays until it lands.
+  // A save on its way can't be discarded, so you stay until it lands.
   if (budget != null && budget.saving) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -67,12 +74,10 @@ Future<void> showMonth(
           content: Text('Still saving the budget. Try again in a moment.'),
         ),
       );
-    return;
+    return false;
   }
   final unsaved = budget?.count ?? 0;
-  if (unsaved > 0 && !await confirmDiscard(context, unsaved)) return;
-  if (!context.mounted) return;
-  ref.read(viewedMonthProvider.notifier).show(month);
+  return unsaved == 0 || await confirmDiscard(context, unsaved);
 }
 
 /// The month being viewed; tapping it picks another. It stays paper white on a

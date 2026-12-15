@@ -6,6 +6,7 @@ class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({this.signedIn = false});
 
   bool signedIn;
+  String email = 'alex.morgan@example.com';
   final _changes = StreamController<bool>.broadcast();
 
   /// Set to make the next [signIn] fail with this message.
@@ -18,6 +19,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   bool get isSignedIn => signedIn;
+
+  @override
+  String? get currentEmail => signedIn ? email : null;
 
   @override
   Stream<bool> get signedInChanges => _changes.stream;

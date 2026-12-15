@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/compact_nav.dart';
+import '../../../core/widgets/module_sidebar.dart';
 import '../data/fitness_providers.dart';
 
 /// Activities · Record · Progress, styled like Finance's bar. Record isn't a
@@ -46,7 +48,7 @@ class FitnessShell extends ConsumerWidget {
         if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
-        body: shell,
+        body: ModuleSidebarSwipe(module: AppModule.fitness, child: shell),
         bottomNavigationBar: NavigationBarTheme(
           data: NavigationBarThemeData(
             iconTheme: WidgetStateProperty.resolveWith(
@@ -58,33 +60,35 @@ class FitnessShell extends ConsumerWidget {
               ),
             ),
           ),
-          child: NavigationBar(
-            height: 64,
-            backgroundColor: NightColors.ground,
-            selectedIndex: _selected,
-            onDestinationSelected: (i) => _go(context, ref, i),
-            indicatorColor: Colors.transparent,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.view_agenda_outlined),
-                selectedIcon: Icon(Icons.view_agenda),
-                label: 'Activities',
-                tooltip: 'Activities',
-              ),
-              NavigationDestination(
-                icon: _RecordIcon(recording: recording),
-                label: recording ? 'Resume workout' : 'Record a workout',
-                tooltip: recording ? 'Resume workout' : 'Record',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_rounded),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Progress',
-                tooltip: 'Progress',
-              ),
-            ],
+          child: CompactNav(
+            child: NavigationBar(
+              height: 64,
+              backgroundColor: NightColors.ground,
+              selectedIndex: _selected,
+              onDestinationSelected: (i) => _go(context, ref, i),
+              indicatorColor: Colors.transparent,
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.view_agenda_outlined),
+                  selectedIcon: Icon(Icons.view_agenda),
+                  label: 'Activities',
+                  tooltip: 'Activities',
+                ),
+                NavigationDestination(
+                  icon: _RecordIcon(recording: recording),
+                  label: recording ? 'Resume workout' : 'Record a workout',
+                  tooltip: recording ? 'Resume workout' : 'Record',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.bar_chart_rounded),
+                  selectedIcon: Icon(Icons.bar_chart_rounded),
+                  label: 'Progress',
+                  tooltip: 'Progress',
+                ),
+              ],
+            ),
           ),
         ),
       ),

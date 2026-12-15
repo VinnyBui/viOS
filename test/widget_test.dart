@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:vi_os/app.dart';
+import 'package:vi_os/core/router/app_router.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/fitness/data/fitness_providers.dart';
+import 'package:vi_os/features/finance/presentation/finance_shell.dart';
+import 'package:vi_os/features/fitness/domain/fitness.dart';
+import 'package:vi_os/features/fitness/presentation/fitness_shell.dart';
 
 import '../dev/finance_fixtures.dart';
 import 'fake_auth_repository.dart';
+import 'fake_catalog.dart';
+import 'fake_fitness.dart';
 
 Widget _app(FakeAuthRepository auth) => ProviderScope(
   overrides: [
@@ -14,6 +22,12 @@ Widget _app(FakeAuthRepository auth) => ProviderScope(
     financeRepositoryProvider.overrideWithValue(
       FixtureFinanceRepository(emptyMonth),
     ),
+    fitnessRepositoryProvider.overrideWithValue(
+      FakeFitnessRepository(FitnessLog.empty),
+    ),
+    fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+    fitnessUserIdProvider.overrideWithValue('test-user'),
+    fakeCatalogOverride,
   ],
   child: const ViosApp(),
 );
@@ -34,11 +48,157 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No budget yet'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Finance, switch module'));
+    await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
+  });
+
+  testWidgets('menu opens the sidebar with the signed-in email', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('alex.morgan@example.com'), findsOneWidget);
+    expect(find.text('MODULES'), findsOneWidget);
+    expect(find.text('Vault'), findsOneWidget);
+
+    // Coming soon rows don't respond.
+    await tester.tap(find.text('Vault'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('tapping Fitness in the sidebar goes there', (tester) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fitness'));
+    await tester.pumpAndSettle();
+
+    final router = GoRouter.of(tester.element(find.byType(FitnessShell)));
+    expect(router.state.matchedLocation, Routes.fitness);
+    expect(find.text('Sign out'), findsNothing);
+    // The button keeps its own name next to the title and date.
+    expect(find.bySemanticsLabel('Menu'), findsOneWidget);
+  });
+
+  testWidgets('sign out calls the repository', (tester) async {
+    final auth = FakeAuthRepository(signedIn: true);
+    await tester.pumpWidget(_app(auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(auth.signedIn, isFalse);
+  });
+
+  Future<ProviderContainer> openOverEdits(
+    WidgetTester tester,
+    FakeAuthRepository auth, {
+    bool saving = false,
+  }) async {
+    await tester.pumpWidget(_app(auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Budget'));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FinanceShell)),
+    );
+    container.read(budgetChangesProvider.notifier).report(2, saving: saving);
+    // Budget has no menu button, so it's the edge swipe there.
+    await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  for (final target in ['Fitness', 'Sign out']) {
+    testWidgets('$target asks before dropping budget edits', (tester) async {
+      final auth = FakeAuthRepository(signedIn: true);
+      await openOverEdits(tester, auth);
+
+      await tester.tap(find.text(target));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard 2 changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(auth.signedIn, isTrue);
+      expect(find.byType(FinanceShell), findsOneWidget);
+
+      // The sidebar is still open.
+      await tester.tap(find.text(target));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FinanceShell), findsNothing);
+      expect(auth.signedIn, target == 'Fitness');
+    });
+
+    testWidgets('$target waits while the budget saves', (tester) async {
+      final auth = FakeAuthRepository(signedIn: true);
+      await openOverEdits(tester, auth, saving: true);
+
+      await tester.tap(find.text(target));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Still saving the budget'), findsOneWidget);
+      expect(find.text('Sign out'), findsNothing);
+      expect(find.byType(FinanceShell), findsOneWidget);
+      expect(auth.signedIn, isTrue);
+    });
+  }
+
+  testWidgets('scrim and system back close the sidebar', (tester) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(780, 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out'), findsNothing);
+
+    // On a tab that otherwise sends back to Home.
+    await tester.tap(find.byTooltip('Split'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out'), findsNothing);
+    expect(find.text('Split a bill'), findsOneWidget);
+  });
+
+  testWidgets('a swipe from the left edge opens the sidebar', (tester) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('a long email fits a narrow screen at large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final auth = FakeAuthRepository(signedIn: true)
+      ..email = 'a.very.long.address.that.never.ends.${'x' * 60}@example.com';
+    await tester.pumpWidget(_app(auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.bySemanticsLabel('Signed in as ${auth.email}'), findsOneWidget);
   });
 
   testWidgets('successful sign-in lands on finance', (tester) async {

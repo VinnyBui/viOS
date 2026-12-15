@@ -30,6 +30,9 @@ class SupabaseAuthRepository implements AuthRepository {
   bool get isSignedIn => _auth.currentSession != null;
 
   @override
+  String? get currentEmail => _auth.currentUser?.email;
+
+  @override
   Stream<bool> get signedInChanges =>
       _auth.onAuthStateChange.map((state) => state.session != null);
 
