@@ -168,17 +168,29 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
           e: e,
           now: now,
         );
+      case _Edit.rename:
+        final name = await askExerciseName(context, e.name);
+        if (name == null || name == e.name || !mounted) return;
+        await runGuarded(context, () => notifier.renameExercise(e.id, name));
       case _Edit.custom:
+        final nameField = TextEditingController(text: e.name);
         final picked = await showTagSheet(
           context,
           name: e.name,
           initial: [for (final m in musclesOf(log, catalog, e)) m.id],
           parts: parts,
+          nameField: nameField,
         );
+        final name = nameField.text;
         if (picked == null || !mounted) return;
         await runGuarded(
           context,
-          () => notifier.markCustom(e.id, picked.muscles, parts: picked.parts),
+          () => notifier.markCustom(
+            e.id,
+            picked.muscles,
+            parts: picked.parts,
+            name: name,
+          ),
         );
     }
   }
@@ -712,7 +724,7 @@ class _FilterControl extends StatelessWidget {
   }
 }
 
-enum _Edit { muscles, match, custom }
+enum _Edit { muscles, match, custom, rename }
 
 /// One exercise: how much it's been done, and the ways to change what the
 /// library says about it.
@@ -766,6 +778,12 @@ class _ExerciseSheet extends StatelessWidget {
           onTap: () => Navigator.of(context).pop(_Edit.muscles),
         ),
         // A library exercise is the library's: only its muscles change.
+        if (e.custom)
+          _SheetRow(
+            label: 'Name',
+            value: e.name,
+            onTap: () => Navigator.of(context).pop(_Edit.rename),
+          ),
         if (linked == null)
           _SheetRow(
             label: 'Library match',

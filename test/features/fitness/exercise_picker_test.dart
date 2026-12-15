@@ -311,4 +311,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add “zzzz” as your own'), findsOneWidget);
   });
+
+  testWidgets('library only offers your custom exercises, first', (
+    tester,
+  ) async {
+    final host = await _open(tester, libraryOnly: true);
+
+    // Custom ones show with an empty query's worth of results; the library
+    // rows follow.
+    await tester.enterText(find.byType(TextField), 'row');
+    await tester.pumpAndSettle();
+    expect(find.text('Chest supported row'), findsOneWidget);
+
+    // It comes back as the user's own, with no library id.
+    await _tap(tester, find.text('Chest supported row'));
+    expect(host.picked!.id, 'row');
+    expect(host.picked!.catalogId, isNull);
+  });
 }
