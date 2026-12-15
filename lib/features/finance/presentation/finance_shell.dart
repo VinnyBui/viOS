@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/compact_nav.dart';
+import '../../../core/widgets/module_sidebar.dart';
 
 class FinanceShell extends StatelessWidget {
   const FinanceShell({super.key, required this.shell});
@@ -28,7 +30,7 @@ class FinanceShell extends StatelessWidget {
         if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
-        body: shell,
+        body: ModuleSidebarSwipe(module: AppModule.finance, child: shell),
         bottomNavigationBar: NavigationBarTheme(
           data: NavigationBarThemeData(
             iconTheme: WidgetStateProperty.resolveWith(
@@ -40,34 +42,36 @@ class FinanceShell extends StatelessWidget {
               ),
             ),
           ),
-          child: NavigationBar(
-            height: 64,
-            backgroundColor: NightColors.ground,
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: _go,
-            indicatorColor: Colors.transparent,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Home',
-                tooltip: 'Home',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.pie_chart_outline_rounded),
-                selectedIcon: Icon(Icons.pie_chart_rounded),
-                label: 'Budget',
-                tooltip: 'Budget',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
-                label: 'Split',
-                tooltip: 'Split',
-              ),
-            ],
+          child: CompactNav(
+            child: NavigationBar(
+              height: 64,
+              backgroundColor: NightColors.ground,
+              selectedIndex: shell.currentIndex,
+              onDestinationSelected: _go,
+              indicatorColor: Colors.transparent,
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home',
+                  tooltip: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.pie_chart_outline_rounded),
+                  selectedIcon: Icon(Icons.pie_chart_rounded),
+                  label: 'Budget',
+                  tooltip: 'Budget',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long),
+                  label: 'Split',
+                  tooltip: 'Split',
+                ),
+              ],
+            ),
           ),
         ),
       ),

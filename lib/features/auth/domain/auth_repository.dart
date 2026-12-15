@@ -4,6 +4,9 @@
 abstract interface class AuthRepository {
   bool get isSignedIn;
 
+  /// The signed-in user's email, or null when signed out.
+  String? get currentEmail;
+
   /// Emits whenever the signed-in state may have changed.
   Stream<bool> get signedInChanges;
 

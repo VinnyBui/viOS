@@ -206,7 +206,7 @@ void main() {
         );
         await t.pumpAndSettle();
         _check(t, 'home $tag');
-        await _tap(t, find.bySemanticsLabel('Finance, switch module'));
+        await _tap(t, find.bySemanticsLabel('Menu'));
         await _tap(t, find.text('Fitness'));
         await _tap(t, find.byTooltip('Record'));
         _check(t, 'before record $tag');

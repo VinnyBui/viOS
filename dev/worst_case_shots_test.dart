@@ -111,7 +111,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+      await _tap(tester, find.bySemanticsLabel('Menu'));
       await _tap(tester, find.text('Fitness'));
       await _shot(tester, 'activities_$label');
       await _tap(tester, find.byTooltip('Progress'));

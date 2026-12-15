@@ -115,8 +115,7 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // The title's tap area pads its text by 8; this
-                        // lines the text up with Home's.
+                        // Lines the menu button up with Home's, 16 in.
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Transform.translate(
