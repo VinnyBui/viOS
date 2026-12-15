@@ -15,6 +15,7 @@ import '../../features/finance/presentation/finance_shell.dart';
 import '../../features/fitness/presentation/activities_screen.dart';
 import '../../features/fitness/presentation/activity_screen.dart';
 import '../../features/fitness/presentation/fitness_shell.dart';
+import '../../features/fitness/presentation/match_screen.dart';
 import '../../features/fitness/presentation/progress_screen.dart';
 import '../../features/fitness/presentation/record_screen.dart';
 import '../../features/fitness/presentation/workout_screen.dart';
@@ -68,6 +69,9 @@ abstract final class Routes {
   static const record = '/fitness/record';
   static const workout = '/fitness/workout';
   static String activity(String id) => '/fitness/activity/$id';
+
+  /// Matching the user's exercises to the library. Pushed over the tabs.
+  static const fitnessMatch = '/fitness/match';
 }
 
 /// Signed out → login. Signed in on login → finance. Otherwise stay.
@@ -154,6 +158,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                     pageBuilder: (context, state) => _sheetPage(
                       state,
                       Theme(data: fitness, child: const WorkoutScreen()),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'match',
+                    parentNavigatorKey: root,
+                    pageBuilder: (context, state) => _fadePage(
+                      state,
+                      Theme(data: fitness, child: const MatchScreen()),
+                      Motion.medium,
                     ),
                   ),
                   GoRoute(
