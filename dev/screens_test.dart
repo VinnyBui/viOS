@@ -558,6 +558,25 @@ void main() {
     });
   });
 
+  testWidgets('fitness, repeat cards with matched exercises', (tester) async {
+    await _app(tester, log: _libraryLog());
+    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.text('Fitness'));
+    await _shot(tester, 'activities_library');
+    await _tap(tester, find.byTooltip('Progress'));
+    await _shot(tester, 'progress_library');
+    await _tap(tester, find.byTooltip('Activities'));
+    await _tap(tester, find.byTooltip('Record'));
+    await _shot(tester, 'record_cards', {
+      1: find.textContaining('Back and biceps').first,
+    });
+    await tester.enterText(find.byType(TextField), 'ch');
+    await tester.pumpAndSettle();
+    await _shot(tester, 'record_cards_typed', {
+      1: find.textContaining('Chest day').first,
+    });
+  });
+
   testWidgets('fitness, a new workout', (tester) async {
     await _app(tester);
     await _tap(tester, find.bySemanticsLabel('Finance, switch module'));

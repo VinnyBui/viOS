@@ -55,7 +55,7 @@ Workout _w(
 );
 
 /// Ten workouts on Monday 16 Nov (this week), eight distinct names (more
-/// than the six colours), the longest names, a one-letter name, an emoji
+/// than the ten colours), the longest names, a one-letter name, an emoji
 /// name, one that runs past midnight, and older weeks behind them.
 FitnessLog worstLog() {
   final names = [
@@ -191,6 +191,23 @@ void main() {
     await _walk(tester, openAll: true);
   });
 
+  for (final (label, size, scale) in [
+    ('390dp', const Size(390, 844), 1.0),
+    // Taller: Record's title and field alone overflow 640dp at 200%.
+    ('320dp and 200% text', const Size(320, 1000), 2.0),
+  ]) {
+    testWidgets('Record cards, worst-case names, $label', (tester) async {
+      await _pump(tester, worstLog(), size: size, textScale: scale);
+      await _openFitness(tester);
+      await _tap(tester, find.byTooltip('Record'));
+      expect(tester.takeException(), isNull, reason: 'Record');
+      expect(find.text(_longWorkout), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'bi');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'Record, typed');
+    });
+  }
+
   testWidgets('no workouts: empty state and an empty Progress', (tester) async {
     await _pump(tester, FitnessLog.empty);
     await _openFitness(tester);
@@ -202,8 +219,8 @@ void main() {
   testWidgets('same name shares a colour: Push and "push "', (tester) async {
     final log = worstLog().withColours();
     expect(log.colourOf('Push'), log.colourOf(' PUSH'));
-    // 9 distinct names (the two Pushes count once) outrun the six colours.
+    // 9 distinct names (the two Pushes count once), each with its own colour.
     expect(log.colours.length, 9);
-    expect(log.colours.values.every((i) => i >= 0 && i < 6), isTrue);
+    expect(log.colours.values.every((i) => i >= 0 && i < 10), isTrue);
   });
 }

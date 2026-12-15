@@ -55,15 +55,15 @@ void main() {
     expect(log.colours.length, 2);
   });
 
-  test('colours repeat in order of first use after six names', () {
+  test('colours repeat in order of first use after ten names', () {
     final log = _log([
-      for (var i = 0; i < 8; i++)
+      for (var i = 0; i < 12; i++)
         _w('w$i', 'Name $i', DateTime(2026, 11, 1 + i, 9)),
     ]).withColours();
     expect(
-      [for (var i = 0; i < 8; i++) log.colourOf('Name $i')],
+      [for (var i = 0; i < 12; i++) log.colourOf('Name $i')],
       [
-        0, 1, 2, 3, 4, 5, 0, 1, //
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, //
       ],
     );
   });

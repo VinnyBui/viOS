@@ -48,6 +48,9 @@ abstract final class Motion {
   /// enough to read as ambient, never as something to look at.
   static const drift = Duration(seconds: 16);
 
+  /// One full turn of a Repeat card's body: front, to back, and round again.
+  static const bodyTurn = Duration(seconds: 8);
+
   /// Home settling in once per app launch.
   static const settle = Duration(milliseconds: 1600);
 

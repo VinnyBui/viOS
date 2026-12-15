@@ -88,14 +88,34 @@ abstract final class FitnessColors {
 
   /// Identity colours given out per workout name, in slot order (also the
   /// stacking order in charts). No red (recording) and no
-  /// blue (Finance); each holds a `NightColors.ground` glyph at 3:1 or better.
+  /// blue (Finance) and no teal (good news); each holds `NightColors.ground`
+  /// text at 4.5:1 or better.
   static const workout = <Color>[
     Color(0xFF8A6CE8), // violet
     Color(0xFFC68C1C), // amber
     Color(0xFF2E9A6A), // green
     Color(0xFFD0682C), // orange
-    Color(0xFFC24F8E), // magenta
+    Color(0xFFC65292), // magenta
     Color(0xFF7E9C2E), // olive
+    Color(0xFFE3C94A), // gold
+    Color(0xFF9FD04A), // lime
+    Color(0xFFC07AD8), // orchid
+    Color(0xFFC2A67C), // sand
+  ];
+
+  /// [workout] mixed toward `NightColors.card`, each still 3:1 against it:
+  /// the muscles a workout only helps with.
+  static const workoutTint = <Color>[
+    Color(0xFF6F59B6), // violet
+    Color(0xFF85621C), // amber
+    Color(0xFF297553), // green
+    Color(0xFF9F5428), // orange
+    Color(0xFFA4477A), // magenta
+    Color(0xFF5C6F28), // olive
+    Color(0xFF746830), // gold
+    Color(0xFF597031), // lime
+    Color(0xFF845793), // orchid
+    Color(0xFF75664F), // sand
   ];
 }
 
