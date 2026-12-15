@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 import '../data/fitness_providers.dart';
 import '../domain/fitness.dart';
+import 'exercises_screen.dart';
 import 'fitness_widgets.dart';
 
 const _monthNames = [
@@ -142,7 +145,70 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
               child: _Weeks(weeks: weeks, now: now),
             ),
+            if (log.exercises.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: _ExercisesRow(
+                  log: log,
+                  total: ExercisesScreen.entries(
+                    log,
+                    ref.watch(exerciseCatalogProvider).value,
+                  ).length,
+                  onTap: () => context.push(Routes.fitnessExercises),
+                ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Exercises  30 · 18 to match": opens the list of every exercise.
+class _ExercisesRow extends StatelessWidget {
+  const _ExercisesRow({
+    required this.log,
+    required this.total,
+    required this.onTap,
+  });
+
+  final FitnessLog log;
+
+  /// Everything the Exercises screen lists: the library and the user's own.
+  final int total;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final left = log.unmatched.length;
+    final detail = left == 0 ? '$total' : '$total · $left to match';
+    return Semantics(
+      button: true,
+      label: 'Exercises, $detail',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          // 8 + the list's 16 puts the text on the section labels' edge.
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Exercises',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(detail, style: theme.textTheme.bodySmall),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, color: AppColors.inkSoft),
+            ],
+          ),
         ),
       ),
     );

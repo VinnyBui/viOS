@@ -19,6 +19,7 @@ import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
+import 'package:vi_os/features/fitness/domain/fitness.dart';
 import 'package:vi_os/features/split/data/split_group_providers.dart';
 import 'package:vi_os/features/split/data/supabase_receipt_scanner.dart';
 import 'package:vi_os/features/split/domain/receipt.dart';
@@ -27,6 +28,7 @@ import 'package:vi_os/features/split/domain/split_group.dart';
 import 'package:vi_os/features/split/presentation/split_tab_screen.dart';
 
 import '../test/fake_auth_repository.dart';
+import '../test/fake_catalog.dart';
 import '../test/fake_fitness.dart';
 import '../test/fake_split_group_repository.dart';
 import 'finance_fixtures.dart';
@@ -211,6 +213,7 @@ final _september = FinanceMonth(
 Future<void> _app(
   WidgetTester tester, {
   bool signedIn = true,
+  FitnessLog? log,
 }) => _pump(tester, [
   authRepositoryProvider.overrideWithValue(
     FakeAuthRepository(signedIn: signedIn),
@@ -229,12 +232,99 @@ Future<void> _app(
   receiptScannerProvider.overrideWithValue(_Scanner()),
   receiptPhotoProvider.overrideWithValue((_) async => Uint8List.fromList([1])),
   fitnessRepositoryProvider.overrideWithValue(
-    FakeFitnessRepository(sampleLog()),
+    FakeFitnessRepository(log ?? sampleLog()),
   ),
+  fakeCatalogOverride,
   fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
   fitnessUserIdProvider.overrideWithValue('test-user'),
   fitnessClockProvider.overrideWithValue(() => DateTime(2026, 11, 16, 18, 34)),
 ]);
+
+/// A lifter with linked, custom and unmatched exercises and eight weeks of
+/// back, arms, chest and leg work, for the exercise library screens.
+FitnessLog _libraryLog() {
+  const lat = Exercise(
+    id: 'lat',
+    name: 'Wide-Grip Lat Pulldown',
+    catalogId: 'Wide-Grip_Lat_Pulldown',
+  );
+  const row = Exercise(
+    id: 'row',
+    name: 'Seated Cable Rows',
+    catalogId: 'Seated_Cable_Rows',
+  );
+  const curl = Exercise(
+    id: 'curl',
+    name: 'Barbell Curl',
+    catalogId: 'Barbell_Curl',
+  );
+  const press = Exercise(
+    id: 'press',
+    name: 'Barbell Bench Press - Medium Grip',
+    catalogId: 'Barbell_Bench_Press_-_Medium_Grip',
+  );
+  const chin = Exercise(
+    id: 'chin',
+    name: 'Mixed Grip Chin',
+    catalogId: 'Mixed_Grip_Chin',
+  );
+  const chestRow = Exercise(
+    id: 'chestrow',
+    name: 'Chest supported row',
+    custom: true,
+    muscles: ['middle back'],
+  );
+  const oldLat = Exercise(id: 'oldlat', name: 'Lat pulldown');
+  const wideLat = Exercise(id: 'widelat', name: 'Wide lat pulldown');
+  const rope = Exercise(id: 'rope', name: 'Rope pushdown');
+  const pendulum = Exercise(id: 'pend', name: 'Pendulum squat');
+  var n = 0;
+  List<SetEntry> sets(int count, double lb, int reps) => [
+    for (var i = 0; i < count; i++) set('s${n++}', lb, reps),
+  ];
+  final monday = DateTime(2026, 11, 16);
+  Workout day(int weeksBack, String name, List<ExerciseSets> ex) {
+    final at = DateTime(
+      monday.year,
+      monday.month,
+      monday.day - 7 * weeksBack,
+      7,
+    );
+    return Workout(
+      id: 'w$weeksBack${name.length}',
+      name: name,
+      startedAt: at,
+      finishedAt: at.add(const Duration(hours: 1)),
+      exercises: ex,
+    );
+  }
+
+  return FitnessLog(
+    exercises: const [
+      lat, row, curl, press, chin, chestRow, oldLat, wideLat, rope, pendulum, //
+    ],
+    sessions: [
+      day(0, 'Back and biceps', [
+        ExerciseSets(exerciseId: 'lat', sets: sets(4, 120, 10)),
+        ExerciseSets(exerciseId: 'row', sets: sets(3, 110, 12)),
+        ExerciseSets(exerciseId: 'curl', sets: sets(3, 65, 10)),
+      ]),
+      for (var w = 1; w <= 7; w++) ...[
+        day(w, 'Back and biceps', [
+          ExerciseSets(exerciseId: 'lat', sets: sets(3 + w % 3, 110.0 + w, 10)),
+          ExerciseSets(exerciseId: 'oldlat', sets: sets(2, 100, 12)),
+          ExerciseSets(exerciseId: 'widelat', sets: sets(2, 100, 10)),
+          ExerciseSets(exerciseId: 'curl', sets: sets(3, 60, 10)),
+        ]),
+        day(w, 'Chest day', [
+          ExerciseSets(exerciseId: 'press', sets: sets(4, 155.0 + 5 * w, 8)),
+          ExerciseSets(exerciseId: 'rope', sets: sets(3, 50, 12)),
+        ]),
+      ],
+      day(2, 'Legs', [ExerciseSets(exerciseId: 'pend', sets: sets(4, 90, 10))]),
+    ]..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
+  );
+}
 
 void main() {
   setUpAll(() async {
@@ -478,5 +568,114 @@ void main() {
     await _shot(tester, 'record_new', {1: find.text('Start “Back day”')});
     await _tap(tester, find.text('Start “Back day”'));
     await _shot(tester, 'workout_empty', {1: find.text('Add exercise')});
+  });
+
+  testWidgets('fitness, exercise library', (tester) async {
+    await _app(tester, log: _libraryLog());
+    await _tap(tester, find.bySemanticsLabel('Finance, switch module'));
+    await _tap(tester, find.text('Fitness'));
+
+    final card = find.textContaining('Match your');
+    await _shot(tester, 'activities_match', {1: card});
+    await _tap(tester, card);
+    final accept = find.byWidgetPredicate(
+      (w) => w is IconButton && (w.tooltip ?? '').endsWith('for Rope pushdown'),
+    );
+    await _shot(tester, 'match_list', {
+      1: find.text('Rope pushdown'),
+      2: accept,
+    });
+
+    await _tap(tester, find.text('Lat pulldown'));
+    await _shot(tester, 'match_choices');
+    await _back(tester);
+    await _tap(tester, find.text('Wide lat pulldown'));
+    await _shot(tester, 'match_merge');
+    await _back(tester);
+    await _back(tester);
+
+    await _tap(tester, find.byTooltip('Progress'));
+    final exercises = find.text('Exercises');
+    await tester.scrollUntilVisible(
+      exercises,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await _shot(tester, 'progress_exercises', {1: exercises});
+
+    await _tap(tester, exercises);
+    await _shot(tester, 'exercises', {
+      1: find.text('Back'),
+      2: find.text('Custom'),
+    });
+    await _tap(tester, find.text('Custom'));
+    await _shot(tester, 'exercises_custom', {1: find.text('Core')});
+    await _tap(tester, find.text('Core'));
+    await _shot(tester, 'exercises_custom_empty');
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await _tap(tester, find.text('All'));
+    await _tap(tester, find.text('Back'));
+    await _shot(tester, 'exercises_group', {1: find.text('Middle back')});
+    await _tap(tester, find.text('Middle back'));
+    await _shot(tester, 'exercises_middle_back', {
+      1: find.text('Mixed Grip Chin'),
+    });
+    await _tap(tester, find.text('Mixed Grip Chin'));
+    await _shot(tester, 'exercise_sheet', {1: find.text('Muscles')});
+    await _tap(tester, find.text('Muscles'));
+    await _shot(tester, 'fix_muscles', {1: find.text('Back')});
+    await _tap(tester, find.text('Back'));
+    await _shot(tester, 'fix_muscles_back', {1: find.text('Done')});
+    await _tap(tester, find.text('Done'));
+    await _tap(tester, find.text('Save'));
+    await _tap(tester, find.byTooltip('Back to back'));
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await _back(tester);
+    await _tap(tester, find.byTooltip('Activities'));
+
+    await _tap(tester, find.byTooltip('Record'));
+    await tester.enterText(find.byType(TextField), 'Back and biceps');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Repeat Back and biceps'));
+    await _tap(tester, find.byTooltip('Next exercise'));
+    await _tap(tester, find.byTooltip('Next exercise'));
+    await _tap(tester, find.byTooltip('Add exercise'));
+    await _shot(tester, 'picker_tiles', {1: find.text('Back')});
+    await _tap(tester, find.text('Back'));
+    await _shot(tester, 'picker_group', {1: find.text('Lats')});
+    await _tap(tester, find.text('Lats'));
+    await _shot(tester, 'picker_group_lats');
+    await _tap(tester, find.byTooltip('Back to back'));
+    await tester.enterText(find.byType(TextField), 'pulldown');
+    await tester.pumpAndSettle();
+    await _shot(tester, 'picker_typing');
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await _tap(tester, find.text('Chest'));
+    await _shot(tester, 'picker_chest', {1: find.text('Upper')});
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await _tap(tester, find.text('Shoulders'));
+    await _shot(tester, 'picker_shoulders', {1: find.text('Side delts')});
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await _tap(tester, find.text('Arms'));
+    await _shot(tester, 'picker_arms', {1: find.text('Biceps')});
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await _tap(tester, find.text('Legs'));
+    await _shot(tester, 'picker_legs', {1: find.text('Quads')});
+    await _tap(tester, find.byTooltip('Back to body parts'));
+    await tester.enterText(find.byType(TextField), 'Cable pullover');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Add “Cable pullover” as your own'));
+    await _shot(tester, 'tag_sheet', {
+      1: find.text('Chest'),
+      2: find.text('Skip'),
+    });
+    await _tap(tester, find.text('Chest'));
+    await _shot(tester, 'tag_chest', {1: find.text('Mid')});
+    await _tap(tester, find.text('Mid'));
+    await _tap(tester, find.text('Done'));
+    await _shot(tester, 'tag_picked', {1: find.text('Save')});
   });
 }
