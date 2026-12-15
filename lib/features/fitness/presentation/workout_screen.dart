@@ -44,18 +44,17 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   void _change(ActiveWorkout Function(ActiveWorkout) edit) =>
       _ctrl.change(edit);
 
-  List<Exercise> _known(ActiveWorkout w) {
-    final ids = <String>{};
-    return [
-      for (final e in [..._log.byRecent(), ...w.exercises])
-        if (ids.add(e.id)) e,
-    ];
-  }
+  /// The log with the workout's own exercises in it, so one made in this
+  /// workout is on offer again after a swap.
+  FitnessLog _logWith(ActiveWorkout w) => _log.merge(const [], w.exercises);
 
   Future<void> _addExercise(ActiveWorkout w) async {
     final picked = await pickExercise(
       context,
-      known: _known(w),
+      log: _logWith(w),
+      catalog: ref.read(exerciseCatalogProvider).value,
+      workoutName: w.name,
+      now: ref.read(fitnessClockProvider)(),
       skip: {for (final e in w.exercises) e.id},
       usage: _log.usage,
       onDelete: _deleteExercise,
@@ -77,7 +76,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   Future<void> _swap(ActiveWorkout w, int i) async {
     final picked = await pickExercise(
       context,
-      known: _known(w),
+      log: _logWith(w),
+      catalog: ref.read(exerciseCatalogProvider).value,
+      workoutName: w.name,
+      now: ref.read(fitnessClockProvider)(),
       skip: {for (final e in w.exercises) e.id},
       usage: _log.usage,
       onDelete: _deleteExercise,
@@ -135,6 +137,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   Widget build(BuildContext context) {
     final workout = ref.watch(workoutProvider);
     ref.watch(fitnessLogProvider);
+    // Loaded here so the picker has the library the moment it opens.
+    ref.watch(exerciseCatalogProvider);
     if (workout == null) {
       // Finished or discarded somewhere else: nothing to log here.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -197,6 +201,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                 onAdd: () => _addExercise(workout),
                 onSwap: (i) => _swap(workout, i),
                 onRemove: (i) => _change((w) => w.remove(i)),
+                onMove: (from, to) => _change((w) => w.move(from, to)),
               ),
               _Mode.done => _DoneView(
                 key: const ValueKey(_Mode.done),
@@ -589,7 +594,7 @@ InlineSpan _lastSpan(ThemeData theme, List<SetEntry> sets) {
 }
 
 /// One line under the exercise: the last time it was done. Tapping it opens
-/// the last three.
+/// the times before that.
 class _LastTime extends StatefulWidget {
   const _LastTime({super.key, required this.history});
 
@@ -617,12 +622,15 @@ class _LastTimeState extends State<_LastTime> {
     }
     final last = history.first;
     final move = Motion.reduced(context) ? Duration.zero : Motion.fast;
+    // The line itself is the last time, so the table starts at the one before.
+    final earlier = history.skip(1).toList();
+    final expandable = earlier.isNotEmpty;
     final Widget more = _open
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SetColumnsHeader(first: 'DATE', firstWidth: 72),
-              for (final h in history) _HistoryRow(session: h),
+              for (final h in earlier) _HistoryRow(session: h),
             ],
           )
         : const SizedBox(width: double.infinity);
@@ -630,14 +638,15 @@ class _LastTimeState extends State<_LastTime> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
-          button: true,
-          expanded: _open,
+          button: expandable,
+          expanded: expandable ? _open : null,
           label:
-              'Last time, ${shortDate(last.date)}: ${notesLine(last.sets)}. '
-              '${_open ? 'Hide' : 'Show'} the last ${history.length}',
+              'Last time, ${shortDate(last.date)}: ${notesLine(last.sets)}'
+              '${expandable ? '. ${_open ? 'Hide' : 'Show'} '
+                        'the ${earlier.length} before' : ''}',
           excludeSemantics: true,
           child: InkWell(
-            onTap: () => setState(() => _open = !_open),
+            onTap: expandable ? () => setState(() => _open = !_open) : null,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
@@ -657,15 +666,16 @@ class _LastTimeState extends State<_LastTime> {
                         ),
                       ),
                     ),
-                    AnimatedRotation(
-                      turns: _open ? 0.5 : 0,
-                      duration: move,
-                      child: const Icon(
-                        Icons.expand_more,
-                        size: 20,
-                        color: AppColors.inkSoft,
+                    if (expandable)
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: move,
+                        child: const Icon(
+                          Icons.expand_more,
+                          size: 20,
+                          color: AppColors.inkSoft,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -1094,6 +1104,7 @@ class _ListView extends StatelessWidget {
     required this.onAdd,
     required this.onSwap,
     required this.onRemove,
+    required this.onMove,
   });
 
   final ActiveWorkout workout;
@@ -1101,6 +1112,7 @@ class _ListView extends StatelessWidget {
   final DateTime now;
   final VoidCallback onBack, onFinish, onAdd;
   final ValueChanged<int> onOpen, onSwap, onRemove;
+  final void Function(int from, int to) onMove;
 
   /// Sets done today, or for an untouched exercise what it was last time,
   /// greyed so it doesn't read as done.
@@ -1171,6 +1183,80 @@ class _ListView extends StatelessWidget {
     );
   }
 
+  /// One exercise: tap to log it, drag the handle (or hold the row) to move
+  /// it.
+  Widget _row(BuildContext context, int i) {
+    final theme = Theme.of(context);
+    final item = workout.items[i];
+    return ReorderableDelayedDragStartListener(
+      key: ValueKey(item.exercise.id),
+      index: i,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: NightColors.rule)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: PressFill(
+                onTap: () => onOpen(i),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  padding: const EdgeInsets.fromLTRB(24, 10, 0, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.exercise.name,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              _line(item),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: item.sets.isEmpty
+                                    ? AppColors.inkMuted
+                                    : AppColors.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (item.sets.isNotEmpty)
+                        const Icon(
+                          Icons.check,
+                          size: 20,
+                          color: AppColors.teal,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: () => _menu(context, i),
+              tooltip: 'More for ${item.exercise.name}',
+              icon: const Icon(Icons.more_vert),
+            ),
+            // Screen readers move rows with the list's own actions.
+            ReorderableDragStartListener(
+              index: i,
+              child: const SizedBox.square(
+                dimension: 48,
+                child: Icon(Icons.drag_handle, color: AppColors.inkMuted),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1188,95 +1274,42 @@ class _ListView extends StatelessWidget {
           onFinish: onFinish,
         ),
         Expanded(
-          child: ListView(
+          child: ReorderableListView.builder(
             padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(
-                  'LBS × REPS',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.inkMuted,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.6,
-                  ),
+            buildDefaultDragHandles: false,
+            header: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'LBS × REPS',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: AppColors.inkMuted,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
                 ),
               ),
-              for (final (i, item) in workout.items.indexed)
-                Container(
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: NightColors.rule)),
+            ),
+            footer: Padding(
+              padding: const EdgeInsets.only(left: 24),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onAdd,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    padding: EdgeInsets.zero,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: PressFill(
-                          onTap: () => onOpen(i),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 64),
-                            padding: const EdgeInsets.fromLTRB(24, 10, 0, 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.exercise.name,
-                                        style: theme.textTheme.bodyLarge
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                      Text(
-                                        _line(item),
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              color: item.sets.isEmpty
-                                                  ? AppColors.inkMuted
-                                                  : AppColors.ink,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (item.sets.isNotEmpty)
-                                  const Icon(
-                                    Icons.check,
-                                    size: 20,
-                                    color: AppColors.teal,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => _menu(context, i),
-                        tooltip: 'More for ${item.exercise.name}',
-                        icon: const Icon(Icons.more_vert),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(left: 24),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: onAdd,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 56),
-                      padding: EdgeInsets.zero,
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add exercise'),
-                  ),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add exercise'),
                 ),
               ),
-            ],
+            ),
+            // The row being carried lifts onto the card colour.
+            proxyDecorator: (child, _, _) =>
+                Material(color: NightColors.card, child: child),
+            onReorderStart: (_) => HapticFeedback.selectionClick(),
+            onReorderItem: onMove,
+            itemCount: workout.items.length,
+            itemBuilder: (context, i) => _row(context, i),
           ),
         ),
         Padding(

@@ -6,9 +6,11 @@ import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/fitness/domain/fitness.dart';
+import 'package:vi_os/features/fitness/presentation/fitness_widgets.dart';
 
 import '../../../dev/finance_fixtures.dart';
 import '../../fake_auth_repository.dart';
+import '../../fake_catalog.dart';
 import '../../fake_fitness.dart';
 
 Future<FakeFitnessRepository> _pump(
@@ -40,6 +42,7 @@ Future<FakeFitnessRepository> _pump(
         fitnessClockProvider.overrideWithValue(
           () => DateTime(2026, 11, 16, 18, 34),
         ),
+        fakeCatalogOverride,
       ],
       child: const ViosApp(),
     ),
@@ -92,7 +95,10 @@ void main() {
     await _tap(tester, find.text('Add exercise'));
     await tester.enterText(find.byType(TextField), 'Lat pulldown');
     await tester.pumpAndSettle();
-    await _tap(tester, find.text('Add “Lat pulldown”'));
+    await _tap(tester, find.text('Add “Lat pulldown” as your own'));
+    // From the tiles the muscles are asked; skipping leaves it untagged.
+    expect(find.text('Which muscles does it train?'), findsOneWidget);
+    await _tap(tester, find.text('Skip'));
     await _tap(tester, find.bySemanticsLabel(RegExp('Type a weight')));
     for (final k in ['1', '4', '0']) {
       await _tap(tester, find.text(k));
@@ -110,6 +116,73 @@ void main() {
     expect(find.text('1 day · 0m'), findsOneWidget);
     expect(repo.saves, 1);
     expect(repo.workouts.any((w) => w.name == 'Back day'), isTrue);
+  });
+
+  testWidgets('opening "Last time" lists only the times before it', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _openFitness(tester);
+    await _tap(tester, find.byTooltip('Record'));
+    await tester.enterText(find.byType(TextField), 'chest day');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Repeat Chest day'));
+
+    Finder row(PastSession h) =>
+        find.bySemanticsLabel(RegExp('^${shortDate(h.date)}:'));
+    final line = find.bySemanticsLabel(RegExp('^Last time,'));
+
+    // Done once: nothing before it, so nothing to open.
+    expect(sampleLog().historyOf('incline'), hasLength(1));
+    expect(
+      find.bySemanticsLabel(RegExp('Show the [0-9]+ before')),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.expand_more), findsOneWidget); // leave workout
+
+    await _tap(tester, find.byTooltip('Next exercise'));
+    final history = sampleLog().historyOf('bench');
+    expect(history.length, greaterThan(1));
+    await _tap(tester, line);
+    expect(row(history.first), findsNothing);
+    for (final h in history.skip(1)) {
+      expect(row(h), findsOneWidget);
+    }
+  });
+
+  testWidgets('drag an exercise up the list, and that order is saved', (
+    tester,
+  ) async {
+    final repo = await _pump(tester);
+    await _openFitness(tester);
+    await _tap(tester, find.byTooltip('Record'));
+    await tester.enterText(find.byType(TextField), 'chest day');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Repeat Chest day'));
+    await _tap(tester, find.bySemanticsLabel(RegExp('Show the workout')));
+
+    double top(String name) => tester.getTopLeft(find.text(name).first).dy;
+    expect(top('Incline press'), lessThan(top('Bench press')));
+    await tester.timedDrag(
+      find.byIcon(Icons.drag_handle).at(1),
+      const Offset(0, -100),
+      const Duration(milliseconds: 500),
+    );
+    await tester.pumpAndSettle();
+    expect(top('Bench press'), lessThan(top('Incline press')));
+
+    // Log one of each; the saved workout keeps the new order.
+    await _tap(tester, find.text('Bench press'));
+    await _tap(tester, find.text('Log set 1'));
+    await _tap(tester, find.byTooltip('Next exercise'));
+    await _tap(tester, find.text('Log set 1'));
+    await _tap(tester, find.text('Finish'));
+    await _tap(tester, find.text('Save workout'));
+
+    final saved = repo.workouts.reduce(
+      (a, b) => a.startedAt.isAfter(b.startedAt) ? a : b,
+    );
+    expect(saved.exercises.map((e) => e.exerciseId), ['bench', 'incline']);
   });
 
   testWidgets('repeat from Record: exercises ready, last time greyed', (
@@ -244,6 +317,8 @@ void main() {
     expect(find.text('2 of 2'), findsOneWidget);
     expect(find.byTooltip('Next exercise'), findsNothing);
     await _tap(tester, find.byTooltip('Add exercise'));
+    await tester.enterText(find.byType(TextField), 'cable side');
+    await tester.pumpAndSettle();
     expect(find.text('Cable side delts'), findsOneWidget); // the picker
   });
 
@@ -285,7 +360,10 @@ void main() {
     await _tap(tester, find.text('Start “Back day”'));
     await _tap(tester, find.text('Add exercise'));
 
-    // Undo brings it back.
+    // Undo brings it back. Unmatched exercises sit under no body part yet,
+    // so they're found by search.
+    await tester.enterText(find.byType(TextField), 'bench press');
+    await tester.pumpAndSettle();
     await tester.drag(find.text('Bench press'), const Offset(-500, 0));
     await tester.pumpAndSettle();
     expect(find.text('Delete Bench press?'), findsOneWidget);
@@ -299,6 +377,8 @@ void main() {
     expect(find.text('Bench press'), findsOneWidget);
 
     // Cancel keeps it.
+    await tester.enterText(find.byType(TextField), 'cable side');
+    await tester.pumpAndSettle();
     await tester.drag(find.text('Cable side delts'), const Offset(-500, 0));
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Cancel'));
@@ -355,14 +435,40 @@ void main() {
       ),
       findsOneWidget,
     );
+    // The sets per body part sit above the month now.
+    await tester.scrollUntilVisible(
+      find.text('This week: 0 days'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('This week: 0 days'), findsOneWidget);
     // The key lists each workout in the 12 weeks, once, in slot order.
     expect(find.text('Chest day'), findsOneWidget);
-    expect(find.text('Shoulders'), findsOneWidget);
-    await _tap(
-      tester,
-      find.bySemanticsLabel('Week of Nov 9, 3 days: Chest day, Shoulders'),
+    // The key's label (12sp); the body-part card says it in 14sp.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.data == 'Shoulders' && w.style?.fontSize == 12,
+      ),
+      findsOneWidget,
     );
+    final week = find.bySemanticsLabel(
+      'Week of Nov 9, 3 days: Chest day, Shoulders',
+    );
+    await tester.scrollUntilVisible(
+      week,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // Clear of the bottom bar, which the bars would otherwise sit under.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    // The bar sits at the foot of its cell; the cell's middle is the chart.
+    await tester.tapAt(
+      tester.getBottomLeft(week) +
+          Offset(tester.getSize(week).width / 2, 0) -
+          const Offset(0, 8),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Week of Nov 9: 3 days'), findsOneWidget);
 
     // Sliding across the chart picks the week under the finger.
@@ -379,6 +485,12 @@ void main() {
     await _tap(tester, find.byTooltip('Progress'));
     expect(tester.takeException(), isNull);
     await _tap(tester, find.byTooltip('Activities'));
+    // The match card pushes the days down at this size.
+    await tester.scrollUntilVisible(
+      find.text('Shoulders'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await _tap(tester, find.text('Shoulders'));
     expect(tester.takeException(), isNull);
     await _tap(tester, find.text('Repeat this workout'));
