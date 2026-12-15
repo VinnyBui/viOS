@@ -6,6 +6,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
+import '../../../core/widgets/press_scale.dart';
 import '../data/fitness_providers.dart';
 import '../domain/active_workout.dart';
 import '../domain/fitness.dart';
@@ -25,6 +26,7 @@ class ActivitiesScreen extends ConsumerWidget {
     final pending = ref.watch(pendingUploadsProvider);
     final stuck = ref.watch(stuckUploadsProvider);
     final now = ref.watch(fitnessClockProvider)();
+    final catalog = ref.watch(exerciseCatalogProvider).value;
 
     return Scaffold(
       body: SafeArea(
@@ -97,6 +99,16 @@ class ActivitiesScreen extends ConsumerWidget {
                 child: Text(
                   'No workouts yet',
                   style: theme.textTheme.titleLarge,
+                ),
+              ),
+            // Matching needs the library; without it the card has nothing to
+            // offer.
+            if (log != null && catalog != null && log.unmatched.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: _MatchCard(
+                  log: log,
+                  onTap: () => context.push(Routes.fitnessMatch),
                 ),
               ),
             const SizedBox(height: 8),
@@ -225,6 +237,59 @@ class _ResumeCard extends StatelessWidget {
             icon: const Icon(Icons.close, color: AppColors.ink),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Asks the user to match their exercises to the library, until every one is
+/// matched or marked custom.
+class _MatchCard extends StatelessWidget {
+  const _MatchCard({required this.log, required this.onTap});
+
+  final FitnessLog log;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = log.exercises.length;
+    final left = log.unmatched.length;
+    return PressScale(
+      child: Material(
+        color: NightColors.card,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Match your ${plural(total, 'exercise')} to the library',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${total - left} done · $left to go',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: AppColors.inkSoft),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
