@@ -222,7 +222,7 @@ class SupabaseFitnessRepository implements FitnessRepository {
 
   @override
   Future<void> addExercise(Exercise exercise) => _guard(
-    "Couldn't save the muscles. Try again.",
+    "Couldn't save the exercise. Try again.",
     () => _client.from('fitness_exercises').insert({
       'id': exercise.id,
       'name': exercise.name.trim(),
