@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/env.dart';
+import 'features/finance/data/wallet_sync.dart';
 import 'features/fitness/data/fitness_providers.dart';
 
 Future<void> main() async {
@@ -20,6 +23,20 @@ Future<void> main() async {
     url: Env.supabaseUrl,
     publishableKey: Env.supabasePublishableKey,
   );
+
+  // The wallet listener only keeps payments while someone is signed in.
+  // Only a real sign-out turns it off: a session that is null because a
+  // token refresh failed offline must not empty the inbox of unlogged
+  // payments.
+  final auth = Supabase.instance.client.auth;
+  if (auth.currentSession != null) unawaited(setWalletSignedIn(true));
+  auth.onAuthStateChange.listen((state) {
+    if (state.event == AuthChangeEvent.signedOut) {
+      setWalletSignedIn(false);
+    } else if (state.session != null) {
+      setWalletSignedIn(true);
+    }
+  });
 
   final prefs = await SharedPreferences.getInstance();
 

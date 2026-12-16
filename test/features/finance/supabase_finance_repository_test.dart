@@ -9,6 +9,7 @@ import 'package:vi_os/features/finance/data/supabase_finance_repository.dart';
 import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
+import 'package:vi_os/features/finance/domain/wallet_payment.dart';
 
 /// Real SupabaseClient and repository; only the server's reply is faked.
 SupabaseFinanceRepository _repo(
@@ -128,6 +129,8 @@ void main() {
               'occurred_on': '2026-10-24',
               'note': 'Noodles',
               'location': 'Noodle Bar, Hayes St',
+              'wallet_key': 'samsung:abc',
+              'category_guessed': true,
             },
             {
               'id': 't2',
@@ -167,6 +170,24 @@ void main() {
       expect(month.transactions.last.note, '');
       expect(noodles.location, 'Noodle Bar, Hayes St');
       expect(month.transactions.last.location, isNull);
+    });
+
+    test('reads the wallet mark and the guess', () {
+      final noodles = month.transactions.first;
+      expect(noodles.wallet, Wallet.samsung);
+      expect(noodles.walletKey, 'samsung:abc');
+      expect(noodles.categoryGuessed, isTrue);
+      final paycheck = month.transactions.last;
+      expect(paycheck.wallet, isNull);
+      expect(paycheck.categoryGuessed, isFalse);
+    });
+
+    test('selects wallet_key and category_guessed', () {
+      final tx = requests.firstWhere(
+        (u) => u.pathSegments.last == 'transactions',
+      );
+      expect(tx.queryParameters['select'], contains('wallet_key'));
+      expect(tx.queryParameters['select'], contains('category_guessed'));
     });
 
     test('asks only for this month and earlier', () {
@@ -255,6 +276,7 @@ void main() {
       'occurred_on': '2026-10-03',
       'note': 'Noodles',
       'location': null,
+      'category_guessed': false,
     });
   });
 
@@ -277,6 +299,46 @@ void main() {
     expect(sent.method, 'POST');
     expect(jsonDecode(sent.body), containsPair('id', 'abc'));
     expect(jsonDecode(sent.body), containsPair('amount_cents', 2150));
+  });
+
+  test('restoreTransaction keeps the wallet mark and the guess', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 201);
+    }).restoreTransaction(
+      Transaction(
+        id: 'abc',
+        categoryId: 'eat',
+        amountCents: 2150,
+        date: DateTime(2026, 10, 3),
+        walletKey: 'google:xyz',
+        categoryGuessed: true,
+      ),
+    );
+    final body = jsonDecode(sent.body) as Map;
+    expect(body['wallet_key'], 'google:xyz');
+    expect(body['category_guessed'], true);
+  });
+
+  test('updateTransaction clears the guess and leaves wallet_key', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 204);
+    }).updateTransaction(
+      Transaction(
+        id: 'abc',
+        categoryId: 'eat',
+        amountCents: 2150,
+        date: DateTime(2026, 10, 3),
+        walletKey: 'google:xyz',
+        categoryGuessed: true,
+      ),
+    );
+    final body = jsonDecode(sent.body) as Map;
+    expect(body['category_guessed'], false);
+    expect(body.containsKey('wallet_key'), isFalse);
   });
 
   test('restoreTransaction keeps when it was first logged', () async {
