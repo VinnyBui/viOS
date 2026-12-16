@@ -24,11 +24,12 @@ Future<void> walletBackgroundMain() async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return;
 
-    await WalletImporter(
+    final result = await WalletImporter(
       inbox: const ChannelWalletInbox(),
       payments: SupabaseWalletPaymentRepository(client),
       finance: SupabaseFinanceRepository(client),
     ).run();
+    await recordWalletRun(const PrefsWalletStatusStore(), result);
   } on Object {
     // Nothing to show here; the payment waits in the inbox.
   } finally {

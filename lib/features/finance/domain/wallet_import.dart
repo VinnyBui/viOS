@@ -28,12 +28,23 @@ abstract interface class WalletPaymentRepository {
   });
 }
 
-/// What one [WalletImporter.run] logged.
+/// Why payments are still in the inbox after a run.
+enum WalletWaiting { none, noBudget, offline }
+
+/// What one [WalletImporter.run] logged, and what it left waiting.
 class WalletImportResult {
-  const WalletImportResult({this.byWallet = const {}});
+  const WalletImportResult({
+    this.byWallet = const {},
+    this.waiting = 0,
+    this.reason = WalletWaiting.none,
+  });
 
   /// Entries added, per wallet.
   final Map<Wallet, int> byWallet;
+
+  /// Payments left in the inbox, and why.
+  final int waiting;
+  final WalletWaiting reason;
 
   int get added => byWallet.values.fold(0, (a, b) => a + b);
 }
@@ -67,6 +78,8 @@ class WalletImporter {
     final done = <String>[];
     final months = <DateTime, FinanceMonth>{};
     final added = <Wallet, int>{};
+    var offline = false;
+    var noBudget = false;
     final now = _today();
     final oldest = DateTime(now.year, now.month, now.day - walletMaxAge.inDays);
     try {
@@ -83,7 +96,10 @@ class WalletImporter {
         final key = DateTime(payment.date.year, payment.date.month);
         final month = months[key] ??= await finance.loadMonth(key);
         final pick = await _categoryFor(payment, month);
-        if (pick == null) continue;
+        if (pick == null) {
+          noBudget = true;
+          continue;
+        }
         final logged = await payments.add(
           payment,
           categoryId: pick.id,
@@ -94,10 +110,19 @@ class WalletImporter {
       }
     } on FinanceFailure {
       // Offline or signed out: what's left is tried on the next open.
+      offline = true;
     } finally {
       if (done.isNotEmpty) await inbox.remove(done);
     }
-    return WalletImportResult(byWallet: added);
+    return WalletImportResult(
+      byWallet: added,
+      waiting: waiting.length - done.length,
+      reason: offline
+          ? WalletWaiting.offline
+          : noBudget
+          ? WalletWaiting.noBudget
+          : WalletWaiting.none,
+    );
   }
 
   /// Where the owner last filed this merchant, if that category is still in

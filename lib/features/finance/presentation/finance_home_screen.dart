@@ -14,6 +14,8 @@ import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
+import '../data/wallet_sync.dart';
+import '../domain/wallet_payment.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
@@ -114,6 +116,61 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     );
   }
 
+  /// Tells what the wallet listener just did: entries added, or access gone.
+  void _onNotice(WalletNotice? notice) {
+    if (notice == null) return;
+    ref.read(walletNoticeProvider.notifier).clear();
+    final messenger = ScaffoldMessenger.of(context);
+    final persist = MediaQuery.accessibleNavigationOf(context);
+    switch (notice) {
+      case WalletAdded(:final result):
+        final wallets = result.byWallet.keys.toList();
+        final n = result.added;
+        final text = wallets.length == 1
+            ? 'Added $n from ${wallets.single.label}'
+            : 'Added $n wallet payments';
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(text),
+              duration: Motion.undo,
+              persist: persist,
+              action: SnackBarAction(
+                label: 'Show',
+                onPressed: () => ref
+                    .read(homeFilterProvider.notifier)
+                    .choose(const WalletFilter()),
+              ),
+            ),
+          );
+      case WalletTurnedOff():
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Wallet payments are off.'),
+              duration: Motion.undo,
+              persist: persist,
+              action: SnackBarAction(
+                label: 'Turn on',
+                onPressed: () async {
+                  try {
+                    await ref
+                        .read(walletAccessChannelProvider)
+                        .openAccessSettings();
+                  } on PlatformException {
+                    // Nothing to open on this build.
+                  } on MissingPluginException {
+                    // Same.
+                  }
+                },
+              ),
+            ),
+          );
+    }
+  }
+
   void _comingSoon(String what) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -122,6 +179,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(walletNoticeProvider, (_, notice) => _onNotice(notice));
     final today = ref.watch(todayProvider);
     final month = ref.watch(viewedMonthProvider);
     final data = ref.watch(financeMonthProvider(month));
@@ -131,6 +189,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final filter = switch (ref.watch(homeFilterProvider)) {
       final CategoryFilter f when value?.category(f.categoryId) != null => f,
       final GroupFilter f when value?.inGroup(f.group).isNotEmpty ?? false => f,
+      final WalletFilter f => f,
       _ => null,
     };
     // The new entry starts on the category being looked at; on a group,
@@ -139,7 +198,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
       CategoryFilter(:final categoryId) => categoryId,
       GroupFilter(:final group) =>
         (value!.unpaid(group).firstOrNull ?? value.inGroup(group).first).id,
-      null => null,
+      WalletFilter() || null => null,
     };
 
     final canAdd = data.hasValue && data.requireValue.hasBudget;
@@ -239,14 +298,18 @@ class _AddButton extends StatelessWidget {
 /// A slim way into one of finance's tools.
 class _ToolPill extends StatelessWidget {
   const _ToolPill({
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
+    this.trailing,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onTap;
+
+  /// A small mark after the label, like the ✕ on a filter that's on.
+  final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -259,12 +322,14 @@ class _ToolPill extends StatelessWidget {
           customBorder: const StadiumBorder(),
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.fromLTRB(14, 8, 18, 8),
+            padding: EdgeInsets.fromLTRB(icon == null ? 16 : 14, 8, 18, 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 18, color: AppColors.ink),
-                const SizedBox(width: 8),
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: AppColors.ink),
+                  const SizedBox(width: 8),
+                ],
                 // Wraps rather than overflows at very large text.
                 Flexible(
                   child: Text(
@@ -273,6 +338,10 @@ class _ToolPill extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  Icon(trailing, size: 16, color: AppColors.ink),
+                ],
               ],
             ),
           ),
@@ -288,9 +357,39 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 24, 0),
-      child: DateHeader(title: ModuleTitle(), pill: MonthPill()),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: DateHeader(
+        title: const ModuleTitle(),
+        pill: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Shrinks before it overflows, at very large text.
+            const Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: MonthPill()),
+            ),
+            IconButton(
+              tooltip: 'Settings',
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              padding: EdgeInsets.zero,
+              onPressed: () => context.push(Routes.financeSettings),
+              icon: Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: NightColors.card,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.settings_outlined,
+                  size: 20,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -540,6 +639,7 @@ class _MonthBody extends StatelessWidget {
       null => true,
       CategoryFilter(:final categoryId) => t.categoryId == categoryId,
       GroupFilter(:final group) => month.category(t.categoryId)?.group == group,
+      WalletFilter() => t.wallet != null,
     };
     final recent = month.newestFirst.where(shows).toList();
     // Income has nothing to pay, so only money going out lists what's due.
@@ -664,12 +764,34 @@ class _MonthBody extends StatelessWidget {
                   ],
                 ),
               ),
+              if (filter is WalletFilter)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      label: 'From wallet filter. Clear',
+                      excludeSemantics: true,
+                      button: true,
+                      onTap: () => onFilter(null),
+                      child: _ToolPill(
+                        label: 'From wallet',
+                        trailing: Icons.close,
+                        onTap: () => onFilter(null),
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 4),
               if (recent.isEmpty && due.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    filter == null
+                    filter is WalletFilter
+                        ? (past
+                              ? 'No wallet payments in $closed.'
+                              : 'No wallet payments this month yet.')
+                        : filter == null
                         ? (past
                               ? 'Nothing logged in $closed.'
                               : 'Nothing logged this month yet.')
@@ -1155,8 +1277,14 @@ class _TransactionRow extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(title, style: theme.textTheme.bodyLarge),
-                              if (location.isNotEmpty)
-                                Text(name, style: theme.textTheme.bodySmall),
+                              if (location.isNotEmpty ||
+                                  transaction.wallet != null ||
+                                  transaction.categoryGuessed)
+                                _Meta(
+                                  name: location.isNotEmpty ? name : null,
+                                  wallet: transaction.wallet,
+                                  guessed: transaction.categoryGuessed,
+                                ),
                               if (stacked) ...[
                                 const SizedBox(height: 4),
                                 FittedBox(
@@ -1177,6 +1305,55 @@ class _TransactionRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The line under a row's title: the wallet mark, "Guessed ·" when the
+/// category was a fallback, and the category's name.
+class _Meta extends StatelessWidget {
+  const _Meta({this.name, this.wallet, this.guessed = false});
+
+  final String? name;
+  final Wallet? wallet;
+  final bool guessed;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          if (wallet != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Semantics(
+                label: 'From ${wallet!.label}',
+                child: const Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 13,
+                      color: AppColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (guessed)
+            TextSpan(
+              text: 'Guessed',
+              style: style?.copyWith(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          if (guessed && name != null) const TextSpan(text: ' · '),
+          if (name != null) TextSpan(text: name),
+        ],
       ),
     );
   }
