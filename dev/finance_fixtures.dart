@@ -214,6 +214,41 @@ final demoMonth = FinanceMonth(
   ],
 );
 
+/// The demo month plus three entries a wallet added: a long place, a big
+/// amount, and one whose category was a guess.
+final walletMonth = FinanceMonth(
+  month: _october,
+  categories: _sheetCategories,
+  transactions: [
+    ...demoMonth.transactions,
+    Transaction(
+      id: 'w1',
+      categoryId: 'eat',
+      amountCents: 1295,
+      date: _oct(24),
+      location: 'Blue Bottle Coffee',
+      walletKey: 'google:w1',
+    ),
+    Transaction(
+      id: 'w2',
+      categoryId: 'shopping',
+      amountCents: 231875,
+      date: _oct(23),
+      location: 'The Extraordinarily Long Named Appliance Warehouse Outlet',
+      walletKey: 'samsung:w2',
+    ),
+    Transaction(
+      id: 'w3',
+      categoryId: 'misc',
+      amountCents: 640,
+      date: _oct(23),
+      location: 'Kiosk 14',
+      walletKey: 'google:w3',
+      categoryGuessed: true,
+    ),
+  ],
+);
+
 /// The demo month before Car Insurance is paid, with an extra Roth IRA
 /// transfer and an extra Discover payment: one bill due, savings and debt
 /// past their plan.

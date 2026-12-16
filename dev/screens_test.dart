@@ -16,6 +16,8 @@ import 'package:vi_os/app.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/data/wallet_sync.dart';
+import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
@@ -210,17 +212,53 @@ final _september = FinanceMonth(
   ],
 );
 
+class _WalletAccess implements WalletAccess {
+  _WalletAccess(this.on);
+
+  final bool on;
+
+  @override
+  Future<bool> hasAccess() async => on;
+
+  @override
+  Future<void> openAccessSettings() async {}
+}
+
+class _WalletStatusStore implements WalletStatusStore {
+  _WalletStatusStore(this.status);
+
+  final WalletStatus status;
+
+  @override
+  Future<WalletStatus> read() async => status;
+
+  @override
+  Future<void> save(WalletStatus s) async {}
+}
+
 Future<void> _app(
   WidgetTester tester, {
   bool signedIn = true,
   FitnessLog? log,
+  FinanceMonth? month,
+  bool walletOn = false,
 }) => _pump(tester, [
+  walletAccessChannelProvider.overrideWithValue(_WalletAccess(walletOn)),
+  walletStatusStoreProvider.overrideWithValue(
+    _WalletStatusStore(
+      WalletStatus(
+        lastAddedAt: DateTime(2026, 10, 24, 14, 14),
+        todayDate: DateTime(2026, 10, 24),
+        todayCount: 3,
+      ),
+    ),
+  ),
   authRepositoryProvider.overrideWithValue(
     FakeAuthRepository(signedIn: signedIn),
   ),
   financeRepositoryProvider.overrideWithValue(
     FixtureFinanceRepository(
-      demoMonth,
+      month ?? demoMonth,
       firstMonth: DateTime(2026, 7),
       others: {DateTime(2026, 9): _september},
     ),
@@ -350,6 +388,7 @@ void main() {
       4: find.byTooltip('Budget'),
       5: find.byTooltip('Split'),
       6: find.byType(MonthPill),
+      7: find.byTooltip('Settings'),
     });
 
     await _tap(tester, find.byType(MonthPill));
@@ -409,6 +448,23 @@ void main() {
     await _shot(tester, 'budget_group', {1: find.text('Car Payment')});
     await _tap(tester, find.text('Car Payment'));
     await _shot(tester, 'category_sheet');
+  });
+
+  testWidgets('wallet payments', (tester) async {
+    await _app(tester, month: walletMonth);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    await _shot(tester, 'home_wallet', {1: find.text('Blue Bottle Coffee')});
+
+    await _tap(tester, find.byTooltip('Settings'));
+    await _shot(tester, 'settings_off', {1: find.text('Wallet payments')});
+    await _back(tester);
+  });
+
+  testWidgets('wallet payments on', (tester) async {
+    await _app(tester, month: walletMonth, walletOn: true);
+    await _tap(tester, find.byTooltip('Settings'));
+    await _shot(tester, 'settings_on');
   });
 
   testWidgets('split a bill', (tester) async {

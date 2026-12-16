@@ -25,6 +25,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 - Only the Supabase publishable key ships in the app.
 - Schema changes live in `supabase/migrations/` as SQL.
 - Every table has row-level security scoped to the signed-in user.
+- Money is US dollars only for now. Wallet payments shown in another currency are skipped, not logged; per-user currency is future work.
 
 ## Brand Commitments
 - Name: viOS.

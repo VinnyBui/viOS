@@ -357,6 +357,30 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                             alignment: Alignment.topCenter,
                             child: errorLine,
                           ),
+                        if (_saved.wallet case final wallet?)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.account_balance_wallet_outlined,
+                                  size: 13,
+                                  color: AppColors.inkSoft,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Added from ${wallet.label}',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColors.inkSoft,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
                           child: Text(
