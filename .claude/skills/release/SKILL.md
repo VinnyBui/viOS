@@ -17,7 +17,9 @@ The owner starts this with `/release`. The main session hands the build to the `
    ```bash
    flutter build apk --release --dart-define-from-file=env/dev.json
    ```
-   Output: `build/app/outputs/flutter-apk/app-release.apk`. Release builds are currently signed with the debug key (`android/app/build.gradle.kts`), which is fine for sideloading to the family's phones.
+   Output: `build/app/outputs/flutter-apk/app-release.apk`. Local builds sign with `android/key.properties` when present (else the debug key).
 6. **Report.** Version, APK path and size, audit findings. The main session asks the owner before committing the version bump.
+
+CI: every push to main runs `.github/workflows/release-apk.yml`, which builds a signed APK (build number `100 + run number`) and publishes it as a GitHub Release that Obtainium installs over Wi-Fi, so the `pubspec.yaml` build number matters only for local builds. One-time setup: `scripts/setup-release-signing.ps1` creates the keystore and GitHub secrets (back up `android/app/upload-keystore.jks` and `android/key.properties`).
 
 Never print `env/dev.json`, never commit the APK, never push or tag without the owner's go-ahead.

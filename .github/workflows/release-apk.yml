@@ -1,0 +1,93 @@
+name: Release APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+      - 'dev/**'
+  workflow_dispatch:
+
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ENV_DEV_JSON: ${{ secrets.ENV_DEV_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ENV_DEV_JSON; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub secret $name. Run scripts/setup-release-signing.ps1 or add it under Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare signing key and env file
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          mkdir -p env
+          printf '%s' "$ENV_DEV_JSON" > env/dev.json
+
+      - name: Read version
+        run: |
+          name=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml | head -n1)
+          if [ -z "$name" ]; then echo "::error::No version in pubspec.yaml"; exit 1; fi
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "BUILD_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - run: flutter pub get
+
+      - name: Build APK
+        run: >
+          flutter build apk --release
+          --dart-define-from-file=env/dev.json
+          --build-number="$BUILD_CODE"
+          --build-name="$VERSION_NAME"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          apk="viOS-${VERSION_NAME}-${BUILD_CODE}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          notes="$(git rev-parse --short HEAD): $(git log -1 --pretty=%s)"
+          gh release create "v${VERSION_NAME}-${BUILD_CODE}" "$apk" \
+            --title "viOS ${VERSION_NAME} (build ${BUILD_CODE})" \
+            --notes "$notes" \
+            --target "$COMMIT_SHA" \
+            --latest
+
+      - name: Clean up secrets
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" env/dev.json

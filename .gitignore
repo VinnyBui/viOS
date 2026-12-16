@@ -66,3 +66,6 @@ app.*.map.json
 /.impeccable/
 
 
+
+# Release keystore base64 (CI secret helper)
+/android/app/upload-keystore.base64.txt
