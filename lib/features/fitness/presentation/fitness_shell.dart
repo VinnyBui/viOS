@@ -66,7 +66,8 @@ class FitnessShell extends ConsumerWidget {
               backgroundColor: NightColors.ground,
               selectedIndex: _selected,
               onDestinationSelected: (i) => _go(context, ref, i),
-              indicatorColor: Colors.transparent,
+              indicatorColor: CompactNav.indicatorColor,
+              indicatorShape: CompactNav.indicatorShape,
               overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
               destinations: [

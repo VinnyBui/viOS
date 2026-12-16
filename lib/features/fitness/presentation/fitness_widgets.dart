@@ -6,6 +6,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../domain/fitness.dart';
 
+export '../../../core/widgets/section_label.dart';
+
 /// The red dot that means a workout is being recorded.
 class RecordingDot extends StatelessWidget {
   const RecordingDot({super.key, this.size = 8});
@@ -576,25 +578,6 @@ TextStyle? numberStyle(TextStyle? role) => role?.copyWith(
   fontFeatures: AppFonts.tabular,
   letterSpacing: -0.5,
 );
-
-/// A small caps label over a section ("LAST SESSIONS").
-class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6),
-      ),
-    );
-  }
-}
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [

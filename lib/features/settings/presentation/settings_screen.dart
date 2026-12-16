@@ -6,23 +6,26 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../data/finance_providers.dart';
-import '../data/wallet_sync.dart';
-import '../domain/wallet_import.dart';
-import '../domain/wallet_status.dart';
-import 'month_switcher.dart';
+import '../../../core/widgets/section_label.dart';
+import '../../auth/data/supabase_auth_repository.dart';
+import '../../finance/data/finance_providers.dart';
+import '../../finance/data/wallet_sync.dart';
+import '../../finance/domain/wallet_import.dart';
+import '../../finance/domain/wallet_status.dart';
+import '../../finance/presentation/month_switcher.dart';
 
-/// Finance's settings. Today that's the one switch for wallet payments, which
-/// lives in Android's own Notification access page.
-class FinanceSettingsScreen extends ConsumerStatefulWidget {
-  const FinanceSettingsScreen({super.key});
+/// App-level settings, reachable from every module. It takes the theme of the
+/// module it was opened from (the router decides). Today it holds a Finance
+/// section (the wallet payments switch, which lives in Android's own
+/// Notification access page) and sign out.
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
 
   @override
-  ConsumerState<FinanceSettingsScreen> createState() =>
-      _FinanceSettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _FinanceSettingsScreenState extends ConsumerState<FinanceSettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -50,6 +53,24 @@ class _FinanceSettingsScreenState extends ConsumerState<FinanceSettingsScreen> {
       // Nothing to open on this build; the screen already says so.
     } on MissingPluginException {
       // Same.
+    }
+  }
+
+  /// Set once sign out starts, so a second tap does nothing.
+  bool _signingOut = false;
+
+  Future<void> _signOut() async {
+    if (_signingOut) return;
+    _signingOut = true;
+    final auth = ref.read(authRepositoryProvider);
+    // The next account starts on this month.
+    ref.invalidate(viewedMonthProvider);
+    // The router redirect sends us to login once the session clears.
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // The session on this phone is cleared before the server is told, so
+      // they are already signed out. There is nothing to tell them.
     }
   }
 
@@ -86,12 +107,20 @@ class _FinanceSettingsScreenState extends ConsumerState<FinanceSettingsScreen> {
                   child: Text('Settings', style: theme.textTheme.headlineLarge),
                 ),
                 if (access != null) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
+                    child: SectionLabel('Finance'),
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: _WalletRow(access: access, onTap: _openAccess),
                   ),
                   ..._body(context, access, status),
                 ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+                  child: _SignOutRow(onTap: _signOut),
+                ),
               ],
             ),
           ),
@@ -421,6 +450,46 @@ class _StatusCard extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SignOutRow extends StatelessWidget {
+  const _SignOutRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: NightColors.card,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        button: true,
+        label: 'Sign out',
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Icon(Icons.logout, size: 22, color: AppColors.inkSoft),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Sign out',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

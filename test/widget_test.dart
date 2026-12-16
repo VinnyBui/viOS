@@ -10,6 +10,8 @@ import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/finance/presentation/finance_shell.dart';
 import 'package:vi_os/features/fitness/domain/fitness.dart';
 import 'package:vi_os/features/fitness/presentation/fitness_shell.dart';
+import 'package:vi_os/features/settings/presentation/settings_screen.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
 
 import '../dev/finance_fixtures.dart';
 import 'fake_auth_repository.dart';
@@ -50,6 +52,8 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
@@ -60,7 +64,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
     await tester.pumpAndSettle();
-    expect(find.text('Sign out'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
 
     await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
@@ -71,7 +75,7 @@ void main() {
     // Coming soon rows don't respond.
     await tester.tap(find.text('Vault'));
     await tester.pumpAndSettle();
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('tapping Fitness in the sidebar goes there', (tester) async {
@@ -84,9 +88,37 @@ void main() {
 
     final router = GoRouter.of(tester.element(find.byType(FitnessShell)));
     expect(router.state.matchedLocation, Routes.fitness);
-    expect(find.text('Sign out'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
     // The button keeps its own name next to the title and date.
     expect(find.bySemanticsLabel('Menu'), findsOneWidget);
+  });
+
+  testWidgets('Settings opens from Fitness, and sign out works there', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fitness'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FitnessShell), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sign out'), findsOneWidget);
+    // It keeps Fitness's theme, not Finance's night blue.
+    expect(
+      Theme.of(tester.element(find.byType(SettingsScreen))).colorScheme.outline,
+      AppTheme.fitness().colorScheme.outline,
+    );
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
   });
 
   testWidgets('sign out calls the repository', (tester) async {
@@ -94,6 +126,8 @@ void main() {
     await tester.pumpWidget(_app(auth));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
@@ -119,12 +153,15 @@ void main() {
     return container;
   }
 
-  for (final target in ['Fitness', 'Sign out']) {
+  for (final target in ['Fitness', 'Settings']) {
+    Finder tapTarget() =>
+        target == 'Settings' ? find.byTooltip(target) : find.text(target);
+
     testWidgets('$target asks before dropping budget edits', (tester) async {
       final auth = FakeAuthRepository(signedIn: true);
       await openOverEdits(tester, auth);
 
-      await tester.tap(find.text(target));
+      await tester.tap(tapTarget());
       await tester.pumpAndSettle();
       expect(find.text('Discard 2 changes?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
@@ -133,22 +170,26 @@ void main() {
       expect(find.byType(FinanceShell), findsOneWidget);
 
       // The sidebar is still open.
-      await tester.tap(find.text(target));
+      await tester.tap(tapTarget());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
-      expect(find.byType(FinanceShell), findsNothing);
-      expect(auth.signedIn, target == 'Fitness');
+      if (target == 'Fitness') {
+        expect(find.byType(FinanceShell), findsNothing);
+      } else {
+        expect(find.text('Wallet payments'), findsOneWidget);
+      }
+      expect(auth.signedIn, isTrue);
     });
 
     testWidgets('$target waits while the budget saves', (tester) async {
       final auth = FakeAuthRepository(signedIn: true);
       await openOverEdits(tester, auth, saving: true);
 
-      await tester.tap(find.text(target));
+      await tester.tap(tapTarget());
       await tester.pumpAndSettle();
       expect(find.textContaining('Still saving the budget'), findsOneWidget);
-      expect(find.text('Sign out'), findsNothing);
+      expect(find.byTooltip('Settings'), findsNothing);
       expect(find.byType(FinanceShell), findsOneWidget);
       expect(auth.signedIn, isTrue);
     });
@@ -162,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(780, 300));
     await tester.pumpAndSettle();
-    expect(find.text('Sign out'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
 
     // On a tab that otherwise sends back to Home.
     await tester.tap(find.byTooltip('Split'));
@@ -171,7 +212,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Sign out'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
     expect(find.text('Split a bill'), findsOneWidget);
   });
 
@@ -180,7 +221,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('a long email fits a narrow screen at large text', (
@@ -198,7 +239,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.bySemanticsLabel('Signed in as ${auth.email}'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Signed in as ${auth.email}, settings'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('successful sign-in lands on finance', (tester) async {

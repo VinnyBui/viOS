@@ -48,7 +48,8 @@ class FinanceShell extends StatelessWidget {
               backgroundColor: NightColors.ground,
               selectedIndex: shell.currentIndex,
               onDestinationSelected: _go,
-              indicatorColor: Colors.transparent,
+              indicatorColor: CompactNav.indicatorColor,
+              indicatorShape: CompactNav.indicatorShape,
               overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
               destinations: const [

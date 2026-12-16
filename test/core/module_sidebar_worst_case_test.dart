@@ -41,13 +41,13 @@ void main() {
     ('landscape at 200% text', const Size(640, 320), 2.0),
     ('320dp at 200% text', const Size(320, 640), 2.0),
   ]) {
-    testWidgets('sidebar scrolls to Sign out: $name', (tester) async {
+    testWidgets('sidebar scrolls to Settings: $name', (tester) async {
       await _open(tester, size, scale);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Sign out'));
+      await tester.ensureVisible(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Sign out').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Settings').hitTestable(), findsOneWidget);
     });
   }
 

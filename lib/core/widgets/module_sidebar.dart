@@ -9,11 +9,10 @@ import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/finance/data/finance_providers.dart';
 import '../../features/finance/presentation/month_switcher.dart'
     show mayLeaveBudget;
-import '../../features/fitness/presentation/fitness_widgets.dart'
-    show SectionLabel;
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
+import 'section_label.dart';
 
 enum AppModule {
   finance(
@@ -248,11 +247,27 @@ class _ModuleSidebar extends ConsumerWidget {
                                   const SizedBox(height: 16),
                                   hairline,
                                   const SizedBox(height: 12),
-                                  if (email != null) ...[
-                                    _Account(email: email),
-                                    const SizedBox(height: 4),
-                                  ],
-                                  _SignOut(onTap: () => _signOut(context, ref)),
+                                  Row(
+                                    children: [
+                                      _SettingsButton(
+                                        onTap: () =>
+                                            _openSettings(context, ref, module),
+                                      ),
+                                      if (email != null) ...[
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: _Account(
+                                            email: email,
+                                            onTap: () => _openSettings(
+                                              context,
+                                              ref,
+                                              module,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
@@ -281,19 +296,14 @@ class _ModuleSidebar extends ConsumerWidget {
     router.go(m.route);
   }
 
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    final auth = ref.read(authRepositoryProvider);
-    final container = ProviderScope.containerOf(context);
+  Future<void> _openSettings(
+    BuildContext context,
+    WidgetRef ref,
+    AppModule module,
+  ) async {
+    final router = GoRouter.of(context);
     if (!await _closeToLeave(context, ref)) return;
-    // The next account starts on this month.
-    container.invalidate(viewedMonthProvider);
-    // The router redirect sends us to login once the session clears.
-    try {
-      await auth.signOut();
-    } catch (_) {
-      // The session on this phone is cleared before the server is told, so
-      // they are already signed out. There is nothing to tell them.
-    }
+    router.push(Routes.settings, extra: module);
   }
 
   /// Closes the sidebar, and says whether to go ahead with leaving. "Keep
@@ -409,58 +419,65 @@ class _SoonRow extends StatelessWidget {
 
 /// Who's signed in: the email's first letter and the address.
 class _Account extends StatelessWidget {
-  const _Account({required this.email});
+  const _Account({required this.email, required this.onTap});
 
   final String email;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Semantics(
       container: true,
-      label: 'Signed in as $email',
+      button: true,
+      label: 'Signed in as $email, settings',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: NightColors.rule,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.ink,
-                shape: BoxShape.circle,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  email.characters.take(1).toString().toUpperCase(),
-                  style: text.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: NightColors.ground,
+      child: Material(
+        color: NightColors.rule,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.ink,
+                    shape: BoxShape.circle,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      email.characters.take(1).toString().toUpperCase(),
+                      style: text.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: NightColors.ground,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  // Wraps in full, so the domain is never cut off.
+                  child: Text(email, style: text.bodyMedium),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              // Wraps in full, so the domain is never cut off.
-              child: Text(email, style: text.bodyMedium),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _SignOut extends StatelessWidget {
-  const _SignOut({required this.onTap});
+/// The round gear at the bottom-left, beside the account.
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -469,27 +486,25 @@ class _SignOut extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              const SizedBox(
-                width: 40,
-                child: Icon(Icons.logout, size: 22, color: AppColors.inkSoft),
+      label: 'Settings',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Settings',
+        child: Material(
+          color: NightColors.rule,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: const SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                Icons.settings_outlined,
+                size: 22,
+                color: AppColors.ink,
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  'Sign out',
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: AppColors.inkSoft),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

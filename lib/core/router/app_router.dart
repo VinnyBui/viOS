@@ -11,7 +11,6 @@ import '../../features/finance/domain/finance_month.dart';
 import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
-import '../../features/finance/presentation/finance_settings_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
 import '../../features/fitness/presentation/activities_screen.dart';
 import '../../features/fitness/presentation/activity_screen.dart';
@@ -21,6 +20,7 @@ import '../../features/fitness/presentation/match_screen.dart';
 import '../../features/fitness/presentation/progress_screen.dart';
 import '../../features/fitness/presentation/record_screen.dart';
 import '../../features/fitness/presentation/workout_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/split/presentation/group_bills_screen.dart';
 import '../../features/split/presentation/group_new_screen.dart';
 import '../../features/split/presentation/group_screen.dart';
@@ -33,6 +33,7 @@ import '../../features/split/presentation/split_result_screen.dart';
 import '../../features/split/presentation/split_tab_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
+import '../widgets/module_sidebar.dart' show AppModule;
 
 abstract final class Routes {
   static const login = '/login';
@@ -49,8 +50,8 @@ abstract final class Routes {
   /// deleted.
   static const entry = '/finance/entry';
 
-  /// Finance's settings, over the tabs.
-  static const financeSettings = '/finance/settings';
+  /// App settings, over either module.
+  static const settings = '/settings';
 
   /// The steps of a split, over the tabs. They read and write the split in
   /// progress, so none takes `extra`.
@@ -132,6 +133,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           state,
           Theme(data: login, child: const LoginScreen()),
           Motion.fast,
+        ),
+      ),
+      GoRoute(
+        path: Routes.settings,
+        parentNavigatorKey: root,
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          Theme(
+            // Opened from Fitness, it keeps Fitness's look.
+            data: state.extra == AppModule.fitness ? fitness : night,
+            child: const SettingsScreen(),
+          ),
+          Motion.open,
+          from: 0.4,
+          scaleFrom: 0.96,
         ),
       ),
       StatefulShellRoute.indexedStack(
@@ -246,17 +262,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                               : null,
                         ),
                       ),
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'settings',
-                    parentNavigatorKey: root,
-                    pageBuilder: (context, state) => _fadePage(
-                      state,
-                      Theme(data: night, child: const FinanceSettingsScreen()),
-                      Motion.open,
-                      from: 0.4,
-                      scaleFrom: 0.96,
                     ),
                   ),
                   GoRoute(
