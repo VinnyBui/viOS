@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../auth/data/supabase_auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../auth/data/supabase_auth_repository.dart';
 import '../data/finance_providers.dart';
 import '../data/wallet_sync.dart';
 import '../domain/wallet_import.dart';
@@ -53,7 +53,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// Set once sign out starts, so a second tap does nothing.
+  bool _signingOut = false;
+
   Future<void> _signOut() async {
+    if (_signingOut) return;
+    _signingOut = true;
     final auth = ref.read(authRepositoryProvider);
     // The next account starts on this month.
     ref.invalidate(viewedMonthProvider);
