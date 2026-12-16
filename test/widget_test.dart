@@ -91,6 +91,29 @@ void main() {
     expect(find.bySemanticsLabel('Menu'), findsOneWidget);
   });
 
+  testWidgets('Settings opens from Fitness, and sign out works there', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fitness'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FitnessShell), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sign out'), findsOneWidget);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+  });
+
   testWidgets('sign out calls the repository', (tester) async {
     final auth = FakeAuthRepository(signedIn: true);
     await tester.pumpWidget(_app(auth));
