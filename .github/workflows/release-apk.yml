@@ -55,6 +55,9 @@ jobs:
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
+          # Same Flutter as the owner's PC, so CI builds what builds locally.
+          # Bump this together with a local `flutter upgrade`.
+          flutter-version: '3.47.2'
           channel: stable
           cache: true
 
@@ -75,7 +78,7 @@ jobs:
       - run: flutter pub get
 
       # Don't publish a broken build to phones.
-      # Infos (e.g. deprecations from a newer Flutter) don't block a release; warnings and errors do.
+      # Infos (e.g. deprecations) don't block a release; warnings and errors do.
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
