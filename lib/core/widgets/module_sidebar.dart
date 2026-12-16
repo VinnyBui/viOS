@@ -252,15 +252,18 @@ class _ModuleSidebar extends ConsumerWidget {
                                     children: [
                                       _SettingsButton(
                                         onTap: () =>
-                                            _openSettings(context, ref),
+                                            _openSettings(context, ref, module),
                                       ),
                                       if (email != null) ...[
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: _Account(
                                             email: email,
-                                            onTap: () =>
-                                                _openSettings(context, ref),
+                                            onTap: () => _openSettings(
+                                              context,
+                                              ref,
+                                              module,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -294,10 +297,14 @@ class _ModuleSidebar extends ConsumerWidget {
     router.go(m.route);
   }
 
-  Future<void> _openSettings(BuildContext context, WidgetRef ref) async {
+  Future<void> _openSettings(
+    BuildContext context,
+    WidgetRef ref,
+    AppModule module,
+  ) async {
     final router = GoRouter.of(context);
     if (!await _closeToLeave(context, ref)) return;
-    router.push(Routes.settings);
+    router.push(Routes.settings, extra: module);
   }
 
   /// Closes the sidebar, and says whether to go ahead with leaving. "Keep

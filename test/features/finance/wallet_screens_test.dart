@@ -11,7 +11,7 @@ import 'package:vi_os/features/finance/domain/wallet_payment.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/presentation/entry_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
-import 'package:vi_os/features/finance/presentation/settings_screen.dart';
+import 'package:vi_os/features/settings/presentation/settings_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
 

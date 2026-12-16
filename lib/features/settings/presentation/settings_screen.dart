@@ -7,14 +7,17 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../auth/data/supabase_auth_repository.dart';
-import '../data/finance_providers.dart';
-import '../data/wallet_sync.dart';
-import '../domain/wallet_import.dart';
-import '../domain/wallet_status.dart';
-import 'month_switcher.dart';
+import '../../finance/data/finance_providers.dart';
+import '../../finance/data/wallet_sync.dart';
+import '../../finance/domain/wallet_import.dart';
+import '../../finance/domain/wallet_status.dart';
+import '../../finance/presentation/month_switcher.dart';
+import '../../fitness/presentation/fitness_widgets.dart' show SectionLabel;
 
-/// App settings: the wallet payments switch, which lives in Android's own
-/// Notification access page, and sign out.
+/// App-level settings, reachable from every module. It takes the theme of the
+/// module it was opened from (the router decides). Today it holds a Finance
+/// section (the wallet payments switch, which lives in Android's own
+/// Notification access page) and sign out.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -104,6 +107,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Text('Settings', style: theme.textTheme.headlineLarge),
                 ),
                 if (access != null) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
+                    child: SectionLabel('Finance'),
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: _WalletRow(access: access, onTap: _openAccess),

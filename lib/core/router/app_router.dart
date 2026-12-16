@@ -12,7 +12,7 @@ import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
-import '../../features/finance/presentation/settings_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/fitness/presentation/activities_screen.dart';
 import '../../features/fitness/presentation/activity_screen.dart';
 import '../../features/fitness/presentation/exercises_screen.dart';
@@ -31,6 +31,7 @@ import '../../features/split/presentation/split_items_screen.dart';
 import '../../features/split/presentation/split_people_screen.dart';
 import '../../features/split/presentation/split_result_screen.dart';
 import '../../features/split/presentation/split_tab_screen.dart';
+import '../widgets/module_sidebar.dart' show AppModule;
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 
@@ -139,7 +140,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: root,
         pageBuilder: (context, state) => _fadePage(
           state,
-          Theme(data: night, child: const SettingsScreen()),
+          Theme(
+            // Opened from Fitness, it keeps Fitness's look.
+            data: state.extra == AppModule.fitness ? fitness : night,
+            child: const SettingsScreen(),
+          ),
           Motion.open,
           from: 0.4,
           scaleFrom: 0.96,

@@ -10,6 +10,8 @@ import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/finance/presentation/finance_shell.dart';
 import 'package:vi_os/features/fitness/domain/fitness.dart';
 import 'package:vi_os/features/fitness/presentation/fitness_shell.dart';
+import 'package:vi_os/features/settings/presentation/settings_screen.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
 
 import '../dev/finance_fixtures.dart';
 import 'fake_auth_repository.dart';
@@ -108,6 +110,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Sign out'), findsOneWidget);
+    // It keeps Fitness's theme, not Finance's night blue.
+    expect(
+      Theme.of(tester.element(find.byType(SettingsScreen))).colorScheme.outline,
+      AppTheme.fitness().colorScheme.outline,
+    );
 
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
