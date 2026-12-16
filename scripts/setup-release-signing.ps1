@@ -22,7 +22,11 @@ if (-not $keytool) { throw 'keytool not found. Install Android Studio or a JDK, 
 
 # Random 32-char alphanumeric password, used for both store and key.
 $chars = [char[]]'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-$password = -join (1..32 | ForEach-Object { $chars[[System.Security.Cryptography.RandomNumberGenerator]::GetInt32($chars.Length)] })
+# Works on Windows PowerShell 5.1 too (no RandomNumberGenerator.GetInt32 there).
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+$password = -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
 $alias = 'upload'
 
 & $keytool -genkeypair -v -storetype PKCS12 -keystore $jks -alias $alias `
@@ -45,11 +49,14 @@ $ghReady = $false
 if ($gh) { & gh auth status *> $null; $ghReady = ($LASTEXITCODE -eq 0) }
 
 if ($ghReady) {
-    $keystoreB64 | & gh secret set ANDROID_KEYSTORE_BASE64
-    $password    | & gh secret set ANDROID_KEYSTORE_PASSWORD
-    $alias       | & gh secret set ANDROID_KEY_ALIAS
-    $password    | & gh secret set ANDROID_KEY_PASSWORD
+    # --body, not a pipe: PowerShell adds a trailing newline to piped text,
+    # which would end up inside the password secret.
+    & gh secret set ANDROID_KEYSTORE_BASE64 --body $keystoreB64
+    & gh secret set ANDROID_KEYSTORE_PASSWORD --body $password
+    & gh secret set ANDROID_KEY_ALIAS --body $alias
+    & gh secret set ANDROID_KEY_PASSWORD --body $password
     if (Test-Path 'env\dev.json') {
+        # Piped: Windows PowerShell mangles the JSON's quotes in --body. A trailing newline is harmless here.
         Get-Content 'env\dev.json' -Raw | & gh secret set ENV_DEV_JSON
     } else {
         Write-Warning 'env\dev.json not found: ENV_DEV_JSON was NOT set. Add it as a GitHub secret yourself.'
