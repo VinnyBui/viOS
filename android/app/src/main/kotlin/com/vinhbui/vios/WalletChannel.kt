@@ -26,7 +26,10 @@ object WalletChannel {
                     result.success(null)
                 }
                 "setSignedIn" -> {
-                    WalletInbox.setSignedIn(context, call.argument<Boolean>("signedIn") ?: false)
+                    val signedIn = call.argument<Boolean>("signedIn") ?: false
+                    WalletInbox.setSignedIn(context, signedIn)
+                    // A run already going would log under the session that just ended.
+                    if (!signedIn) WalletBackgroundRunner.cancel()
                     result.success(null)
                 }
                 "hasAccess" -> result.success(
