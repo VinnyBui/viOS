@@ -75,8 +75,9 @@ jobs:
       - run: flutter pub get
 
       # Don't publish a broken build to phones.
+      # Infos (e.g. deprecations from a newer Flutter) don't block a release; warnings and errors do.
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Test
         run: flutter test
