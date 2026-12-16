@@ -33,6 +33,18 @@ object WalletBackgroundRunner {
         handler.post { start(app) }
     }
 
+    /**
+     * The app opened: stop any headless run so two engines never share the
+     * session. The app's own sync logs whatever the run hadn't, and
+     * wallet_key stops anything logged twice.
+     */
+    fun cancel() {
+        handler.post {
+            runAgain = false
+            stop(restart = false)
+        }
+    }
+
     /** Called when Dart reports `done`. */
     fun finish() {
         handler.post { stop(restart = true) }
