@@ -2,9 +2,14 @@ name: Claude PR Review
 
 on:
   pull_request:
-    types: [opened]
+    types: [opened, synchronize]
   issue_comment:
     types: [created]
+
+# A newer push replaces a review that is still running.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
 
 jobs:
   review:
@@ -55,6 +60,9 @@ jobs:
               says what happened and what to do, never raw server text;
               Motion.reduced respected.
             - Tests: changed behaviour with no test.
+
+            If earlier review comments are on the PR (`gh pr view --comments`), don't
+            repeat findings that the latest changes already fixed; review what is new.
 
             Only real problems. No style nitpicks that dart format handles.
             Group findings by severity (blocker / warning / nit). Be concise.
