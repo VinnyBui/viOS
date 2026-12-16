@@ -11,14 +11,44 @@ if ((Test-Path $jks) -or (Test-Path $props)) {
     throw "$jks or $props already exists. Refusing to overwrite; delete them yourself if you really want a new key."
 }
 
-# Find keytool: PATH, Android Studio's bundled JBR, then JAVA_HOME.
+# Find keytool: PATH, JAVA_HOME, the JDK Flutter uses, then Android Studio installs.
 $keytool = (Get-Command keytool -ErrorAction SilentlyContinue).Source
 if (-not $keytool) {
-    $candidates = @("$env:ProgramFiles\Android\Android Studio\jbr\bin\keytool.exe")
+    $candidates = @()
     if ($env:JAVA_HOME) { $candidates += "$env:JAVA_HOME\bin\keytool.exe" }
-    $keytool = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    # The JDK Flutter builds with (shown by `flutter doctor -v` as "Java binary at: ...\bin\java.exe").
+    if (Get-Command flutter -ErrorAction SilentlyContinue) {
+        Write-Host 'Looking up the JDK Flutter uses (flutter doctor -v)...'
+        try {
+            $javaLine = flutter doctor -v 2>$null | Select-String 'Java binary at:\s*(.+java(\.exe)?)\s*$' | Select-Object -First 1
+            if ($javaLine) {
+                $candidates += Join-Path (Split-Path -Parent $javaLine.Matches[0].Groups[1].Value.Trim()) 'keytool.exe'
+            }
+        } catch { }
+    }
+    $studioDirs = @(
+        "$env:ProgramFiles\Android\Android Studio",
+        "${env:ProgramFiles(x86)}\Android\Android Studio",
+        "$env:LOCALAPPDATA\Programs\Android Studio",
+        "$env:LOCALAPPDATA\Android\Android Studio"
+    )
+    # JetBrains Toolbox installs (any channel/version).
+    $toolbox = "$env:LOCALAPPDATA\JetBrains\Toolbox\apps"
+    if (Test-Path $toolbox) {
+        $studioDirs += Get-ChildItem $toolbox -Recurse -Depth 3 -Directory -Filter jbr -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.Parent.FullName }
+    }
+    foreach ($d in $studioDirs) { $candidates += "$d\jbr\bin\keytool.exe"; $candidates += "$d\jre\bin\keytool.exe" }
+    # Standalone JDKs.
+    foreach ($root in @("$env:ProgramFiles\Java", "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Microsoft", "$env:ProgramFiles\Zulu")) {
+        if (Test-Path $root) {
+            $candidates += Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+                ForEach-Object { "$($_.FullName)\bin\keytool.exe" }
+        }
+    }
+    $keytool = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 }
-if (-not $keytool) { throw 'keytool not found. Install Android Studio or a JDK, or set JAVA_HOME.' }
+if (-not $keytool) { throw 'keytool not found. Set JAVA_HOME to your JDK folder (the one with bin\keytool.exe) and run this again.' }
 
 # Random 32-char alphanumeric password, used for both store and key.
 $chars = [char[]]'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
