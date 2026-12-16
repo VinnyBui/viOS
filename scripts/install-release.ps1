@@ -1,4 +1,4 @@
-# Build a signed-with-debug-key release APK and install it on the connected phone.
+# Build a release APK (signed with android/key.properties if present, else the debug key) and install it on the connected phone.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
