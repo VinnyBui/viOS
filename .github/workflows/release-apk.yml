@@ -26,6 +26,8 @@ permissions:
 
 jobs:
   build:
+    # Fork PRs get no secrets, so skip them instead of failing.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -101,11 +103,17 @@ jobs:
           apk="viOS-${VERSION_NAME}-${BUILD_CODE}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           notes="$(git rev-parse --short HEAD): $(git log -1 --pretty=%s)"
-          gh release create "v${VERSION_NAME}-${BUILD_CODE}" "$apk" \
-            --title "viOS ${VERSION_NAME} (build ${BUILD_CODE})" \
-            --notes "$notes" \
-            --target "$COMMIT_SHA" \
-            --latest
+          tag="v${VERSION_NAME}-${BUILD_CODE}"
+          # A re-run of the same run reuses the tag: replace the APK instead of failing.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --title "viOS ${VERSION_NAME} (build ${BUILD_CODE})" \
+              --notes "$notes" \
+              --target "$COMMIT_SHA" \
+              --latest
+          fi
 
       - name: Clean up secrets
         if: always()
