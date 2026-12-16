@@ -1,3 +1,5 @@
+import 'wallet_payment.dart';
+
 /// The five groups of the monthly plan, in the owner's sheet order.
 enum BudgetGroup { income, savings, bills, expenses, debt }
 
@@ -66,7 +68,11 @@ class Transaction {
     this.note = '',
     this.location,
     this.createdAt,
-  });
+    this.walletKey,
+    Wallet? wallet,
+    this.categoryGuessed = false,
+    // ignore: prefer_initializing_formals (named parameters can't be private)
+  }) : _wallet = wallet;
 
   final String id;
   final String categoryId;
@@ -80,6 +86,18 @@ class Transaction {
   final String note;
   final String? location;
 
+  /// The wallet notification this was added from ("google:…"), or null for
+  /// an entry typed by hand.
+  final String? walletKey;
+
+  final Wallet? _wallet;
+
+  /// Which wallet added it, read from [walletKey] unless given.
+  Wallet? get wallet => _wallet ?? Wallet.fromKey(walletKey);
+
+  /// The category was a fallback guess; saving or re-filing clears it.
+  final bool categoryGuessed;
+
   /// [location] takes a function so it can be cleared to null.
   Transaction copyWith({
     String? categoryId,
@@ -87,6 +105,7 @@ class Transaction {
     DateTime? date,
     String? note,
     String? Function()? location,
+    bool? categoryGuessed,
   }) => Transaction(
     id: id,
     categoryId: categoryId ?? this.categoryId,
@@ -95,6 +114,9 @@ class Transaction {
     note: note ?? this.note,
     location: location == null ? this.location : location(),
     createdAt: createdAt,
+    walletKey: walletKey,
+    wallet: wallet,
+    categoryGuessed: categoryGuessed ?? this.categoryGuessed,
   );
 }
 

@@ -104,6 +104,17 @@ final class GroupFilter extends HomeFilter {
   int get hashCode => group.hashCode;
 }
 
+/// Only the entries a wallet added.
+final class WalletFilter extends HomeFilter {
+  const WalletFilter();
+
+  @override
+  bool operator ==(Object other) => other is WalletFilter;
+
+  @override
+  int get hashCode => 0;
+}
+
 class HomeFilterChoice extends Notifier<HomeFilter?> {
   @override
   HomeFilter? build() => null;

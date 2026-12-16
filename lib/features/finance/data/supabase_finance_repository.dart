@@ -43,7 +43,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
             .from('transactions')
             .select(
               'id, category_id, amount_cents, occurred_on, note, location, '
-              'created_at',
+              'created_at, wallet_key, category_guessed',
             )
             .gte('occurred_on', _date(first))
             .lt('occurred_on', _date(next))
@@ -76,6 +76,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
             date: DateTime.parse(row['occurred_on'] as String),
             note: row['note'] as String? ?? '',
             location: row['location'] as String?,
+            walletKey: row['wallet_key'] as String?,
+            categoryGuessed: row['category_guessed'] as bool? ?? false,
             createdAt: switch (row['created_at']) {
               final String at => DateTime.parse(at),
               _ => null,
@@ -154,10 +156,16 @@ class SupabaseFinanceRepository implements FinanceRepository {
     () => _client.from('transactions').insert({
       'id': transaction.id,
       ..._row(transaction),
+      // Undo keeps the wallet mark and the guess.
+      'category_guessed': transaction.categoryGuessed,
+      'wallet_key': ?(transaction.walletKey ?? _keyFor(transaction)),
       if (transaction.createdAt case final at?)
         'created_at': at.toUtc().toIso8601String(),
     }),
   );
+
+  static String? _keyFor(Transaction t) =>
+      t.wallet == null ? null : '${t.wallet!.name}:${t.id}';
 
   /// What the owner can change about an entry, as the table stores it.
   static Map<String, Object?> _row(Transaction t) {
@@ -168,6 +176,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'occurred_on': _date(t.date),
       'note': t.note.trim(),
       'location': place.isEmpty ? null : place,
+      // Saving or re-filing the entry settles the category.
+      'category_guessed': false,
     };
   }
 
