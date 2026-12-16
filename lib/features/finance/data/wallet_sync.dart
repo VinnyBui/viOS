@@ -306,6 +306,11 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   late final AppLifecycleListener _lifecycle;
   bool _running = false;
 
+  // A payment kept while a sync was running; that sync may have read the
+  // inbox before it arrived, so go round once more.
+  bool _again = false;
+  bool _againRefresh = false;
+
   @override
   void initState() {
     super.initState();
@@ -326,7 +331,11 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   }
 
   Future<void> _sync({bool refresh = false}) async {
-    if (_running) return;
+    if (_running) {
+      _again = true;
+      _againRefresh |= refresh;
+      return;
+    }
     _running = true;
     try {
       await _checkAccess();
@@ -350,6 +359,12 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
       // Same.
     } finally {
       _running = false;
+      if (_again && mounted) {
+        final again = _againRefresh;
+        _again = false;
+        _againRefresh = false;
+        unawaited(_sync(refresh: again));
+      }
     }
   }
 

@@ -21,6 +21,9 @@ class MainActivity : FlutterActivity() {
         @Volatile
         private var channel: MethodChannel? = null
 
+        /** Whether the app's own engine is alive to log payments itself. */
+        val isOpen: Boolean get() = channel != null
+
         /** Safe from any thread; does nothing when the app isn't open. */
         fun notifyInboxChanged() {
             val open = channel ?: return

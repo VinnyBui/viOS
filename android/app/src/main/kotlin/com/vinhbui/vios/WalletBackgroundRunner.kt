@@ -39,6 +39,12 @@ object WalletBackgroundRunner {
     }
 
     private fun start(app: Context) {
+        // The open app logs it (inboxChanged). Two engines sharing one session
+        // could each refresh the token and sign the user out.
+        if (MainActivity.isOpen && !running) {
+            MainActivity.notifyInboxChanged()
+            return
+        }
         if (running) {
             // A payment that arrived mid-run may have missed its inbox read.
             runAgain = true

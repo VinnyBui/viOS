@@ -80,6 +80,7 @@ object WalletInbox {
 
     // The oldest go first past this; a wallet sends a few a day at most.
     private const val MAX = 200
+    private const val MAX_AGE_MS = 60L * 24 * 60 * 60 * 1000
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -103,6 +104,14 @@ object WalletInbox {
         val prefs = prefs(context)
         val editor = prefs.edit().putString(id, entry.toString())
         val all = prefs.all
+        // Waiting payments past the importer's 60 days are never logged; don't
+        // keep their text on the phone either.
+        val cutoff = System.currentTimeMillis() - MAX_AGE_MS
+        all.forEach { (key, value) ->
+            if (key != id && ((value as? String)?.let { postedAt(it) } ?: 0L) < cutoff) {
+                editor.remove(key)
+            }
+        }
         // An update to an entry already kept doesn't grow the inbox.
         if (!all.containsKey(id) && all.size >= MAX) {
             all.entries
