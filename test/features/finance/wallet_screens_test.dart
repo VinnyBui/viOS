@@ -11,7 +11,7 @@ import 'package:vi_os/features/finance/domain/wallet_payment.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/presentation/entry_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
-import 'package:vi_os/features/finance/presentation/finance_settings_screen.dart';
+import 'package:vi_os/features/finance/presentation/settings_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
 
@@ -61,10 +61,7 @@ Future<void> _pumpSettings(
   await tester.pumpWidget(
     ProviderScope(
       overrides: _overrides(access, store ?? _Store()),
-      child: MaterialApp(
-        theme: AppTheme.night(),
-        home: const FinanceSettingsScreen(),
-      ),
+      child: MaterialApp(theme: AppTheme.night(), home: const SettingsScreen()),
     ),
   );
   await tester.pumpAndSettle();
@@ -271,9 +268,9 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('settings icon is in the top bar', (tester) async {
+    testWidgets('settings moved to the sidebar', (tester) async {
       await _pumpHome(tester);
-      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.byTooltip('Settings'), findsNothing);
     });
   });
 
@@ -346,7 +343,7 @@ void main() {
     }
 
     testWidgets('settings: off', (tester) async {
-      await pumpNarrow(tester, const FinanceSettingsScreen());
+      await pumpNarrow(tester, const SettingsScreen());
       expect(find.text('Off'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -354,7 +351,7 @@ void main() {
     testWidgets('settings: on, long waiting line', (tester) async {
       await pumpNarrow(
         tester,
-        const FinanceSettingsScreen(),
+        const SettingsScreen(),
         access: _Access(on: true),
         store: _Store(
           const WalletStatus(waiting: 12, reason: WalletWaiting.noBudget),
@@ -368,7 +365,7 @@ void main() {
     testWidgets('settings: not available', (tester) async {
       await pumpNarrow(
         tester,
-        const FinanceSettingsScreen(),
+        const SettingsScreen(),
         access: _Access(error: PlatformException(code: 'none')),
       );
       expect(find.text('Not available'), findsOneWidget);

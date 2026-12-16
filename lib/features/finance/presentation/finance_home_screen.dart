@@ -361,34 +361,8 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: DateHeader(
         title: const ModuleTitle(),
-        pill: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Shrinks before it overflows, at very large text.
-            const Flexible(
-              child: FittedBox(fit: BoxFit.scaleDown, child: MonthPill()),
-            ),
-            IconButton(
-              tooltip: 'Settings',
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              padding: EdgeInsets.zero,
-              onPressed: () => context.push(Routes.financeSettings),
-              icon: Container(
-                width: 36,
-                height: 36,
-                decoration: const BoxDecoration(
-                  color: NightColors.card,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.settings_outlined,
-                  size: 20,
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
+        // Shrinks before it overflows, at very large text.
+        pill: const FittedBox(fit: BoxFit.scaleDown, child: MonthPill()),
       ),
     );
   }
