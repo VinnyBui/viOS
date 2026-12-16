@@ -20,8 +20,12 @@ object WalletBackgroundRunner {
     private var running = false
     private var engine: FlutterEngine? = null
     private var runAgain = false
+
+    // Bumped on every start, so a loader callback from a run that already
+    // timed out can't build a second engine.
+    private var generation = 0
     private var appContext: Context? = null
-    private val timeout = Runnable { stop(restart = false) }
+    private val timeout = Runnable { stop(restart = true) }
 
     /** Starts a run, or asks the current one to go round again. */
     fun run(context: Context) {
@@ -43,12 +47,13 @@ object WalletBackgroundRunner {
         appContext = app
         running = true
         runAgain = false
+        val mine = ++generation
         handler.postDelayed(timeout, TIMEOUT_MS)
 
         val loader = FlutterInjector.instance().flutterLoader()
         loader.startInitialization(app)
         loader.ensureInitializationCompleteAsync(app, null, handler) {
-            if (!running) return@ensureInitializationCompleteAsync // timed out first
+            if (!running || mine != generation) return@ensureInitializationCompleteAsync
             val flutterEngine = FlutterEngine(app)
             engine = flutterEngine
             WalletChannel.register(app, flutterEngine.dartExecutor.binaryMessenger)

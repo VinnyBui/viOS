@@ -32,10 +32,13 @@ class WalletNotificationListener : NotificationListenerService() {
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
         if (title.isBlank() && text.isBlank() && bigText.isBlank()) return
 
-        // A wallet that updates or reposts the same notification keeps its
-        // `when`, so the copy lands on the same id and the payment stays one.
+        // A wallet that updates a notification in place ("Pending" to final)
+        // keeps its key, so the update lands on the same id and overwrites
+        // the entry. The `when` is kept in the hash because a wallet that
+        // reuses one key for every payment would otherwise merge them; it
+        // stays put across reposts and falls back to postTime when unset.
         val at = posted.notification.`when`.takeIf { it > 0 } ?: posted.postTime
-        val id = sha1("${posted.packageName}|$at|$title|$text")
+        val id = sha1("${posted.packageName}|$at|${posted.key}")
 
         WalletInbox.add(
             this,
@@ -100,9 +103,10 @@ object WalletInbox {
         val prefs = prefs(context)
         val editor = prefs.edit().putString(id, entry.toString())
         val all = prefs.all
-        if (all.size >= MAX) {
+        // An update to an entry already kept doesn't grow the inbox.
+        if (!all.containsKey(id) && all.size >= MAX) {
             all.entries
-                .sortedBy { (it.value as? String)?.let(::postedAt) ?: 0L }
+                .sortedBy { (it.value as? String)?.let { json -> postedAt(json) } ?: 0L }
                 .take(all.size - MAX + 1)
                 .forEach { editor.remove(it.key) }
         }

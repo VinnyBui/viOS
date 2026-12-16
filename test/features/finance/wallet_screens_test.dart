@@ -313,4 +313,99 @@ void main() {
       expect(find.textContaining('Added from'), findsNothing);
     });
   });
+
+  group('320dp wide at 200% text', () {
+    Future<void> pumpNarrow(
+      WidgetTester tester,
+      Widget home, {
+      _Access? access,
+      _Store? store,
+      List<Override> extra = const [],
+    }) async {
+      tester.view.physicalSize = const Size(320, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ..._overrides(access ?? _Access(), store ?? _Store()),
+            ...extra,
+          ],
+          child: MaterialApp(
+            theme: AppTheme.night(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: home,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('settings: off', (tester) async {
+      await pumpNarrow(tester, const FinanceSettingsScreen());
+      expect(find.text('Off'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('settings: on, long waiting line', (tester) async {
+      await pumpNarrow(
+        tester,
+        const FinanceSettingsScreen(),
+        access: _Access(on: true),
+        store: _Store(
+          const WalletStatus(waiting: 12, reason: WalletWaiting.noBudget),
+        ),
+      );
+      expect(find.text('On'), findsOneWidget);
+      expect(find.textContaining('payments waiting'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('settings: not available', (tester) async {
+      await pumpNarrow(
+        tester,
+        const FinanceSettingsScreen(),
+        access: _Access(error: PlatformException(code: 'none')),
+      );
+      expect(find.text('Not available'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('home: From wallet pill, and rows with the mark and Guessed', (
+      tester,
+    ) async {
+      await pumpNarrow(
+        tester,
+        const FinanceHomeScreen(),
+        extra: [
+          financeRepositoryProvider.overrideWithValue(
+            FixtureFinanceRepository(walletMonth),
+          ),
+        ],
+      );
+      expect(tester.takeException(), isNull);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(FinanceHomeScreen)),
+      );
+      container.read(homeFilterProvider.notifier).choose(const WalletFilter());
+      await tester.pumpAndSettle();
+      expect(find.text('From wallet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.textContaining('Guessed', findRichText: true),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .last,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

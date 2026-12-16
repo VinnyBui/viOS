@@ -73,13 +73,20 @@ class WalletPayment {
 }
 
 // $4.50, $ 1,234.56, US$12, €3,50 is left alone (no dollars in viOS yet).
-final _amount = RegExp(r'(?:US)?\$\s?(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?');
+// "CA$12" and "A$5" are other dollars, so a letter may not precede the sign;
+// "$4.567" and "$12.345,00" are rejected rather than rounded.
+final _amount = RegExp(
+  r'(?<![A-Za-z])(?:US)?\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d|\.\d)',
+);
 
 // Notifications that mention money but aren't a purchase that went through.
+// Matched against the body only, so a merchant called "Rewards Cafe" still
+// counts; wallets that title the notification with their own name put
+// "declined" and the like in the body.
 final _notAPurchase = RegExp(
-  r'declined|failed|unsuccessful|couldn.t|could not|refund|returned|'
-  r'cash ?back|reward|points|offer|balance|added to|transfer|received|'
-  r'sent you|requested',
+  r'\b(?:declined|failed|unsuccessful|couldn.t|could not|refund(?:ed)?|'
+  r'returned|cash ?back|rewards?|points?|offers?|balance|added to|'
+  r'transfer(?:red)?|received|sent you|requested)\b',
   caseSensitive: false,
 );
 
@@ -97,8 +104,7 @@ WalletPayment? parseWalletNotification(WalletNotification n) {
 
   final title = _clean(n.title);
   final body = _clean(n.bigText.isNotEmpty ? n.bigText : n.text);
-  final all = '$title $body';
-  if (_notAPurchase.hasMatch(all)) return null;
+  if (_notAPurchase.hasMatch(body)) return null;
 
   final match = _amount.firstMatch(body) ?? _amount.firstMatch(title);
   if (match == null) return null;
