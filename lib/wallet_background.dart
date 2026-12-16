@@ -1,0 +1,41 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'core/env.dart';
+import 'features/finance/data/supabase_finance_repository.dart';
+import 'features/finance/data/wallet_sync.dart';
+import 'features/finance/domain/wallet_import.dart';
+
+/// Started by the Android wallet listener in a headless Flutter engine when
+/// it keeps a payment, so the entry is logged while viOS is closed. Nothing
+/// is shown. A payment it can't log (offline, signed out, no budget) stays
+/// in the inbox for the next time viOS opens.
+@pragma('vm:entry-point')
+Future<void> walletBackgroundMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    if (!Env.isConfigured) return;
+    // Reads the saved session from storage, as the app does.
+    await Supabase.initialize(
+      url: Env.supabaseUrl,
+      publishableKey: Env.supabasePublishableKey,
+    );
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return;
+
+    await WalletImporter(
+      inbox: const ChannelWalletInbox(),
+      payments: SupabaseWalletPaymentRepository(client),
+      finance: SupabaseFinanceRepository(client),
+    ).run();
+  } on Object {
+    // Nothing to show here; the payment waits in the inbox.
+  } finally {
+    try {
+      await const MethodChannel('vios/wallet').invokeMethod<void>('done');
+    } on PlatformException {
+      // The engine is going away either way.
+    }
+  }
+}

@@ -45,6 +45,19 @@ class ChannelWalletInbox implements WalletInbox {
   }
 }
 
+/// Tells the phone whether someone is signed in. While nobody is, the
+/// listener keeps nothing, and signing out empties what it had.
+Future<void> setWalletSignedIn(bool signedIn) async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _channel.invokeMethod<void>('setSignedIn', {'signedIn': signedIn});
+  } on PlatformException {
+    // No listener on this build.
+  } on MissingPluginException {
+    // Same.
+  }
+}
+
 class SupabaseWalletPaymentRepository implements WalletPaymentRepository {
   SupabaseWalletPaymentRepository(
     this._client, {
@@ -74,16 +87,20 @@ class SupabaseWalletPaymentRepository implements WalletPaymentRepository {
   }
 
   @override
-  Future<bool> add(WalletPayment payment, {required String categoryId}) async {
+  Future<bool> add(
+    WalletPayment payment, {
+    required String categoryId,
+    bool guessed = false,
+  }) async {
     try {
       await _guard(
         () => _client.from('transactions').insert({
           'category_id': categoryId,
           'amount_cents': payment.amountCents,
           'occurred_on': _date(payment.date),
-          'note': 'From ${payment.wallet.label}',
           'location': payment.merchant,
           'wallet_key': payment.key,
+          'category_guessed': guessed,
         }),
       );
       return true;
@@ -156,28 +173,34 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _sync);
+    // The listener says so when it keeps a payment or a background run
+    // finishes; the background run may have logged entries already.
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'inboxChanged') await _sync(refresh: true);
+    });
     _sync();
   }
 
   @override
   void dispose() {
+    _channel.setMethodCallHandler(null);
     _lifecycle.dispose();
     super.dispose();
   }
 
-  Future<void> _sync() async {
+  Future<void> _sync({bool refresh = false}) async {
     if (_running) return;
     _running = true;
     try {
       // Checked first so nothing touches Supabase on an open with nothing
       // waiting (and tests, which have no client, never do).
-      if ((await ref.read(walletInboxProvider).pending()).isEmpty) return;
-      if (!mounted) return;
-      final added = await ref.read(walletImporterProvider).run();
-      if (added > 0 && mounted) {
-        ref.invalidate(financeMonthProvider);
-        ref.invalidate(firstDataMonthProvider);
+      if ((await ref.read(walletInboxProvider).pending()).isEmpty) {
+        if (refresh && mounted) _refresh();
+        return;
       }
+      if (!mounted) return;
+      final added = (await ref.read(walletImporterProvider).run()).added;
+      if ((added > 0 || refresh) && mounted) _refresh();
     } on PlatformException {
       // No listener on this build (tests, a non-Android device).
     } on MissingPluginException {
@@ -185,6 +208,11 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
     } finally {
       _running = false;
     }
+  }
+
+  void _refresh() {
+    ref.invalidate(financeMonthProvider);
+    ref.invalidate(firstDataMonthProvider);
   }
 
   @override

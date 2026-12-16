@@ -19,6 +19,13 @@ WalletNotification _n(
 );
 
 void main() {
+  test('Wallet.fromKey reads the prefix', () {
+    expect(Wallet.fromKey('google:abc'), Wallet.google);
+    expect(Wallet.fromKey('samsung:abc'), Wallet.samsung);
+    expect(Wallet.fromKey('other:abc'), isNull);
+    expect(Wallet.fromKey(null), isNull);
+  });
+
   test('Google Wallet: merchant in the title, amount in the text', () {
     final p = parseWalletNotification(
       _n('Blue Bottle Coffee', r'$4.50 with Visa •••• 1234'),

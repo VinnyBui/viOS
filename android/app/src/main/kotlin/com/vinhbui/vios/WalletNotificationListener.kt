@@ -8,9 +8,10 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /**
- * Keeps payment notifications from Google Wallet and Samsung Wallet until
- * the app is next opened, when Dart reads them (see [WalletInbox]) and logs
- * them as transactions.
+ * Keeps payment notifications from Google Wallet and Samsung Wallet and
+ * starts [WalletBackgroundRunner] to log them as transactions. What the
+ * background run can't log waits until the app is next opened, when Dart
+ * reads it (see [WalletInbox]).
  *
  * Android hands a notification listener every notification on the phone;
  * there's no way to ask for one app's only. Anything not posted by a wallet
@@ -21,6 +22,8 @@ class WalletNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val posted = sbn ?: return
         if (posted.packageName !in WALLET_PACKAGES) return
+        // Nobody signed in on this phone: the payment isn't anyone's to keep.
+        if (!WalletInbox.signedIn(this)) return
         if (posted.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
         val extras = posted.notification.extras ?: return
@@ -45,6 +48,9 @@ class WalletNotificationListener : NotificationListenerService() {
                 .put("bigText", bigText)
                 .put("postedAt", at),
         )
+        // Log it now, while viOS is closed; the inbox keeps it if that fails.
+        WalletBackgroundRunner.run(this)
+        MainActivity.notifyInboxChanged()
     }
 
     private fun sha1(value: String): String =
@@ -64,11 +70,30 @@ class WalletNotificationListener : NotificationListenerService() {
 object WalletInbox {
     private const val FILE = "vios_wallet_inbox"
 
+    // Kept apart from the inbox so counting and trimming entries never
+    // touch it. Unset means nobody has signed in yet: collect nothing.
+    private const val STATE = "vios_wallet_state"
+    private const val SIGNED_IN = "signed_in"
+
     // The oldest go first past this; a wallet sends a few a day at most.
     private const val MAX = 200
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    private fun state(context: Context) =
+        context.getSharedPreferences(STATE, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun signedIn(context: Context): Boolean =
+        state(context).getBoolean(SIGNED_IN, false)
+
+    /** Signing out empties the inbox: those payments belonged to that user. */
+    @Synchronized
+    fun setSignedIn(context: Context, signedIn: Boolean) {
+        state(context).edit().putBoolean(SIGNED_IN, signedIn).apply()
+        if (!signedIn) prefs(context).edit().clear().apply()
+    }
 
     @Synchronized
     fun add(context: Context, id: String, entry: JSONObject) {

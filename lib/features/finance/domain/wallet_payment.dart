@@ -44,6 +44,12 @@ enum Wallet {
 
   static Wallet? fromPackage(String package) =>
       values.where((w) => w.package == package).firstOrNull;
+
+  /// The wallet a `transactions.wallet_key` ("google:…", "samsung:…") names.
+  static Wallet? fromKey(String? key) {
+    if (key == null) return null;
+    return values.where((w) => key.startsWith('${w.name}:')).firstOrNull;
+  }
 }
 
 /// A purchase read off a wallet notification.

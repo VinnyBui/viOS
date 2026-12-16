@@ -21,6 +21,7 @@ class _Inbox implements WalletInbox {
 
 class _Payments implements WalletPaymentRepository {
   final added = <(WalletPayment, String)>[];
+  final guesses = <bool>[];
   final learned = <String, String>{};
   bool offline = false;
 
@@ -29,10 +30,15 @@ class _Payments implements WalletPaymentRepository {
       learned[merchant.toLowerCase()];
 
   @override
-  Future<bool> add(WalletPayment payment, {required String categoryId}) async {
+  Future<bool> add(
+    WalletPayment payment, {
+    required String categoryId,
+    bool guessed = false,
+  }) async {
     if (offline) throw const FinanceFailure('offline');
     if (added.any((a) => a.$1.key == payment.key)) return false;
     added.add((payment, categoryId));
+    guesses.add(guessed);
     return true;
   }
 }
@@ -55,6 +61,7 @@ void main() {
     inbox: inbox,
     payments: payments,
     finance: FixtureFinanceRepository(month),
+    today: () => DateTime(2026, 10, 25),
   );
 
   setUp(() {
@@ -67,7 +74,7 @@ void main() {
   });
 
   test('logs purchases, drops the rest, empties the inbox', () async {
-    expect(await importer.run(), 1);
+    expect((await importer.run()).added, 1);
     expect(payments.added.single.$1.amountCents, 450);
     expect(inbox.items, isEmpty);
   });
@@ -92,20 +99,75 @@ void main() {
   test('a repost of the same payment is logged once', () async {
     await importer.run();
     inbox.items.add(_n('1', 'Blue Bottle', r'$4.50 with Visa'));
-    expect(await importer.run(), 0);
+    expect((await importer.run()).added, 0);
     expect(payments.added, hasLength(1));
     expect(inbox.items, isEmpty);
   });
 
   test('offline keeps the purchase for next time', () async {
     payments.offline = true;
-    expect(await importer.run(), 0);
+    expect((await importer.run()).added, 0);
     expect(inbox.items.map((n) => n.id), contains('1'));
   });
 
   test('no budget yet keeps the purchase for next time', () async {
     importer = build(emptyMonth);
-    expect(await importer.run(), 0);
+    expect((await importer.run()).added, 0);
     expect(inbox.items.map((n) => n.id), ['1']);
+  });
+
+  test('a fallback category is marked guessed, a learned one is not', () async {
+    await importer.run();
+    expect(payments.guesses, [true]);
+
+    inbox.items.add(_n('3', 'Blue Bottle', r'$5.00 with Visa'));
+    payments.learned['blue bottle'] = demoMonth.expenses.last.id;
+    await importer.run();
+    expect(payments.guesses, [true, false]);
+  });
+
+  test('counts what it added per wallet', () async {
+    inbox.items.add(
+      WalletNotification(
+        id: '3',
+        package: 'com.samsung.android.spay',
+        title: 'Samsung Wallet',
+        text: r'You paid $3.00 at Deli',
+        postedAt: DateTime(2026, 10, 21),
+      ),
+    );
+    final result = await importer.run();
+    expect(result.byWallet, {Wallet.google: 1, Wallet.samsung: 1});
+    expect(result.added, 2);
+  });
+
+  test('drops payments older than 60 days without logging them', () async {
+    inbox.items.add(
+      WalletNotification(
+        id: 'old',
+        package: 'com.google.android.apps.walletnfcrel',
+        title: 'Old Place',
+        text: r'$9.00 with Visa',
+        postedAt: DateTime(2026, 8, 20),
+      ),
+    );
+    final result = await importer.run();
+    expect(result.added, 1);
+    expect(payments.added.map((a) => a.$1.merchant), ['Blue Bottle']);
+    expect(inbox.items, isEmpty);
+  });
+
+  test('a payment exactly 60 days old is still logged', () async {
+    inbox.items.add(
+      WalletNotification(
+        id: 'edge',
+        package: 'com.google.android.apps.walletnfcrel',
+        title: 'Edge Place',
+        text: r'$9.00 with Visa',
+        postedAt: DateTime(2026, 8, 26, 9),
+      ),
+    );
+    await importer.run();
+    expect(payments.added.map((a) => a.$1.merchant), contains('Edge Place'));
   });
 }

@@ -18,9 +18,29 @@ abstract interface class WalletPaymentRepository {
   /// the owner has re-filed keeps going where they put it.
   Future<String?> categoryAt(String merchant);
 
-  /// Logs [payment] against [categoryId]. False when it's already logged.
-  Future<bool> add(WalletPayment payment, {required String categoryId});
+  /// Logs [payment] against [categoryId]. [guessed] says the category was a
+  /// fallback, not where the user filed that place before. No note is
+  /// written. False when it's already logged.
+  Future<bool> add(
+    WalletPayment payment, {
+    required String categoryId,
+    bool guessed = false,
+  });
 }
+
+/// What one [WalletImporter.run] logged.
+class WalletImportResult {
+  const WalletImportResult({this.byWallet = const {}});
+
+  /// Entries added, per wallet.
+  final Map<Wallet, int> byWallet;
+
+  int get added => byWallet.values.fold(0, (a, b) => a + b);
+}
+
+/// Payments waiting longer than this are dropped, not logged, so a phone
+/// that hasn't opened viOS in months doesn't backfill closed months.
+const walletMaxAge = Duration(days: 60);
 
 /// Logs what's in the [inbox] as transactions.
 class WalletImporter {
@@ -28,22 +48,27 @@ class WalletImporter {
     required this.inbox,
     required this.payments,
     required this.finance,
-  });
+    DateTime Function()? today,
+  }) : _today = today ?? DateTime.now;
+
+  final DateTime Function() _today;
 
   final WalletInbox inbox;
   final WalletPaymentRepository payments;
   final FinanceRepository finance;
 
-  /// How many entries it added. Anything it can't log yet (offline, no
+  /// What it added. Anything it can't log yet (offline, no
   /// budget to file it under) stays in the inbox for next time.
-  Future<int> run() async {
+  Future<WalletImportResult> run() async {
     final waiting = await inbox.pending();
-    if (waiting.isEmpty) return 0;
+    if (waiting.isEmpty) return const WalletImportResult();
     waiting.sort((a, b) => a.postedAt.compareTo(b.postedAt));
 
     final done = <String>[];
     final months = <DateTime, FinanceMonth>{};
-    var added = 0;
+    final added = <Wallet, int>{};
+    final now = _today();
+    final oldest = DateTime(now.year, now.month, now.day - walletMaxAge.inDays);
     try {
       for (final n in waiting) {
         final payment = parseWalletNotification(n);
@@ -51,11 +76,20 @@ class WalletImporter {
           done.add(n.id);
           continue;
         }
+        if (payment.date.isBefore(oldest)) {
+          done.add(n.id);
+          continue;
+        }
         final key = DateTime(payment.date.year, payment.date.month);
         final month = months[key] ??= await finance.loadMonth(key);
-        final categoryId = await _categoryFor(payment, month);
-        if (categoryId == null) continue;
-        if (await payments.add(payment, categoryId: categoryId)) added++;
+        final pick = await _categoryFor(payment, month);
+        if (pick == null) continue;
+        final logged = await payments.add(
+          payment,
+          categoryId: pick.id,
+          guessed: pick.guessed,
+        );
+        if (logged) added[payment.wallet] = (added[payment.wallet] ?? 0) + 1;
         done.add(n.id);
       }
     } on FinanceFailure {
@@ -63,22 +97,26 @@ class WalletImporter {
     } finally {
       if (done.isNotEmpty) await inbox.remove(done);
     }
-    return added;
+    return WalletImportResult(byWallet: added);
   }
 
   /// Where the owner last filed this merchant, if that category is still in
   /// the month's plan. Otherwise the catch-all expense (the one with the
   /// misc icon), else the first expense. Null when the month has none.
-  Future<String?> _categoryFor(
+  Future<({String id, bool guessed})?> _categoryFor(
     WalletPayment payment,
     FinanceMonth month,
   ) async {
     if (payment.merchant case final merchant?) {
       final learned = await payments.categoryAt(merchant);
-      if (learned != null && month.category(learned) != null) return learned;
+      if (learned != null && month.category(learned) != null) {
+        return (id: learned, guessed: false);
+      }
     }
     final expenses = month.expenses;
-    return expenses.where((c) => c.icon == CategoryIcon.misc).firstOrNull?.id ??
+    final fallback =
+        expenses.where((c) => c.icon == CategoryIcon.misc).firstOrNull?.id ??
         expenses.firstOrNull?.id;
+    return fallback == null ? null : (id: fallback, guessed: true);
   }
 }
