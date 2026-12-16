@@ -22,14 +22,6 @@ You need an account first. Ask me to make one for you.
 
 Each new version is posted on the [Releases](https://github.com/VinnyBui/viOS/releases) page. You can also download the APK from there and install it yourself.
 
-## For development
-
-viOS is built with Flutter, Supabase and Riverpod. See [AGENTS.md](AGENTS.md) for the project layout, commands and rules.
-
-```bash
-flutter run --dart-define-from-file=env/dev.json
-```
-
 ## License
 
 All rights reserved. The code is public for viewing only; see [LICENSE](LICENSE).
