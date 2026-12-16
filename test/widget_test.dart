@@ -209,7 +209,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.bySemanticsLabel('Signed in as ${auth.email}'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Signed in as ${auth.email}, settings'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('successful sign-in lands on finance', (tester) async {
