@@ -115,5 +115,33 @@ Existing files to read first: `android/app/src/main/kotlin/com/vinhbui/vios/{Wal
    - Network failure in the background leaves the payment in the inbox; the next app open logs it, as today.
 6. **Tests**: update/add unit tests for the 60-day drop, `guessed`, no note, `Wallet.fromKey`, and `loadMonth` reading the two new columns (in supabase_finance_repository_test.dart's style). Run only those tests plus `flutter analyze`; restore `pubspec.lock` from git if `flutter` rewrote it. Flutter is at /home/claude/flutter-sdk/bin. You can't build the APK here (no Android SDK), so check the Kotlin by careful reading and say so.
 
-### Part 2: screens (flutter-engineer; after the owner picks a mock)
-Written once the owner picks A, B or C.
+### Part 2: screens (flutter-engineer). The owner picked option A.
+Design source: canvas row "Wallet payments auto-add · Approved" (`project/WalletAddA.dc.html` on the mockups canvas). The values below are copied from it, so you don't need the canvas. All are DESIGN.md tokens, with no new colours or type. Read DESIGN.md, then `finance_home_screen.dart` (`_TopBar`, `_ToolPill`, `_TransactionRow`, `_AddButton`, the existing snackbars), `entry_screen.dart`, `finance_providers.dart` (`HomeFilter`), `app_router.dart` (`Routes`, finance routes) and `data/wallet_sync.dart` before editing.
+
+1. **Status data** (`data/wallet_sync.dart` + domain): add a `WalletStatus` stored in SharedPreferences: `lastAddedAt`, today's count (date + count), and `waiting` with a reason (`none`, `noBudget`, `offline`). `WalletImporter.run` already returns a result. Extend it with how many it left waiting and why. Both `WalletSync` and `walletBackgroundMain` save it. Expose a `walletStatusProvider` and a `walletAccessProvider` (`hasAccess`; a `PlatformException` or `MissingPluginException` means "not available"). Refresh both on resume.
+2. **Snackbar after a sync**: `WalletSync` publishes the last result through a small Notifier. Home listens and shows "Added 2 from Google Wallet", or "Added 2 wallet payments" when the wallets are mixed, with the action **Show**. Show sets a new `WalletFilter` (a `HomeFilter` subclass) on `homeFilterProvider`. If access was on and is now off, show one snackbar per app run: "Wallet payments are off." with the action **Turn on**, which calls `openAccessSettings`. While a snackbar is up, the FAB moves up out of its way. Use the Scaffold's own snackbar and FAB handling if it already does this.
+3. **"From wallet" filter**: when `WalletFilter` is active, the list shows only entries with `wallet != null`. The filter pill is 150×48, `night-card` fill, label-large weight 600 "From wallet", and a 16px ✕ that clears it. Reuse `_ToolPill` if it fits. The list starts 8px lower while the pill shows.
+4. **Top bar settings icon**: right of the month pill, which keeps its place. A 36px `night-card` disc holds a 20px `Icons.settings_outlined` in ink, with a 48px tap target and the tooltip "Settings". It pushes the new route `Routes.financeSettings = '/finance/settings'`, using the same night theme and page transition as the entry screen.
+5. **Settings screen** (`presentation/finance_settings_screen.dart`, on a night screen with no cobalt):
+   - Title "Settings" in headline-large (Playfair, as other titles).
+   - The Wallet payments row is a `night-card` with 14px corners, 72px tall and 16px padding. It shows "Wallet payments" in title-medium, and under it "On" or "Off" in body-small, muted ink. On the right is a 52×32 switch. Off is a `night-rule` track with a 16px muted thumb. On is a teal track with a 24px `night-ground` thumb. The whole row is the tap target and calls `openAccessSettings` both ways. The switch only reflects `hasAccess`.
+   - **Off**: a "PRIVACY" label in label-medium, 1.4 tracking. Under it, three hairline rows, each with a 20px soft-ink icon, a label-large title and a body-small soft-ink line:
+     - **Reads**: "Only Google Wallet and Samsung Wallet payment notifications."
+     - **Ignores**: "Every other notification. viOS drops it without reading or keeping it."
+     - **Sends**: "The amount, place and day become an entry in your Finance. Nothing else leaves the phone."
+     - Then one body-small soft line: "Android will say viOS can read all notifications. viOS ignores everything but your wallet."
+   - **On**: the same privacy rows, without the Android line. A `night-card` status card holds one body-medium status line, a hairline, then "Wallets counted · Google Wallet, Samsung Wallet", which wraps at large text. The status lines are:
+     - "Nothing yet. Your next wallet payment shows up here."
+     - "Added 3 payments today · last at 2:14 PM" (use the device's local time format)
+     - "2 payments waiting: set up December's budget to add them.", followed by a 48px row "Set up budget ›" (label-large ink, soft chevron) that goes to Budget
+     - "2 payments waiting: they'll be added when you're back online."
+   - **Not available**: no switch, "Not available" in muted ink, and an error row with a 20px seal-colour icon and body-medium seal text: "Wallet payments aren't available on this phone."
+   - Re-check access on resume, so coming back from Android's page shows the new state.
+6. **Home row mark** (`_TransactionRow`): when `transaction.wallet != null`, put a 13px wallet icon (`Icons.account_balance_wallet_outlined`) in soft ink at the start of the body-small meta line. Its semantics label is "From Google Wallet" or "From Samsung Wallet". When `categoryGuessed`, the meta line reads "Guessed" (ink, weight 500) then " · Misc" (the category name, in the meta's normal style).
+7. **Entry screen**: for a wallet entry, add a read-only line above "Changes save as you make them". It is body-small soft ink, with a 13px wallet icon and the text "Added from Google Wallet" (or Samsung). Saving already clears `categoryGuessed` in the repository.
+8. **App Map and tests**: add the settings screen (Off and On states) and the home row with the wallet mark to `dev/screens_test.dart`, with fixture wallet entries in `dev/finance_fixtures.dart`: a long merchant name, a $2,318.75 amount, and one guessed. Add widget tests for:
+   - the settings states
+   - the Show snackbar setting the filter
+   - the filter's results
+   - the row semantics label
+   Use fakes for the channel and status. Tests must never hit the real MethodChannel.
