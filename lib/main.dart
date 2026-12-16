@@ -25,11 +25,18 @@ Future<void> main() async {
   );
 
   // The wallet listener only keeps payments while someone is signed in.
+  // Only a real sign-out turns it off: a session that is null because a
+  // token refresh failed offline must not empty the inbox of unlogged
+  // payments.
   final auth = Supabase.instance.client.auth;
-  unawaited(setWalletSignedIn(auth.currentSession != null));
-  auth.onAuthStateChange.listen(
-    (state) => setWalletSignedIn(state.session != null),
-  );
+  if (auth.currentSession != null) unawaited(setWalletSignedIn(true));
+  auth.onAuthStateChange.listen((state) {
+    if (state.event == AuthChangeEvent.signedOut) {
+      setWalletSignedIn(false);
+    } else if (state.session != null) {
+      setWalletSignedIn(true);
+    }
+  });
 
   final prefs = await SharedPreferences.getInstance();
 

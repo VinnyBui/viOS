@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/compact_nav.dart';
 import '../../../core/widgets/module_sidebar.dart';
-import '../data/wallet_sync.dart';
 
 class FinanceShell extends StatelessWidget {
   const FinanceShell({super.key, required this.shell});
@@ -31,9 +30,7 @@ class FinanceShell extends StatelessWidget {
         if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
-        body: WalletSync(
-          child: ModuleSidebarSwipe(module: AppModule.finance, child: shell),
-        ),
+        body: ModuleSidebarSwipe(module: AppModule.finance, child: shell),
         bottomNavigationBar: NavigationBarTheme(
           data: NavigationBarThemeData(
             iconTheme: WidgetStateProperty.resolveWith(
