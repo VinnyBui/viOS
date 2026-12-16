@@ -40,17 +40,23 @@ class WalletNotificationListener : NotificationListenerService() {
         val at = posted.notification.`when`.takeIf { it > 0 } ?: posted.postTime
         val id = sha1("${posted.packageName}|$at|${posted.key}")
 
-        WalletInbox.add(
-            this,
-            id,
-            JSONObject()
-                .put("id", id)
-                .put("package", posted.packageName)
-                .put("title", title)
-                .put("text", text)
-                .put("bigText", bigText)
-                .put("postedAt", at),
-        )
+        // A Keystore that can't seal it means the payment isn't kept, rather
+        // than kept as plain text or crashing the listener.
+        val kept = runCatching {
+            WalletInbox.add(
+                this,
+                id,
+                JSONObject()
+                    .put("id", id)
+                    .put("package", posted.packageName)
+                    .put("title", title)
+                    .put("text", text)
+                    .put("bigText", bigText)
+                    .put("postedAt", at),
+            )
+        }.isSuccess
+        if (!kept) return
+
         // Log it now, while viOS is closed; the inbox keeps it if that fails.
         WalletBackgroundRunner.run(this)
         MainActivity.notifyInboxChanged()
@@ -101,35 +107,59 @@ object WalletInbox {
 
     @Synchronized
     fun add(context: Context, id: String, entry: JSONObject) {
-        val prefs = prefs(context)
-        val editor = prefs.edit().putString(id, entry.toString())
-        val all = prefs.all
+        val kept = read(context).toMutableMap()
+        kept[id] = entry.toString()
         // Waiting payments past the importer's 60 days are never logged; don't
         // keep their text on the phone either.
         val cutoff = System.currentTimeMillis() - MAX_AGE_MS
-        all.forEach { (key, value) ->
-            if (key != id && ((value as? String)?.let { postedAt(it) } ?: 0L) < cutoff) {
-                editor.remove(key)
-            }
+        kept.entries.removeAll { it.key != id && postedAt(it.value) < cutoff }
+        // The oldest go first past the cap; an update to an entry already
+        // kept doesn't grow the inbox.
+        if (kept.size > MAX) {
+            kept.entries
+                .filter { it.key != id }
+                .sortedBy { postedAt(it.value) }
+                .take(kept.size - MAX)
+                .forEach { kept.remove(it.key) }
         }
-        // An update to an entry already kept doesn't grow the inbox.
-        if (!all.containsKey(id) && all.size >= MAX) {
-            all.entries
-                .sortedBy { (it.value as? String)?.let { json -> postedAt(json) } ?: 0L }
-                .take(all.size - MAX + 1)
-                .forEach { editor.remove(it.key) }
-        }
-        editor.apply()
+        write(context, kept)
     }
 
     @Synchronized
-    fun pending(context: Context): List<String> =
-        prefs(context).all.values.mapNotNull { it as? String }
+    fun pending(context: Context): List<String> = read(context).values.toList()
 
     @Synchronized
     fun remove(context: Context, ids: List<String>) {
-        val editor = prefs(context).edit()
-        ids.forEach { editor.remove(it) }
+        val kept = read(context).toMutableMap()
+        ids.forEach { kept.remove(it) }
+        write(context, kept)
+    }
+
+    /**
+     * What's waiting, id to JSON, decrypted. Entries saved before encryption
+     * existed are read as they are and sealed on the next write; entries that
+     * can't be decrypted are dropped.
+     */
+    private fun read(context: Context): Map<String, String> {
+        val prefs = prefs(context)
+        val plain = LinkedHashMap<String, String>()
+        var needsWrite = false
+        for ((id, stored) in prefs.all) {
+            val text = (stored as? String)?.let { WalletCrypto.decrypt(it) }
+            if (text == null) {
+                needsWrite = true
+                continue
+            }
+            if (!WalletCrypto.isEncrypted(stored as String)) needsWrite = true
+            plain[id] = text
+        }
+        if (needsWrite) write(context, plain)
+        return plain
+    }
+
+    private fun write(context: Context, entries: Map<String, String>) {
+        val editor = prefs(context).edit().clear()
+        entries.forEach { (id, json) -> editor.putString(id, WalletCrypto.encrypt(json)) }
         editor.apply()
     }
 
