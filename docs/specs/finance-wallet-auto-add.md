@@ -83,7 +83,6 @@ If the user also types the same purchase in by habit, there will be two entries.
 - A sync that fails stays silent. The status line on the Wallet payments screen says what's waiting. (my call)
 
 ## Out of scope
-- Logging while viOS is closed (see open question 4).
 - Bank SMS or other bank apps, and any wallet besides Google and Samsung.
 - Income, refunds and P2P transfers. The parser skips them on purpose.
 - Rules or templates for reading other notification formats.
@@ -99,3 +98,22 @@ If the user also types the same purchase in by habit, there will be two entries.
 5. **Decided (lead's call): no, delete by hand.** ~~Catch double entries?~~ When the user types an entry with the same amount on the same day as a wallet entry. (a) No, delete by hand (my pick). (b) A gentle "Looks like a wallet entry already has this" on save. (c) Auto-merge.
 6. **Decided (lead's call): drop waiting payments older than 60 days.** ~~How far back may it add?~~ Waiting payments older than (a) 60 days are dropped (my pick), (b) older than this month are dropped, or (c) all are kept.
 7. **Decided (lead's call): available to everyone, off by default.** ~~Siblings: same feature for everyone, off by default?~~ Each person turns it on on their own phone (my pick). Or should it be hidden for users whose wallet shows a currency viOS can't read yet?
+
+## Implementation plan
+
+### Part 1: data layer and instant logging (backend-engineer; no UI, doesn't wait for the mock pick)
+Existing files to read first: `android/app/src/main/kotlin/com/vinhbui/vios/{WalletNotificationListener,MainActivity}.kt`, `lib/features/finance/domain/{wallet_payment,wallet_import,finance_month,finance_repository}.dart`, `lib/features/finance/data/{wallet_sync,supabase_finance_repository}.dart`, `lib/main.dart`, `lib/core/env.dart`, `dev/finance_fixtures.dart`, `test/features/finance/{wallet_payment,wallet_import,supabase_finance_repository}_test.dart`.
+
+1. **Migration** `supabase/migrations/<ts>_transactions_category_guessed.sql`: `alter table public.transactions add column category_guessed boolean not null default false;`. Don't edit the earlier wallet_key migration.
+2. **Model**: `Transaction` gains `final Wallet? wallet` (from the `wallet_key` prefix `google:` / `samsung:`, via a `Wallet.fromKey` helper in wallet_payment.dart) and `final bool categoryGuessed` (default false). Keep both through `copyWith`. `loadMonth` selects `wallet_key, category_guessed`. `restoreTransaction` writes both back (wallet_key and category_guessed) so Undo keeps the mark. `updateTransaction` (`_row`) sets `category_guessed: false`: saving or re-filing the entry clears the guess. Update `FixtureFinanceRepository` to keep the fields.
+3. **Importer**: `WalletPaymentRepository.add(payment, categoryId:, guessed:)`; stop writing a note (leave `note` default ''). `guessed` is true when the category came from the fallback, not `categoryAt`. Drop (remove from the inbox, don't log) payments whose date is more than 60 days before today (inject `today` into `WalletImporter`). `run()` returns a result with `added` and a per-wallet count, for the snackbar later.
+4. **Sign-in guard**: the channel gains `setSignedIn(bool)`. Native stores it in the inbox prefs; while false, `onNotificationPosted` keeps nothing, and `setSignedIn(false)` empties the inbox. Dart calls it from `main.dart` on startup and on every Supabase `onAuthStateChange` (signed in = session != null).
+5. **Instant logging**: after `WalletInbox.add`, the listener starts a headless run:
+   - Dart: new `lib/wallet_background.dart` with `@pragma('vm:entry-point') Future<void> walletBackgroundMain()`. It calls `WidgetsFlutterBinding.ensureInitialized()`, `Supabase.initialize` with `Env` (the persisted session is read from storage as in the app), builds `WalletImporter` with `ChannelWalletInbox`, `SupabaseWalletPaymentRepository` and `SupabaseFinanceRepository` directly (no ProviderScope), runs it, then calls channel method `done`. Return early if `Env.isConfigured` is false or there's no session.
+   - Kotlin: new `WalletBackgroundRunner` object. On the main looper, if no engine is running: `FlutterInjector.instance().flutterLoader()` start/ensure initialization, create `FlutterEngine(context.applicationContext)`, register the same `vios/wallet` handler on it (move the handler into a shared function used by MainActivity too), execute `DartEntrypoint(appBundlePath, "walletBackgroundMain")`. Destroy the engine on `done` or after 60 s. If a run is already going, mark "run again" so a payment that arrives mid-run isn't missed.
+   - If MainActivity's engine is alive, also invoke `inboxChanged` on its channel; `WalletSync` listens for it and refreshes the Finance providers (it already syncs on resume; dedupe via `wallet_key` makes concurrent runs safe).
+   - Network failure in the background leaves the payment in the inbox; the next app open logs it, as today.
+6. **Tests**: update/add unit tests for the 60-day drop, `guessed`, no note, `Wallet.fromKey`, and `loadMonth` reading the two new columns (in supabase_finance_repository_test.dart's style). Run only those tests plus `flutter analyze`; restore `pubspec.lock` from git if `flutter` rewrote it. Flutter is at /home/claude/flutter-sdk/bin. You can't build the APK here (no Android SDK), so check the Kotlin by careful reading and say so.
+
+### Part 2: screens (flutter-engineer; after the owner picks a mock)
+Written once the owner picks A, B or C.
