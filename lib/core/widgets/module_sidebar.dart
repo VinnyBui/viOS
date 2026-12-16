@@ -9,11 +9,10 @@ import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/finance/data/finance_providers.dart';
 import '../../features/finance/presentation/month_switcher.dart'
     show mayLeaveBudget;
-import '../../features/fitness/presentation/fitness_widgets.dart'
-    show SectionLabel;
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
+import 'section_label.dart';
 
 enum AppModule {
   finance(

@@ -12,7 +12,6 @@ import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
-import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/fitness/presentation/activities_screen.dart';
 import '../../features/fitness/presentation/activity_screen.dart';
 import '../../features/fitness/presentation/exercises_screen.dart';
@@ -21,6 +20,7 @@ import '../../features/fitness/presentation/match_screen.dart';
 import '../../features/fitness/presentation/progress_screen.dart';
 import '../../features/fitness/presentation/record_screen.dart';
 import '../../features/fitness/presentation/workout_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/split/presentation/group_bills_screen.dart';
 import '../../features/split/presentation/group_new_screen.dart';
 import '../../features/split/presentation/group_screen.dart';
@@ -31,9 +31,9 @@ import '../../features/split/presentation/split_items_screen.dart';
 import '../../features/split/presentation/split_people_screen.dart';
 import '../../features/split/presentation/split_result_screen.dart';
 import '../../features/split/presentation/split_tab_screen.dart';
-import '../widgets/module_sidebar.dart' show AppModule;
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
+import '../widgets/module_sidebar.dart' show AppModule;
 
 abstract final class Routes {
   static const login = '/login';

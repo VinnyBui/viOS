@@ -6,13 +6,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/section_label.dart';
 import '../../auth/data/supabase_auth_repository.dart';
 import '../../finance/data/finance_providers.dart';
 import '../../finance/data/wallet_sync.dart';
 import '../../finance/domain/wallet_import.dart';
 import '../../finance/domain/wallet_status.dart';
 import '../../finance/presentation/month_switcher.dart';
-import '../../fitness/presentation/fitness_widgets.dart' show SectionLabel;
 
 /// App-level settings, reachable from every module. It takes the theme of the
 /// module it was opened from (the router decides). Today it holds a Finance
