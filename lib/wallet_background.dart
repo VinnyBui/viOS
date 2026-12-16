@@ -24,7 +24,12 @@ Future<void> walletBackgroundMain() async {
       publishableKey: Env.supabasePublishableKey,
     );
     final client = Supabase.instance.client;
-    if (client.auth.currentSession == null) return;
+    if (client.auth.currentSession == null) {
+      // Signed out while viOS was closed: stop collecting, as sign-out in
+      // the app does.
+      await setWalletSignedIn(false);
+      return;
+    }
 
     final result = await WalletImporter(
       inbox: const ChannelWalletInbox(),

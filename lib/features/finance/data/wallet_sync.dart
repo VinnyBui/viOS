@@ -357,6 +357,8 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
       // No listener on this build (tests, a non-Android device).
     } on MissingPluginException {
       // Same.
+    } on Object {
+      // A bad status read or the like: the payments wait for the next sync.
     } finally {
       _running = false;
       if (_again && mounted) {
