@@ -46,10 +46,13 @@ android {
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
+                fun required(prop: String, env: String): String =
+                    signingValue(prop, env)
+                        ?: throw GradleException("Release signing: set $prop in key.properties or $env.")
                 storeFile = file(releaseStore!!)
-                storePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
-                keyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
+                storePassword = required("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = required("keyAlias", "ANDROID_KEY_ALIAS")
+                keyPassword = required("keyPassword", "ANDROID_KEY_PASSWORD")
             }
         }
     }
