@@ -18,7 +18,7 @@ You need an account first. Ask me to make one for you.
 2. In Obtainium, add this app: `https://github.com/VinnyBui/viOS`
 3. Obtainium installs viOS and keeps it up to date.
 
-Each new version is posted on the [Releases](https://github.com/VinnyBui/viOS/releases) page. You can also download the APK from there and install it yourself.
+Each new version is posted on the [Releases](https://github.com/VinnyBui/viOS/releases) page, with a short list of what's new. Obtainium shows that list when it offers the update. You can also download the APK from there and install it yourself.
 
 ## License
 

@@ -16,7 +16,7 @@ Read `README.md` for setup, `PRODUCT.md` for product context and `DESIGN.md` bef
 ## Stack
 
 - Flutter + Supabase (Postgres + Auth), Riverpod 3, go_router.
-- Android only, shipped as a sideloaded release APK. CI builds and signs it on every push to main and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`). Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
+- Android only, shipped as a sideloaded release APK. CI builds and signs it on every push to main and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`), with notes built from each merged PR's `## What's new` section (`scripts/release-notes.sh`). The APK is arm64 only. Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
 - Email/password auth. Sign-ups are disabled: the owner creates each account in the Supabase dashboard. Don't build a sign-up screen.
 - Per-user app settings (nickname, which module opens first) live in Supabase Auth `user_metadata`, not a table. Never use them in RLS or for any permission.
 
