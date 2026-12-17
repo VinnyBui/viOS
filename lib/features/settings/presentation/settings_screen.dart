@@ -432,9 +432,7 @@ class _OpenOnState extends ConsumerState<_OpenOn>
         if (mounted) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text("Couldn't save. Try again.")),
-            );
+            ..showSnackBar(const SnackBar(content: Text(saveFailedMessage)));
         }
       });
     }

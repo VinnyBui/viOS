@@ -48,7 +48,7 @@ class _NicknameFormState extends ConsumerState<_NicknameForm> {
     } on AuthFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = "Couldn't save. Try again.");
+      if (mounted) setState(() => _error = saveFailedMessage);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

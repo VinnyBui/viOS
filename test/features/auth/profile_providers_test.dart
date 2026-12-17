@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
@@ -56,4 +58,33 @@ void main() {
     );
     expect(c.read(homeModuleProvider), HomeModule.finance);
   });
+
+  test('a failed save does not undo a newer pick', () async {
+    final auth = _SlowFailingAuth();
+    final c = _container(auth);
+    final notifier = c.read(homeModuleProvider.notifier);
+    final first = notifier.save(HomeModule.fitness);
+    auth.failNext = false;
+    final second = notifier.save(HomeModule.finance);
+    auth.gate.complete();
+    await expectLater(first, throwsA(isA<AuthFailure>()));
+    await second;
+    expect(c.read(homeModuleProvider), HomeModule.finance);
+  });
+}
+
+/// Holds every save until [gate] completes; the first one fails.
+class _SlowFailingAuth extends FakeAuthRepository {
+  _SlowFailingAuth() : super(signedIn: true);
+
+  final gate = Completer<void>();
+  bool failNext = true;
+
+  @override
+  Future<void> setHomeModule(HomeModule module) async {
+    final fail = failNext;
+    await gate.future;
+    if (fail) throw const AuthFailure(saveFailedMessage);
+    home = module;
+  }
 }

@@ -57,7 +57,8 @@ class HomeModuleNotifier extends Notifier<HomeModule> {
     try {
       await ref.read(authRepositoryProvider).setHomeModule(module);
     } on AuthFailure {
-      state = previous;
+      // A newer pick made while this one was saving wins.
+      if (state == module) state = previous;
       rethrow;
     }
   }
@@ -76,7 +77,6 @@ class SupabaseAuthRepository implements AuthRepository {
   final Duration timeout;
 
   static const _offline = 'No connection. Check your internet and try again.';
-  static const _saveFailed = "Couldn't save. Try again.";
   static const _maxMessageLength = 160;
 
   @override
@@ -117,9 +117,9 @@ class SupabaseAuthRepository implements AuthRepository {
     } on TimeoutException {
       throw const AuthFailure("Supabase didn't respond. Try again.");
     } on AuthRetryableFetchException catch (e) {
-      throw AuthFailure(e.statusCode == null ? _offline : _saveFailed);
+      throw AuthFailure(e.statusCode == null ? _offline : saveFailedMessage);
     } on AuthException {
-      throw const AuthFailure(_saveFailed);
+      throw const AuthFailure(saveFailedMessage);
     } on SocketException {
       throw const AuthFailure(_offline);
     }

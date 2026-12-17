@@ -39,6 +39,9 @@ enum HomeModule {
       values.firstWhere((m) => m.name == name, orElse: () => finance);
 }
 
+/// What a failed save of an account setting says, wherever it shows.
+const saveFailedMessage = "Couldn't save. Try again.";
+
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
 
