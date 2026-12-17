@@ -199,7 +199,7 @@ class _TourScreenState extends ConsumerState<TourScreen>
     if (ref.read(firstRunProvider) != FirstRun.done) {
       try {
         await ref.read(firstRunProvider.notifier).save(FirstRun.done);
-      } on AuthFailure {
+      } on Object {
         // Retried on the next launch; this session carries on.
       }
     }

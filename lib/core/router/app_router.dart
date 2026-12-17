@@ -150,8 +150,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   }
 
   Future<void> settleFirstRun() async {
-    check = _DataCheck.unknown;
-    if (!auth.isSignedIn) return;
+    // Keep the last answer while a fresh one is fetched, so a token refresh
+    // can't send a new user home mid-flow. Signing out clears it.
+    if (!auth.isSignedIn) {
+      check = _DataCheck.unknown;
+      return;
+    }
     if (ref.read(firstRunProvider) != FirstRun.pending) return;
     try {
       final first = await ref.read(financeRepositoryProvider).firstDataMonth();
