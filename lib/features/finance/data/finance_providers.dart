@@ -67,6 +67,19 @@ class BudgetChanges extends Notifier<({int count, bool saving})> {
       state = (count: count, saving: saving);
 }
 
+/// Whether the Budget overview's "tap a group" hint was closed. Kept for the
+/// session only.
+final budgetHintDismissedProvider = NotifierProvider<BudgetHintDismissed, bool>(
+  BudgetHintDismissed.new,
+);
+
+class BudgetHintDismissed extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void dismiss() => state = true;
+}
+
 /// What Home's card row is filtered to; null is "All transactions".
 /// Kept for as long as the app is open.
 final homeFilterProvider = NotifierProvider<HomeFilterChoice, HomeFilter?>(

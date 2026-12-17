@@ -427,6 +427,35 @@ void main() {
     expect(find.text('Nothing in Income yet.'), findsOneWidget);
   });
 
+  testWidgets('hint shows with no out-group categories and can be closed', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      BudgetPlan(
+        month: DateTime(2026, 10),
+        categories: [_c('pay', BudgetGroup.income, 'Paychecks', 200000)],
+      ),
+      size: const Size(320, 700),
+      textScale: 2,
+    );
+    const hint = 'Tap a group to add what you pay or spend on.';
+    expect(find.text(hint), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Hide hint'));
+    await tester.pumpAndSettle();
+    expect(find.text(hint), findsNothing);
+  });
+
+  testWidgets('hint stays hidden once a category exists', (tester) async {
+    await _pump(tester, _sheet);
+    expect(
+      find.text('Tap a group to add what you pay or spend on.'),
+      findsNothing,
+    );
+  });
+
   testWidgets('the month sheet goes back to the first month, never ahead', (
     tester,
   ) async {

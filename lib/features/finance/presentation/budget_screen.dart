@@ -404,16 +404,20 @@ class _Switch extends StatelessWidget {
   }
 }
 
-class _Overview extends StatelessWidget {
+class _Overview extends ConsumerWidget {
   const _Overview({super.key, required this.plan, required this.onGroup});
 
   final BudgetPlan plan;
   final ValueChanged<BudgetGroup> onGroup;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final income = plan.incomeCents;
     final left = plan.leftToAssignCents;
+    // Someone who chose to set their own plan has nothing out yet.
+    final showHint =
+        !ref.watch(budgetHintDismissedProvider) &&
+        BudgetPlan.outGroups.every((g) => plan.inGroup(g).isEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -445,7 +449,12 @@ class _Overview extends StatelessWidget {
                 : 'Add income to start',
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
+        _GroupHint(
+          show: showHint,
+          onClose: ref.read(budgetHintDismissedProvider.notifier).dismiss,
+        ),
+        const SizedBox(height: 12),
         for (final g in [BudgetGroup.income, ...BudgetPlan.outGroups])
           _Row(
             color: groupColor(g),
@@ -459,6 +468,66 @@ class _Overview extends StatelessWidget {
             onTap: () => onGroup(g),
           ),
       ],
+    );
+  }
+}
+
+/// A quiet one-line hint under the donut; the text wraps, never cuts.
+class _GroupHint extends StatelessWidget {
+  const _GroupHint({required this.show, required this.onClose});
+
+  final bool show;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reduced = Motion.reduced(context);
+    return AnimatedSwitcher(
+      duration: Motion.fast,
+      switchInCurve: Motion.easeOut,
+      switchOutCurve: Motion.easeOut,
+      transitionBuilder: (child, animation) {
+        final fade = FadeTransition(opacity: animation, child: child);
+        return reduced
+            ? fade
+            : SizeTransition(sizeFactor: animation, child: fade);
+      },
+      child: !show
+          ? const SizedBox(key: ValueKey('no-hint'), width: double.infinity)
+          : Container(
+              key: const ValueKey('hint'),
+              padding: const EdgeInsets.only(left: 16),
+              decoration: BoxDecoration(
+                color: NightColors.card,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Tap a group to add what you pay or spend on.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hide hint',
+                    color: AppColors.inkSoft,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                    icon: const Icon(Icons.close),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }
