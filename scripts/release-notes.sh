@@ -4,7 +4,7 @@
 # someone updates the app.
 #
 # Each entry is the PR's "## What's new" section, or its title when it has none.
-# PRs that only touch docs, agent files, dev tools or CI are left out, since
+# PRs that only touch docs, agent files, dev tools, CI or build scripts are left out, since
 # they change nothing in the app.
 #
 # Usage: scripts/release-notes.sh <owner/repo> <commit sha>
@@ -14,7 +14,7 @@ set -euo pipefail
 repo="$1"
 sha="$2"
 
-# Same paths the release workflow ignores, plus CI.
+# Same paths the release workflow ignores, plus CI and build scripts.
 not_in_app='(\.md$|^docs/|^\.claude/|^dev/|^\.github/)'
 
 prev_tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null || true)
