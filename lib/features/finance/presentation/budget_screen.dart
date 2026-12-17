@@ -286,21 +286,43 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                         ),
                       ),
                     ),
-                    if (draft != null)
-                      _Footer(
-                        error: group == null ? _saveError : null,
-                        label: group != null
-                            ? 'Done'
-                            : changes == 0
-                            ? 'Save budget'
-                            : 'Save ${_count(changes, 'change')}',
-                        saving: _saving,
-                        onPressed: group != null
-                            ? _back
-                            : changes == 0
-                            ? null
-                            : _save,
-                      ),
+                    // Save only shows while there is something to save (a
+                    // failed save keeps its edits); Done always shows in a group.
+                    AnimatedSwitcher(
+                      duration: Motion.fast,
+                      switchInCurve: Motion.easeOut,
+                      switchOutCurve: Motion.easeOut,
+                      transitionBuilder: (child, animation) {
+                        final fade = FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        );
+                        if (Motion.reduced(context)) return fade;
+                        return SizeTransition(
+                          sizeFactor: animation,
+                          axisAlignment: 1,
+                          child: fade,
+                        );
+                      },
+                      child: switch (draft) {
+                        null => const SizedBox.shrink(key: ValueKey('none')),
+                        _ when group != null => _Footer(
+                          key: const ValueKey('done'),
+                          error: null,
+                          label: 'Done',
+                          saving: _saving,
+                          onPressed: _back,
+                        ),
+                        _ when changes > 0 => _Footer(
+                          key: const ValueKey('save'),
+                          error: _saveError,
+                          label: 'Save ${_count(changes, 'change')}',
+                          saving: _saving,
+                          onPressed: _save,
+                        ),
+                        _ => const SizedBox.shrink(key: ValueKey('none')),
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -1102,6 +1124,7 @@ class _DonutPainter extends CustomPainter {
 /// Any save error, and the one action.
 class _Footer extends StatelessWidget {
   const _Footer({
+    super.key,
     required this.error,
     required this.label,
     required this.saving,
@@ -1111,7 +1134,7 @@ class _Footer extends StatelessWidget {
   final String label;
   final String? error;
   final bool saving;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
