@@ -208,7 +208,11 @@ class _TourScreenState extends ConsumerState<TourScreen>
 
   void _next() => _step == _stops.length - 1 ? _end() : _go(_step + 1);
 
-  void _back() => _step == 0 ? _end() : _go(_step - 1);
+  // Back on the first stop does nothing: End tour is the way out, so a stray
+  // back press can't skip the tour.
+  void _back() {
+    if (_step > 0) _go(_step - 1);
+  }
 
   @override
   Widget build(BuildContext context) {

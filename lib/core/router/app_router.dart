@@ -141,6 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   // that's known a pending flag counts as done, so an existing user never
   // sees a flash of the intro.
   var check = _DataCheck.unknown;
+  var settleRun = 0;
   FirstRun firstRun() {
     final stored = ref.read(firstRunProvider);
     final reached = ref.read(onboardingDraftProvider).reached;
@@ -150,6 +151,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   }
 
   Future<void> settleFirstRun() async {
+    final run = ++settleRun;
     // Keep the last answer while a fresh one is fetched, so a token refresh
     // can't send a new user home mid-flow. Signing out clears it.
     if (!auth.isSignedIn) {
@@ -159,6 +161,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     if (ref.read(firstRunProvider) != FirstRun.pending) return;
     try {
       final first = await ref.read(financeRepositoryProvider).firstDataMonth();
+      // A sign-out or another sign-in began meanwhile; that run decides.
+      if (run != settleRun) return;
       check = first == null ? _DataCheck.fresh : _DataCheck.existing;
       if (first != null) {
         try {
