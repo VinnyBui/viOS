@@ -30,7 +30,7 @@ done | sort -n | uniq)
 
 entries=""
 for n in $prs; do
-  files=$(gh api "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename')
+  files=$(gh api --paginate "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename')
   if [ -n "$files" ] && ! grep -qvE "$not_in_app" <<<"$files"; then
     continue
   fi
