@@ -1,6 +1,6 @@
 # AGENTS.md
 
-viOS is a personal "operating system" in the loose sense: one Android app that is the hub for day-to-day life. Today that means **Finance** (with **Split** for bill math) and **Fitness**. Email, contacts and a vault for passwords and important info come later.
+viOS is a personal "operating system" in the loose sense: one Android app that is the hub for day-to-day life. Today that means **Finance** (with **Split** for bill math), **Fitness** and **Settings**. Email, contacts and a vault for passwords and important info come later.
 
 The owner built it for themself first. A few family members (siblings) will also use it, each with their own account and private data. Build for more than one user.
 
@@ -18,6 +18,7 @@ Read `README.md` for setup, `PRODUCT.md` for product context and `DESIGN.md` bef
 - Flutter + Supabase (Postgres + Auth), Riverpod 3, go_router.
 - Android only, shipped as a sideloaded release APK. CI builds and signs it on every push to main and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`). Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
 - Email/password auth. Sign-ups are disabled: the owner creates each account in the Supabase dashboard. Don't build a sign-up screen.
+- Per-user app settings (nickname, which module opens first) live in Supabase Auth `user_metadata`, not a table. Never use them in RLS or for any permission.
 
 ## Layout
 
@@ -31,8 +32,8 @@ lib/
     supabase/              supabaseClientProvider
     theme/app_theme.dart   AppColors, AppFonts, the whole theme
     theme/motion.dart      shared curves and durations
-    widgets/               shared widgets (cobalt, date pill, module title, press, skeleton)
-  features/<module>/       auth, finance, split, fitness
+    widgets/               shared widgets (cobalt, date pill, module sidebar, module title, press, section label, settings sheet, skeleton)
+  features/<module>/       auth, finance, split, fitness, settings
     domain/                repository interfaces, models
     data/                  Supabase implementations + providers
     presentation/          screens and widgets
