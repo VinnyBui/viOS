@@ -150,8 +150,8 @@ void main() {
       tester.element(find.byType(FinanceShell)),
     );
     container.read(budgetChangesProvider.notifier).report(2, saving: saving);
-    // Budget has no menu button, so it's the edge swipe there.
-    await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+    // Budget has no menu button, so it's the swipe there.
+    await tester.dragFrom(const Offset(100, 300), const Offset(200, 0));
     await tester.pumpAndSettle();
     return container;
   }
@@ -219,50 +219,94 @@ void main() {
     expect(find.text('Split a bill'), findsOneWidget);
   });
 
-  testWidgets('system back on Home opens the sidebar, never leaves', (
+  testWidgets('system back on Home is not intercepted, so the app exits', (
     tester,
   ) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
     await tester.pumpAndSettle();
 
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Settings'), findsOneWidget);
-
-    // Back again closes it and stays in the app.
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
+    expect(await tester.binding.handlePopRoute(), isFalse);
     expect(find.byTooltip('Settings'), findsNothing);
-    expect(find.text('No budget yet'), findsOneWidget);
   });
 
-  testWidgets('system back on Activities opens the sidebar too', (
-    tester,
-  ) async {
+  testWidgets('system back on Activities is not intercepted', (tester) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fitness'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Settings'), findsNothing);
-
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Settings'), findsOneWidget);
-
-    expect(await tester.binding.handlePopRoute(), isTrue);
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Settings'), findsNothing);
     expect(find.byType(FitnessShell), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isFalse);
+    expect(find.byTooltip('Settings'), findsNothing);
   });
 
-  testWidgets('a swipe from the left edge opens the sidebar', (tester) async {
+  testWidgets('system back on another tab goes to the first tab', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
     await tester.pumpAndSettle();
-    await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+    await tester.tap(find.byTooltip('Split'));
+    await tester.pumpAndSettle();
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('No budget yet'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+
+  testWidgets('a rightward swipe from mid-screen opens the sidebar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(300, 300), const Offset(200, 0));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Settings'), findsOneWidget);
+  });
+
+  testWidgets('a swipe inside the system gesture inset does nothing', (
+    tester,
+  ) async {
+    tester.view.systemGestureInsets = const FakeViewPadding(left: 48 * 3);
+    addTearDown(tester.view.resetSystemGestureInsets);
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(20, 300), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Settings'), findsNothing);
+  });
+
+  testWidgets('a leftward swipe does not open the sidebar', (tester) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(500, 300), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Settings'), findsNothing);
+  });
+
+  testWidgets('a slow swipe left over the panel or scrim closes the sidebar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+
+    for (final start in const [Offset(300, 300), Offset(760, 300)]) {
+      await tester.dragFrom(const Offset(300, 300), const Offset(200, 0));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Settings'), findsOneWidget);
+
+      final gesture = await tester.startGesture(start);
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(-10, 0));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Settings'), findsNothing);
+      expect(find.text('No budget yet'), findsOneWidget);
+    }
   });
 
   testWidgets('successful sign-in lands on finance', (tester) async {
