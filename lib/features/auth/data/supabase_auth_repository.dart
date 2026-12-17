@@ -11,6 +11,58 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => SupabaseAuthRepository(ref.watch(supabaseClientProvider).auth),
 );
 
+/// The signed-in user's nickname. Screens watch this and call [save], so a
+/// new name shows everywhere at once.
+final displayNameProvider = NotifierProvider<DisplayNameNotifier, String?>(
+  DisplayNameNotifier.new,
+);
+
+class DisplayNameNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    final auth = ref.watch(authRepositoryProvider);
+    // Another account on this phone brings its own name.
+    final sub = auth.signedInChanges.listen((_) => state = auth.displayName);
+    ref.onDispose(sub.cancel);
+    return auth.displayName;
+  }
+
+  /// Throws [AuthFailure] with a user-facing message on failure.
+  Future<void> save(String name) async {
+    final auth = ref.read(authRepositoryProvider);
+    await auth.setDisplayName(name);
+    state = auth.displayName;
+  }
+}
+
+/// Which module the app opens on. [save] shows the new choice at once and
+/// puts the old one back if the save fails.
+final homeModuleProvider = NotifierProvider<HomeModuleNotifier, HomeModule>(
+  HomeModuleNotifier.new,
+);
+
+class HomeModuleNotifier extends Notifier<HomeModule> {
+  @override
+  HomeModule build() {
+    final auth = ref.watch(authRepositoryProvider);
+    final sub = auth.signedInChanges.listen((_) => state = auth.homeModule);
+    ref.onDispose(sub.cancel);
+    return auth.homeModule;
+  }
+
+  /// Throws [AuthFailure] with a user-facing message on failure.
+  Future<void> save(HomeModule module) async {
+    final previous = state;
+    state = module;
+    try {
+      await ref.read(authRepositoryProvider).setHomeModule(module);
+    } on AuthFailure {
+      state = previous;
+      rethrow;
+    }
+  }
+}
+
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(
     this._auth, {
@@ -24,6 +76,7 @@ class SupabaseAuthRepository implements AuthRepository {
   final Duration timeout;
 
   static const _offline = 'No connection. Check your internet and try again.';
+  static const _saveFailed = "Couldn't save. Try again.";
   static const _maxMessageLength = 160;
 
   @override
@@ -31,6 +84,46 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   String? get currentEmail => _auth.currentUser?.email;
+
+  /// Kept in the account's user metadata, so it follows the user to any
+  /// phone and needs no table of its own.
+  static const _displayNameKey = 'display_name';
+
+  @override
+  String? get displayName {
+    final name = _auth.currentUser?.userMetadata?[_displayNameKey];
+    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  }
+
+  @override
+  Future<void> setDisplayName(String name) {
+    final trimmed = name.trim();
+    return _updateMetadata({_displayNameKey: trimmed.isEmpty ? null : trimmed});
+  }
+
+  static const _homeModuleKey = 'home_module';
+
+  @override
+  HomeModule get homeModule =>
+      HomeModule.fromName(_auth.currentUser?.userMetadata?[_homeModuleKey]);
+
+  @override
+  Future<void> setHomeModule(HomeModule module) =>
+      _updateMetadata({_homeModuleKey: module.name});
+
+  Future<void> _updateMetadata(Map<String, Object?> data) async {
+    try {
+      await _auth.updateUser(UserAttributes(data: data)).timeout(timeout);
+    } on TimeoutException {
+      throw const AuthFailure("Supabase didn't respond. Try again.");
+    } on AuthRetryableFetchException catch (e) {
+      throw AuthFailure(e.statusCode == null ? _offline : _saveFailed);
+    } on AuthException {
+      throw const AuthFailure(_saveFailed);
+    } on SocketException {
+      throw const AuthFailure(_offline);
+    }
+  }
 
   @override
   Stream<bool> get signedInChanges =>

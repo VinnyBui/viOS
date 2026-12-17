@@ -54,12 +54,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
   });
 
-  testWidgets('menu opens the sidebar with the signed-in email', (
+  testWidgets('menu opens the sidebar with just the gear for settings', (
     tester,
   ) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
@@ -68,7 +69,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
-    expect(find.text('alex.morgan@example.com'), findsOneWidget);
+    expect(find.text('alex.morgan@example.com'), findsNothing);
     expect(find.text('MODULES'), findsOneWidget);
     expect(find.text('Vault'), findsOneWidget);
 
@@ -116,6 +117,7 @@ void main() {
       AppTheme.fitness().colorScheme.outline,
     );
 
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
@@ -129,6 +131,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(auth.signedIn, isFalse);
@@ -222,27 +225,6 @@ void main() {
     await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Settings'), findsOneWidget);
-  });
-
-  testWidgets('a long email fits a narrow screen at large text', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    final auth = FakeAuthRepository(signedIn: true)
-      ..email = 'a.very.long.address.that.never.ends.${'x' * 60}@example.com';
-    await tester.pumpWidget(_app(auth));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Menu'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(
-      find.bySemanticsLabel('Signed in as ${auth.email}, settings'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('successful sign-in lands on finance', (tester) async {

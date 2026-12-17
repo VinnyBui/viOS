@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/app.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
+import 'package:vi_os/features/settings/data/app_info.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
@@ -254,8 +255,9 @@ Future<void> _app(
     ),
   ),
   authRepositoryProvider.overrideWithValue(
-    FakeAuthRepository(signedIn: signedIn),
+    FakeAuthRepository(signedIn: signedIn)..nickname = 'Anna',
   ),
+  appVersionProvider.overrideWith((ref) async => '1.0.0 (build 142)'),
   financeRepositoryProvider.overrideWithValue(
     FixtureFinanceRepository(
       month ?? demoMonth,
@@ -388,7 +390,6 @@ void main() {
       4: find.byTooltip('Budget'),
       5: find.byTooltip('Split'),
       6: find.byType(MonthPill),
-      7: find.byTooltip('Settings'),
     });
 
     await _tap(tester, find.byType(MonthPill));
@@ -419,7 +420,7 @@ void main() {
     await _tap(tester, find.bySemanticsLabel('Menu'));
     await _shot(tester, 'modules', {
       1: find.text('Fitness'),
-      2: find.text('Sign out'),
+      2: find.byTooltip('Settings'),
     });
     await _back(tester);
 
@@ -428,7 +429,7 @@ void main() {
     await _tap(tester, find.bySemanticsLabel('Menu'));
     await _shot(tester, 'modules_fitness', {
       1: find.text('Finance'),
-      2: find.text('Sign out'),
+      2: find.byTooltip('Settings'),
     });
     await _tap(tester, find.text('Finance'));
 
@@ -456,13 +457,32 @@ void main() {
     await tester.pumpAndSettle();
     await _shot(tester, 'home_wallet', {1: find.text('Blue Bottle Coffee')});
 
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _tap(tester, find.byTooltip('Settings'));
-    await _shot(tester, 'settings_off', {1: find.text('Wallet payments')});
+    await _shot(tester, 'settings_off', {
+      1: find.text('Anna'),
+      2: find.text('Open on'),
+      3: find.text('How it works'),
+      4: find.text('Check for updates'),
+    });
+
+    await _tap(tester, find.text('Open on'));
+    await _shot(tester, 'settings_open_on', {1: find.text('Fitness')});
+    await _tap(tester, find.text('Open on'));
+
+    await _tap(tester, find.text('How it works'));
+    await _shot(tester, 'how_it_works', {1: find.text('Done')});
+    await _back(tester);
+
+    await _tap(tester, find.text('Anna'));
+    await _shot(tester, 'nickname_sheet', {1: find.text('Save')});
+    await _back(tester);
     await _back(tester);
   });
 
   testWidgets('wallet payments on', (tester) async {
     await _app(tester, month: walletMonth, walletOn: true);
+    await _tap(tester, find.bySemanticsLabel('Menu'));
     await _tap(tester, find.byTooltip('Settings'));
     await _shot(tester, 'settings_on');
   });

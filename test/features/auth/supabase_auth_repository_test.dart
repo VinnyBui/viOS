@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -82,5 +83,115 @@ void main() {
     );
     expect(message.length, lessThanOrEqualTo(160));
     expect(message, endsWith('…'));
+  });
+
+  group('saving profile settings', () {
+    // A signed-in client whose user-update calls hit [onPut].
+    Future<SupabaseAuthRepository> signedIn(
+      Future<http.Response> Function(http.Request) onPut,
+    ) async {
+      final auth = GoTrueClient(
+        url: 'https://worst.case.supabase.co/auth/v1',
+        httpClient: MockClient((r) => onPut(r)),
+        autoRefreshToken: false,
+      );
+      String seg(Map<String, Object?> m) =>
+          base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
+      final exp = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+      final jwt =
+          '${seg({'alg': 'HS256', 'typ': 'JWT'})}.'
+          '${seg({'sub': 'u1', 'exp': exp})}.sig';
+      await auth.recoverSession(
+        jsonEncode({
+          'access_token': jwt,
+          'refresh_token': 'r',
+          'token_type': 'bearer',
+          'expires_in': 3600,
+          'expires_at': exp,
+          'user': {
+            'id': 'u1',
+            'aud': 'authenticated',
+            'email': 'me@example.com',
+            'app_metadata': <String, Object?>{},
+            'user_metadata': <String, Object?>{},
+            'created_at': '2026-01-01T00:00:00Z',
+          },
+        }),
+      );
+      return SupabaseAuthRepository(
+        auth,
+        timeout: const Duration(milliseconds: 50),
+      );
+    }
+
+    http.Response ok(http.Request r) {
+      final data = (jsonDecode(r.body) as Map)['data'] as Map;
+      return _json(
+        200,
+        jsonEncode({
+          'id': 'u1',
+          'aud': 'authenticated',
+          'email': 'me@example.com',
+          'app_metadata': <String, Object?>{},
+          'user_metadata': data,
+          'created_at': '2026-01-01T00:00:00Z',
+        }),
+      );
+    }
+
+    test('the nickname goes out as user data', () async {
+      Map<String, dynamic>? sent;
+      final repo = await signedIn((r) async {
+        sent = jsonDecode(r.body) as Map<String, dynamic>;
+        return ok(r);
+      });
+      await repo.setDisplayName('  Alex ');
+      expect(sent!['data'], {'display_name': 'Alex'});
+      expect(repo.displayName, 'Alex');
+    });
+
+    test('the home module goes out as user data', () async {
+      Map<String, dynamic>? sent;
+      final repo = await signedIn((r) async {
+        sent = jsonDecode(r.body) as Map<String, dynamic>;
+        return ok(r);
+      });
+      await repo.setHomeModule(HomeModule.fitness);
+      expect(sent!['data'], {'home_module': 'fitness'});
+      expect(repo.homeModule, HomeModule.fitness);
+    });
+
+    Future<String> failure(Future<http.Response> Function() reply) async {
+      final repo = await signedIn((_) => reply());
+      try {
+        await repo.setHomeModule(HomeModule.fitness);
+      } on AuthFailure catch (e) {
+        return e.message;
+      }
+      fail('should have thrown');
+    }
+
+    test('offline says so', () async {
+      expect(
+        await failure(() async => throw const SocketException('lookup')),
+        startsWith('No connection'),
+      );
+    });
+
+    test('a 5xx gets fixed copy, never server text', () async {
+      expect(
+        await failure(() async => http.Response('<html>503</html>', 503)),
+        "Couldn't save. Try again.",
+      );
+    });
+
+    test('a rejected update gets fixed copy', () async {
+      expect(
+        await failure(
+          () async => _json(422, '{"code":"validation_failed","msg":"bad"}'),
+        ),
+        "Couldn't save. Try again.",
+      );
+    });
   });
 }

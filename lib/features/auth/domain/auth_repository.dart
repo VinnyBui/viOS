@@ -7,6 +7,20 @@ abstract interface class AuthRepository {
   /// The signed-in user's email, or null when signed out.
   String? get currentEmail;
 
+  /// The nickname the user chose, or null when they haven't set one.
+  String? get displayName;
+
+  /// Saves the nickname on the account. Blank clears it.
+  /// Throws [AuthFailure] with a user-facing message on failure.
+  Future<void> setDisplayName(String name);
+
+  /// The module the app opens on. Defaults to Finance when unset.
+  HomeModule get homeModule;
+
+  /// Saves which module the app opens on, on the account.
+  /// Throws [AuthFailure] with a user-facing message on failure.
+  Future<void> setHomeModule(HomeModule module);
+
   /// Emits whenever the signed-in state may have changed.
   Stream<bool> get signedInChanges;
 
@@ -14,6 +28,15 @@ abstract interface class AuthRepository {
   Future<void> signIn({required String email, required String password});
 
   Future<void> signOut();
+}
+
+/// Which module the app opens on. Stored per account as its [name].
+enum HomeModule {
+  finance,
+  fitness;
+
+  static HomeModule fromName(Object? name) =>
+      values.firstWhere((m) => m.name == name, orElse: () => finance);
 }
 
 class AuthFailure implements Exception {

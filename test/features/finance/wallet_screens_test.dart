@@ -11,9 +11,12 @@ import 'package:vi_os/features/finance/domain/wallet_payment.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/presentation/entry_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
+import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
+import 'package:vi_os/features/settings/data/app_info.dart';
 import 'package:vi_os/features/settings/presentation/settings_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
+import '../../fake_auth_repository.dart';
 
 class _Access implements WalletAccess {
   _Access({this.on = false, this.error});
@@ -48,6 +51,8 @@ List<Override> _overrides(_Access access, _Store store) => [
   walletAccessChannelProvider.overrideWithValue(access),
   walletStatusStoreProvider.overrideWithValue(store),
   todayProvider.overrideWithValue(fixtureToday),
+  authRepositoryProvider.overrideWithValue(FakeAuthRepository(signedIn: true)),
+  appVersionProvider.overrideWith((ref) async => '1.0.0 (build 1)'),
 ];
 
 Future<void> _pumpSettings(
@@ -93,26 +98,57 @@ Future<ProviderContainer> _pumpHome(WidgetTester tester) async {
 
 void main() {
   group('settings', () {
-    testWidgets('off: privacy rows and the Android line, no status', (
+    testWidgets('off: a How it works link, no inline privacy, no status', (
       tester,
     ) async {
       await _pumpSettings(tester, _Access());
       expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Wallet payments'), findsOneWidget);
       expect(find.text('Off'), findsOneWidget);
-      expect(find.text('PRIVACY'), findsOneWidget);
+      expect(find.text('How it works'), findsOneWidget);
+      expect(find.text('PRIVACY'), findsNothing);
+      expect(find.text('Reads'), findsNothing);
+      expect(find.textContaining('Wallets counted'), findsNothing);
+    });
+
+    testWidgets('off: the row explains first, then opens Android', (
+      tester,
+    ) async {
+      final access = _Access();
+      await _pumpSettings(tester, access);
+      await tester.tap(find.text('Wallet payments'));
+      await tester.pumpAndSettle();
+      expect(access.opened, 0);
       expect(find.text('Reads'), findsOneWidget);
       expect(find.text('Ignores'), findsOneWidget);
       expect(find.text('Sends'), findsOneWidget);
       expect(find.textContaining('Android will say'), findsOneWidget);
-      expect(find.textContaining('Wallets counted'), findsNothing);
+      await tester.tap(find.text('Open Android settings'));
+      await tester.pumpAndSettle();
+      expect(access.opened, 1);
+      expect(find.text('Reads'), findsNothing);
     });
 
-    testWidgets('the whole row opens Android, on or off', (tester) async {
-      final access = _Access();
+    testWidgets('on: the row goes straight to Android', (tester) async {
+      final access = _Access(on: true);
       await _pumpSettings(tester, access);
       await tester.tap(find.text('Wallet payments'));
+      await tester.pumpAndSettle();
       expect(access.opened, 1);
+      expect(find.text('Reads'), findsNothing);
+    });
+
+    testWidgets('How it works ends in Done when access is on', (tester) async {
+      final access = _Access(on: true);
+      await _pumpSettings(tester, access);
+      await tester.tap(find.text('How it works'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reads'), findsOneWidget);
+      expect(find.text('Open Android settings'), findsNothing);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reads'), findsNothing);
+      expect(access.opened, 0);
     });
 
     testWidgets('on: nothing yet', (tester) async {
@@ -185,7 +221,7 @@ void main() {
         find.text("Wallet payments aren't available on this phone."),
         findsOneWidget,
       );
-      expect(find.text('PRIVACY'), findsNothing);
+      expect(find.text('How it works'), findsOneWidget);
     });
   });
 
