@@ -23,6 +23,32 @@ class FakeAuthRepository implements AuthRepository {
   @override
   String? get currentEmail => signedIn ? email : null;
 
+  String? nickname;
+
+  @override
+  String? get displayName => signedIn ? nickname : null;
+
+  @override
+  Future<void> setDisplayName(String name) async {
+    if (saveFailWith != null) throw AuthFailure(saveFailWith!);
+    final trimmed = name.trim();
+    nickname = trimmed.isEmpty ? null : trimmed;
+  }
+
+  HomeModule home = HomeModule.finance;
+
+  /// Set to make the next save fail with this message.
+  String? saveFailWith;
+
+  @override
+  HomeModule get homeModule => home;
+
+  @override
+  Future<void> setHomeModule(HomeModule module) async {
+    if (saveFailWith != null) throw AuthFailure(saveFailWith!);
+    home = module;
+  }
+
   @override
   Stream<bool> get signedInChanges => _changes.stream;
 
@@ -36,6 +62,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async => _set(false);
+
+  /// Sends an auth event without changing who is signed in.
+  void emit(bool value) => _changes.add(value);
 
   void _set(bool value) {
     signedIn = value;

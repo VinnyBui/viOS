@@ -204,7 +204,7 @@ Density is phone-first and thumb-led: 24px side margins, the main action bottom 
 - A big number up top, one plain-language line under it, then cards and rows.
 - Serif for titles, sans for reading and every figure; tabular digits.
 - One primary action per screen, in paper white on night.
-- Two shapes: 14px rounded corners for cards, buttons and sheets; full pills for the month and tool pills. The module sidebar alone has 24px corners on its right edge.
+- Two shapes: 14px for cards, buttons and most sheets; full pills for the month and tool pills. The module sidebar and Settings sheets have 24px corners.
 - Short, strong ease-out motion that drops movement (keeps fades) under reduced motion.
 
 ## Colors
@@ -305,8 +305,8 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 
 ## Shapes
 
-- **14px** on cards, tiles' outer boxes, buttons, the FAB, bottom sheets, menu rows and the top corners of fields. Category icon tiles use 12px.
-- **24px** on the module sidebar's top-right and bottom-right corners only.
+- **14px** on cards, tiles' outer boxes, buttons, the FAB, menu rows and the top corners of fields. Bottom sheets are 14px except **Settings sheets**, which use the sidebar's edge. Category icon tiles use 12px.
+- **24px** on the module sidebar's right corners and on the top corners of Settings sheets.
 - **Pill** (fully rounded) for the month pill and tool pills only.
 - Fields are open at the top and close on a single underline (1px at rest, 2px focused).
 
@@ -331,8 +331,10 @@ Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `
 ### Sheets
 Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
 
+**Settings sheets** (Nickname, How it works) take the sidebar's edge: `night-card` fill, 24px top corners, and a 1px rim of `ink` at 16% blended over `night-card` (the same `alphaBlend` as the sidebar). Fields on them are filled `night-rule`, not `night-card`. Other sheets stay 14px.
+
 ### Top bar (night screens)
-No Material app bar. A module's screens open with a menu button (a 36px `night-card` disc with two paper-white lines, in a 48px target) and the module name (`headline-small`, white); Finance Home puts the month pill ("Oct 2026 ▾") on the right, Fitness today's date pill. The button, or a swipe in from the left edge, opens the **module sidebar**: `night-card`, 88% of the width, over a scrim, with a lighter line down its right edge. It holds "viOS", Finance and Fitness (the open one's row filled, its tile in the module colour: azure for Finance, recording red for Fitness), dimmed Coming soon rows that don't tap (Email, Contacts, Vault), then the signed-in email and Sign out. It slides in; under reduced motion it fades. Inner screens: a back arrow on the left and the pill in the middle.
+No Material app bar. A module's screens open with a menu button (a 36px `night-card` disc with two paper-white lines, in a 48px target) and the module name (`headline-small`, white); Finance Home puts the month pill ("Oct 2026 ▾") on the right, Fitness today's date pill. The button, or a swipe in from the left edge, opens the **module sidebar**: `night-card`, 88% of the width, over a scrim, with a lighter line down its right edge. It holds "viOS", Finance and Fitness (the open one's row filled, its tile in the module colour: azure for Finance, recording red for Fitness), dimmed Coming soon rows that don't tap (Email, Contacts, Vault), then the Settings gear. It slides in; under reduced motion it fades. Inner screens: a back arrow on the left and the pill in the middle.
 
 ### Month switcher (finance, shipped Dec 2026)
 One viewed month, shared by Home and Budget; a restart returns to the current month.
@@ -399,6 +401,9 @@ Lifting first; runs join later. Plain black. There are no day types: the user na
 - **Exercises** are names, variation included ("Iso cable rear delts" is its own exercise). The picker searches them, most recent first, and offers to add what was typed.
 - **Saving:** the open workout is kept on the phone after every change and survives the app closing. A finished one is kept until it uploads; offline, the last loaded history stands in.
 
+### Settings (Dec 2026)
+Grouped cards on night: a profile card (avatar, nickname, email, down chevron) opening a Nickname sheet; App, Finance, About and Account as one `night-card` per section under a `SectionLabel`. Open on opens in place as two radio rows under its row (picked row `night-rule`, teal radio, `Motion.disclosure`); no sheet. The Version row is plain text, never tappable.
+
 ### Loading (shipped Oct 2026)
 No spinners for a screen's data; spinners stay only inside a saving button. While data loads, the screen shows a **skeleton**: `night-card` blocks where each piece will land, sized from the same text roles and the same paddings, so nothing jumps when the data arrives. Bars have fixed widths that grow with the font-size setting like text does, capped at the space they have, so they don't stretch on a wide or unfolded screen. Retrying after a load error shows the skeleton again, so the tap visibly does something. If a skeleton is still up after 5 seconds (`Motion.stillLoading`), a snackbar says "Still loading. Check your connection." with **Try again**; it stays until the data lands or you tap it, and a retry starts the 5 seconds over. Blocks inside a card are `night-rule` on a `night-card` shell. Anything that doesn't need the data stays live: the top bar on Home and Budget, and on New entry the amount and keypad (only the category card waits; Save stays off until it's there). One soft `ink` band (18% at its peak, 220px wide) sweeps across every block at once (`Skeleton`, `Motion.shimmer`); under reduced motion the blocks fade between 100% and 50% instead (`Motion.pulse`). Screen readers hear one line ("Loading this month") instead of the blocks. The skeleton fades out in `Motion.exit` while the content fades in over `Motion.fast`.
 
@@ -428,5 +433,5 @@ Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering a
 - **Don't** use teal or seal red for decoration, or identity colours for meaning.
 - **Don't** use cobalt for text, icons or outlines; it's a fill only.
 - **Don't** use pure white; paper white is the one white.
-- **Don't** add another shape beside 14px corners, pills and the sidebar's 24px edge.
+- **Don't** add another shape beside 14px corners, pills and the sidebar's 24px edge (Settings sheets share it).
 - **Don't** set numbers in the serif.

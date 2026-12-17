@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/finance/data/finance_providers.dart';
 import '../../features/finance/presentation/month_switcher.dart'
     show mayLeaveBudget;
@@ -163,7 +162,6 @@ class _ModuleSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final email = ref.watch(authRepositoryProvider).currentEmail;
     final width = _panelWidth(context);
     const hairline = Divider(height: 1, thickness: 1, color: NightColors.rule);
 
@@ -247,26 +245,12 @@ class _ModuleSidebar extends ConsumerWidget {
                                   const SizedBox(height: 16),
                                   hairline,
                                   const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      _SettingsButton(
-                                        onTap: () =>
-                                            _openSettings(context, ref, module),
-                                      ),
-                                      if (email != null) ...[
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: _Account(
-                                            email: email,
-                                            onTap: () => _openSettings(
-                                              context,
-                                              ref,
-                                              module,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: _SettingsButton(
+                                      onTap: () =>
+                                          _openSettings(context, ref, module),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -417,65 +401,7 @@ class _SoonRow extends StatelessWidget {
   }
 }
 
-/// Who's signed in: the email's first letter and the address.
-class _Account extends StatelessWidget {
-  const _Account({required this.email, required this.onTap});
-
-  final String email;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      container: true,
-      button: true,
-      label: 'Signed in as $email, settings',
-      excludeSemantics: true,
-      child: Material(
-        color: NightColors.rule,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: AppColors.ink,
-                    shape: BoxShape.circle,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      email.characters.take(1).toString().toUpperCase(),
-                      style: text.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: NightColors.ground,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  // Wraps in full, so the domain is never cut off.
-                  child: Text(email, style: text.bodyMedium),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The round gear at the bottom-left, beside the account.
+/// The round gear at the bottom-left.
 class _SettingsButton extends StatelessWidget {
   const _SettingsButton({required this.onTap});
 

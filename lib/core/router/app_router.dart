@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/data/supabase_auth_repository.dart';
+import '../../features/auth/domain/auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/finance/presentation/add_transaction_screen.dart';
 import '../../features/finance/domain/finance_month.dart';
@@ -82,13 +83,24 @@ abstract final class Routes {
   static const fitnessExercises = '/fitness/exercises';
 }
 
-/// Signed out → login. Signed in on login → finance. Otherwise stay.
-String? authRedirect({required bool isSignedIn, required String location}) {
+/// Signed out → login. Signed in on login → [home], the module the user
+/// chose to open on. Otherwise stay.
+String? authRedirect({
+  required bool isSignedIn,
+  required String location,
+  String home = Routes.finance,
+}) {
   final onLogin = location == Routes.login;
   if (!isSignedIn) return onLogin ? null : Routes.login;
-  if (onLogin) return Routes.finance;
+  if (onLogin) return home;
   return null;
 }
+
+/// The first route of a module.
+String homeRoute(HomeModule m) => switch (m) {
+  HomeModule.finance => Routes.finance,
+  HomeModule.fitness => Routes.fitness,
+};
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
@@ -119,11 +131,12 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     navigatorKey: root,
-    initialLocation: Routes.finance,
+    initialLocation: homeRoute(auth.homeModule),
     refreshListenable: refresh,
     redirect: (context, state) => authRedirect(
       isSignedIn: auth.isSignedIn,
       location: state.matchedLocation,
+      home: homeRoute(auth.homeModule),
     ),
     routes: [
       GoRoute(
