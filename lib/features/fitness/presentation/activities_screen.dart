@@ -29,8 +29,8 @@ class ActivitiesScreen extends ConsumerWidget {
     final stuck = ref.watch(stuckUploadsProvider);
     final now = ref.watch(fitnessClockProvider)();
     final catalog = ref.watch(exerciseCatalogProvider).value;
-    // A retry after an error is loading too, but the error stays up until
-    // it resolves.
+    // A retry after an error counts as loading again, so the skeleton
+    // replaces the error card until it resolves.
     final loading = log == null && data is! AsyncError;
 
     return Scaffold(
