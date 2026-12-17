@@ -63,6 +63,9 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async => _set(false);
 
+  /// Sends an auth event without changing who is signed in.
+  void emit(bool value) => _changes.add(value);
+
   void _set(bool value) {
     signedIn = value;
     _changes.add(value);

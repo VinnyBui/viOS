@@ -11,6 +11,21 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => SupabaseAuthRepository(ref.watch(supabaseClientProvider).auth),
 );
 
+/// Calls [onChange] when someone signs in or out, but not on other auth
+/// events such as a saved metadata update, which would reset a pick made
+/// while another save is still running.
+StreamSubscription<bool> _onSignInOrOut(
+  AuthRepository auth,
+  void Function() onChange,
+) {
+  var signedIn = auth.isSignedIn;
+  return auth.signedInChanges.listen((now) {
+    if (now == signedIn) return;
+    signedIn = now;
+    onChange();
+  });
+}
+
 /// The signed-in user's nickname. Screens watch this and call [save], so a
 /// new name shows everywhere at once.
 final displayNameProvider = NotifierProvider<DisplayNameNotifier, String?>(
@@ -22,7 +37,7 @@ class DisplayNameNotifier extends Notifier<String?> {
   String? build() {
     final auth = ref.watch(authRepositoryProvider);
     // Another account on this phone brings its own name.
-    final sub = auth.signedInChanges.listen((_) => state = auth.displayName);
+    final sub = _onSignInOrOut(auth, () => state = auth.displayName);
     ref.onDispose(sub.cancel);
     return auth.displayName;
   }
@@ -45,7 +60,7 @@ class HomeModuleNotifier extends Notifier<HomeModule> {
   @override
   HomeModule build() {
     final auth = ref.watch(authRepositoryProvider);
-    final sub = auth.signedInChanges.listen((_) => state = auth.homeModule);
+    final sub = _onSignInOrOut(auth, () => state = auth.homeModule);
     ref.onDispose(sub.cancel);
     return auth.homeModule;
   }

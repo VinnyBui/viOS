@@ -71,6 +71,15 @@ void main() {
     await second;
     expect(c.read(homeModuleProvider), HomeModule.finance);
   });
+
+  test('an auth event that is not a sign-in or out keeps the pick', () async {
+    final auth = FakeAuthRepository(signedIn: true);
+    final c = _container(auth);
+    c.read(homeModuleProvider.notifier).state = HomeModule.fitness;
+    auth.emit(true); // e.g. a metadata update while still signed in
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(homeModuleProvider), HomeModule.fitness);
+  });
 }
 
 /// Holds every save until [gate] completes; the first one fails.
