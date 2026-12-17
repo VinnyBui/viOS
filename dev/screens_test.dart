@@ -487,6 +487,7 @@ void main() {
       1: find.byTooltip('More Bills'),
       2: find.text('Use this budget'),
       3: find.text('Skip'),
+      4: find.byTooltip('More Savings'),
     });
 
     await _tap(tester, find.byTooltip('More Savings'));
@@ -508,6 +509,29 @@ void main() {
     }
   });
 
+  testWidgets('first run own budget', (tester) async {
+    await _app(tester, fresh: true);
+    await tester.enterText(find.byType(TextField), '4200');
+    await tester.pump(const Duration(milliseconds: 400));
+    await _tap(tester, find.text('Next'));
+    await _tap(tester, find.text("I'll set my own"));
+    for (var stop = 1; stop <= 6; stop++) {
+      await tester.pump(Motion.settle + Motion.medium);
+      if (stop < 6) {
+        await _tap(tester, find.text('Next'));
+      } else {
+        await _tap(tester, find.text('Done'));
+      }
+    }
+    await _shot(tester, 'first_run_own_home', {
+      1: find.byTooltip('Budget'),
+    });
+    await _tap(tester, find.byTooltip('Budget'));
+    await _shot(tester, 'first_run_own_budget', {
+      1: find.text('Income'),
+    });
+  });
+
   testWidgets('wallet payments', (tester) async {
     await _app(tester, month: walletMonth);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
@@ -521,6 +545,7 @@ void main() {
       2: find.text('Open on'),
       3: find.text('How it works'),
       4: find.text('Check for updates'),
+      5: find.text('Replay intro'),
     });
 
     await _tap(tester, find.text('Open on'));
