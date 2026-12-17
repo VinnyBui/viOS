@@ -236,6 +236,27 @@ void main() {
     expect(find.text('No budget yet'), findsOneWidget);
   });
 
+  testWidgets('system back on Activities opens the sidebar too', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fitness'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Settings'), findsNothing);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Settings'), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Settings'), findsNothing);
+    expect(find.byType(FitnessShell), findsOneWidget);
+  });
+
   testWidgets('a swipe from the left edge opens the sidebar', (tester) async {
     await tester.pumpWidget(_app(FakeAuthRepository(signedIn: true)));
     await tester.pumpAndSettle();
