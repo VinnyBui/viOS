@@ -26,9 +26,9 @@ permissions:
 
 jobs:
   check:
-    # PRs: analyze and test only. The APK is built once, after merge.
-    # Fork PRs are skipped.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Analyze and test, on PRs and on main. On main it runs alongside the
+    # build, and the release only goes out if both pass. Fork PRs are skipped.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -42,6 +42,7 @@ jobs:
 
       - run: flutter pub get
 
+      # Infos (e.g. deprecations) don't block; warnings and errors do.
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
@@ -49,12 +50,13 @@ jobs:
         run: flutter test
 
   build:
-    # Signed APK + GitHub Release: only on main (push or manual run).
+    # Signed APK: only on main (push or manual run). Not published here.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     timeout-minutes: 40
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      build_code: ${{ steps.version.outputs.build_code }}
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -98,37 +100,76 @@ jobs:
           printf '%s' "$ENV_DEV_JSON" > env/dev.json
 
       - name: Read version
+        id: version
         run: |
           name=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml | head -n1)
           if [ -z "$name" ]; then echo "::error::No version in pubspec.yaml"; exit 1; fi
+          code=$((100 + GITHUB_RUN_NUMBER))
           echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
-          echo "BUILD_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "BUILD_CODE=$code" >> "$GITHUB_ENV"
+          echo "version_name=$name" >> "$GITHUB_OUTPUT"
+          echo "build_code=$code" >> "$GITHUB_OUTPUT"
 
       - run: flutter pub get
 
-      # Don't publish a broken build to phones.
-      # Infos (e.g. deprecations) don't block a release; warnings and errors do.
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
-
-      - name: Test
-        run: flutter test
-
+      # arm64 only: every phone that uses the app is 64-bit ARM, and compiling
+      # one architecture instead of three is the biggest saving in this step.
       - name: Build APK
         run: >
           flutter build apk --release
+          --target-platform android-arm64
           --dart-define-from-file=env/dev.json
           --build-number="$BUILD_CODE"
           --build-name="$VERSION_NAME"
 
+      - name: Name APK
+        run: mv build/app/outputs/flutter-apk/app-release.apk "viOS-${VERSION_NAME}-${BUILD_CODE}.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: viOS-${{ env.VERSION_NAME }}-${{ env.BUILD_CODE }}.apk
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Clean up secrets
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" env/dev.json
+
+  publish:
+    # Don't publish a broken build to phones: waits for analyze and tests.
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      VERSION_NAME: ${{ needs.build.outputs.version_name }}
+      BUILD_CODE: ${{ needs.build.outputs.build_code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+
+      - name: Write release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Notes are nice to have: never block a release on them.
+        run: |
+          if ! scripts/release-notes.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" > notes.md; then
+            printf "## What's new\n\n- Small fixes and improvements.\n" > notes.md
+          fi
+          cat notes.md
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
         run: |
           apk="viOS-${VERSION_NAME}-${BUILD_CODE}.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
-          notes="$(git rev-parse --short HEAD): $(git log -1 --pretty=%s)"
           tag="v${VERSION_NAME}-${BUILD_CODE}"
           # A re-run of the same run reuses the tag: replace the APK instead of failing.
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -136,11 +177,7 @@ jobs:
           else
             gh release create "$tag" "$apk" \
               --title "viOS ${VERSION_NAME} (build ${BUILD_CODE})" \
-              --notes "$notes" \
-              --target "$COMMIT_SHA" \
+              --notes-file notes.md \
+              --target "$GITHUB_SHA" \
               --latest
           fi
-
-      - name: Clean up secrets
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks" env/dev.json

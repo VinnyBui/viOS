@@ -15,6 +15,7 @@ A branch (default: the current one), and whether the owner has OK'd opening the 
 1. Read `git log main..<branch>` and `git diff main...<branch>`, plus the spec in `docs/specs/` if the branch has one.
 2. **Title:** short, in the style of the commit log (`Finance: switch months`).
 3. **Body:**
+   - **`## What's new`** (first section, exact heading): one to three short bullets for people who use the app, in everyday words, no code or file names. The release workflow copies this section into the GitHub Release, which Obtainium shows as the update's notes. Leave it out for PRs that change nothing in the app (docs, CI, agents).
    - **What changed:** what someone using the app will notice, in plain words.
    - **How it was checked:** only checks you can see were run (from the main session's notes): analyze, tests, break-ui, device check.
    - **To apply:** migrations to run, if any.
