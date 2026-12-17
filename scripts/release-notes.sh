@@ -15,7 +15,7 @@ repo="$1"
 sha="$2"
 
 # Same paths the release workflow ignores, plus CI and build scripts.
-not_in_app='(\.md$|^docs/|^\.claude/|^dev/|^\.github/)'
+not_in_app='(\.md$|^docs/|^\.claude/|^dev/|^\.github/|^scripts/)'
 
 prev_tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null || true)
 if [ -n "$prev_tag" ]; then
