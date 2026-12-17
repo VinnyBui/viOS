@@ -18,9 +18,9 @@ Ask what the owner wants to see and why, one question at a time, until the featu
 Bring its open questions to the owner one at a time, then write the answers into the spec.
 
 ## 3. ★ Mocks and pick
-→ `designer` (mode `draft`, spec path). It puts 2–3 `· Draft` flows on the mockups canvas.
+→ `designer` (mode `draft`, spec path). It gives the feature its own page on the mockups canvas (e.g. "First run (PR 34)") and puts 2–3 `· Draft` flows there.
 Tell the owner which canvas row to look at and ask the pick question with short labels. Never show options in chat.
-→ `designer` (mode `approve`, the pick and notes). It critiques, fixes, marks the pick `· Approved`, removes the other drafts and adds it to the App Map as "Approved, not built".
+→ `designer` (mode `approve`, the pick and notes). It critiques, fixes, marks the pick `· Approved`, removes the other drafts and adds it to the App Map as "Approved, not built". The approved mocks stay on the feature page, in app-flow order, through build and QA, so the owner sees exactly what the PR ships before merging.
 Add `/prototype` only if a gesture or motion needs feeling (throw it away after).
 
 ## 4. Build plan (main session)
@@ -38,7 +38,7 @@ Run `/device-check` with the owner. Fix what it finds through `flutter-engineer`
 Run `/security-review` on the branch.
 
 ## 8. App Map
-→ `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`.
+→ `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`. Leave the feature page in place until the owner signs off after merge.
 
 ## Token budget
 - Brief each agent once, with every instruction and all feedback in one message. A rerun rebuilds its whole context.
@@ -49,3 +49,4 @@ Run `/security-review` on the branch.
 ## 9. ★ Approve and close
 Report what every step found (and which couldn't run). Ask the owner to approve. Then commit on a branch off `main` and fast-forward merge (no Claude attribution).
 → `release-docs` (mode docs, spec path): updates the docs and deletes the spec. Commit that too after the owner's OK.
+Once merged and the owner signs off: move the finished boards onto the App Map page and delete the feature page.
