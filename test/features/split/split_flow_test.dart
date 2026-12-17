@@ -92,6 +92,20 @@ Future<FixtureFinanceRepository> _pump(
   return repository;
 }
 
+/// Opens the Split tab's Add a bill sheet and taps the row labelled [row].
+Future<void> _addBill(
+  WidgetTester tester,
+  String row, {
+  bool settle = true,
+}) async {
+  await _tap(tester, find.byTooltip('Add a bill'));
+  if (settle) {
+    await _tap(tester, find.text(row));
+  } else {
+    await tester.tap(find.text(row));
+  }
+}
+
 /// Taps the first match of [finder], scrolling the page down to it first
 /// if it's below the fold (at large text most of the flow is).
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -121,11 +135,30 @@ Future<void> _pickTip(WidgetTester tester, String option) async {
 }
 
 void main() {
+  testWidgets('the + opens a sheet with three ways to add a bill', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.text('Scan receipt'), findsNothing);
+    await _tap(tester, find.byTooltip('Add a bill'));
+    expect(find.text('Add a bill'), findsOneWidget);
+    for (final row in [
+      'Scan receipt',
+      'Choose a photo',
+      'Type it in',
+      'Use the camera',
+      'From your gallery',
+      'Add the items yourself',
+    ]) {
+      expect(find.text(row), findsOneWidget);
+    }
+  });
+
   testWidgets('scan, name people, assign, and log my share', (tester) async {
     final repository = await _pump(tester);
     expect(find.text('Split a bill'), findsOneWidget);
 
-    await _tap(tester, find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt');
     expect(find.text("Who's splitting?"), findsOneWidget);
     expect(find.text('2 items read'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Anna');
@@ -190,7 +223,7 @@ void main() {
         }),
       ),
     );
-    await _tap(tester, find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt');
     await _tap(tester, find.text('Next: check the 2 items'));
     expect(
       find.bySemanticsLabel(
@@ -249,7 +282,7 @@ void main() {
         }),
       ),
     );
-    await _tap(tester, find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt');
     await _tap(tester, find.text('Next: check the 2 items'));
     expect(
       find.text(
@@ -280,7 +313,7 @@ void main() {
   ) async {
     final scanner = _SlowScanner();
     await _pump(tester, scanner: scanner);
-    await tester.tap(find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt', settle: false);
     // The waiting bar and the reading line never settle, so pump by time.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -313,7 +346,7 @@ void main() {
   testWidgets('type it in instead stops waiting for the scan', (tester) async {
     final scanner = _SlowScanner();
     await _pump(tester, scanner: scanner);
-    await tester.tap(find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt', settle: false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(
@@ -341,7 +374,7 @@ void main() {
         failure: "Scanning isn't set up yet. Type the items in instead.",
       ),
     );
-    await _tap(tester, find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt');
     expect(find.text("Couldn't read the receipt"), findsOneWidget);
     // Nothing to check, so the next step is typing.
     await _tap(tester, find.text('Next: add the items'));
@@ -366,7 +399,7 @@ void main() {
 
   testWidgets('evenly: the owner covers the odd cent', (tester) async {
     await _pump(tester);
-    await _tap(tester, find.text('Type it in'));
+    await _addBill(tester, 'Type it in');
     await _tap(tester, find.text('Next: add the items'));
     await _tap(tester, find.text('Split evenly'));
     expect(find.text('Enter the bill to see it.'), findsOneWidget);
@@ -422,7 +455,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    await _tap(tester, find.text('Scan receipt'));
+    await _addBill(tester, 'Scan receipt');
     for (var i = 0; i < 10; i++) {
       await _tap(tester, find.byTooltip('One more person'));
     }

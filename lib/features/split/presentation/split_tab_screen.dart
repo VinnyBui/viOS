@@ -13,6 +13,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
+import '../../../core/widgets/settings_sheet.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../finance/domain/money.dart';
 import '../../../core/widgets/module_title.dart';
@@ -97,12 +98,62 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
     context.push(Routes.splitPeople);
   }
 
+  void _addBill() {
+    showSettingsSheet<void>(
+      context,
+      title: 'Add a bill',
+      builder: (sheet) {
+        void pick(VoidCallback action) {
+          Navigator.of(sheet).pop();
+          action();
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _AddRow(
+                icon: Icons.photo_camera_outlined,
+                title: 'Scan receipt',
+                note: 'Use the camera',
+                onTap: () => pick(() => _photo(camera: true)),
+              ),
+              _AddRow(
+                icon: Icons.photo_outlined,
+                title: 'Choose a photo',
+                note: 'From your gallery',
+                onTap: () => pick(() => _photo(camera: false)),
+              ),
+              _AddRow(
+                icon: Icons.edit_outlined,
+                title: 'Type it in',
+                note: 'Add the items yourself',
+                last: true,
+                onTap: () => pick(_type),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
+        floatingActionButton: PressScale(
+          child: FloatingActionButton(
+            heroTag: null,
+            tooltip: 'Add a bill',
+            onPressed: _picking ? null : _addBill,
+            child: const Icon(Icons.add, size: 28),
+          ),
+        ),
         body: SafeArea(
           bottom: false,
           child: LayoutBuilder(
@@ -111,7 +162,7 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 88),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -141,45 +192,85 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
                           value: _settled,
                           child: _Groups(settled: _settled),
                         ),
-                        const Spacer(),
-                        const SizedBox(height: 16),
-                        PressScale(
-                          child: FilledButton.icon(
-                            onPressed: _picking
-                                ? null
-                                : () => _photo(camera: true),
-                            icon: const Icon(Icons.photo_camera_outlined),
-                            label: const Text('Scan receipt'),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          alignment: WrapAlignment.spaceEvenly,
-                          children: [
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                              ),
-                              onPressed: _picking
-                                  ? null
-                                  : () => _photo(camera: false),
-                              child: const Text('Choose a photo'),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                              ),
-                              onPressed: _picking ? null : _type,
-                              child: const Text('Type it in'),
-                            ),
-                          ],
-                        ),
                       ],
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One way to add a bill: icon tile, title and a one-line note.
+class _AddRow extends StatelessWidget {
+  const _AddRow({
+    required this.icon,
+    required this.title,
+    required this.note,
+    required this.onTap,
+    this.last = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String note;
+  final VoidCallback onTap;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            border: last
+                ? null
+                : const Border(bottom: BorderSide(color: NightColors.rule)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: NightColors.rule,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 22, color: AppColors.ink),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    Text(
+                      note,
+                      style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

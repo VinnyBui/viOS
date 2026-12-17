@@ -491,13 +491,16 @@ void main() {
     await _app(tester);
     await _tap(tester, find.byTooltip('Split'));
     await _shot(tester, 'split_tab', {
-      1: [
-        find.text('Scan receipt'),
-        find.text('Choose a photo'),
-        find.text('Type it in'),
-      ],
+      1: find.byTooltip('Add a bill'),
       2: find.text('Weekend trip'),
       3: find.text('New group'),
+    });
+
+    await _tap(tester, find.byTooltip('Add a bill'));
+    await _shot(tester, 'split_add_sheet', {
+      1: find.text('Scan receipt'),
+      2: find.text('Choose a photo'),
+      3: find.text('Type it in'),
     });
 
     await _tap(tester, find.text('Scan receipt'));
