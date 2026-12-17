@@ -161,6 +161,27 @@ void main() {
       expect(repo.homeModule, HomeModule.fitness);
     });
 
+    test(
+      'first run is pending until set, then goes out as user data',
+      () async {
+        Map<String, dynamic>? sent;
+        final repo = await signedIn((r) async {
+          sent = jsonDecode(r.body) as Map<String, dynamic>;
+          return ok(r);
+        });
+        expect(repo.firstRun, FirstRun.pending);
+        await repo.setFirstRun(FirstRun.budgetDone);
+        expect(sent!['data'], {'first_run': 'budgetDone'});
+        expect(repo.firstRun, FirstRun.budgetDone);
+      },
+    );
+
+    test('an unknown first_run value reads as pending', () {
+      expect(FirstRun.fromName('nonsense'), FirstRun.pending);
+      expect(FirstRun.fromName(null), FirstRun.pending);
+      expect(FirstRun.fromName('done'), FirstRun.done);
+    });
+
     Future<String> failure(Future<http.Response> Function() reply) async {
       final repo = await signedIn((_) => reply());
       try {

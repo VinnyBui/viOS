@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase/supabase_providers.dart';
+import '../../onboarding/data/onboarding_providers.dart';
 import '../domain/finance_repository.dart';
 import '../domain/wallet_import.dart';
 import '../domain/wallet_payment.dart';
@@ -331,6 +332,8 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   }
 
   Future<void> _sync({bool refresh = false}) async {
+    // The first-run tour shows sample data: nothing may import into it.
+    if (ref.read(tourActiveProvider)) return;
     if (_running) {
       _again = true;
       _againRefresh |= refresh;
@@ -393,5 +396,10 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    ref.listen(tourActiveProvider, (was, now) {
+      if (was == true && !now) _sync(refresh: true);
+    });
+    return widget.child;
+  }
 }

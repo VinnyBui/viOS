@@ -80,6 +80,20 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(c.read(homeModuleProvider), HomeModule.fitness);
   });
+
+  test('first run saves and rolls back on failure', () async {
+    final auth = FakeAuthRepository(signedIn: true)..first = FirstRun.pending;
+    final c = _container(auth);
+    expect(c.read(firstRunProvider), FirstRun.pending);
+    await c.read(firstRunProvider.notifier).save(FirstRun.budgetDone);
+    expect(c.read(firstRunProvider), FirstRun.budgetDone);
+    auth.saveFailWith = "Couldn't save. Try again.";
+    await expectLater(
+      c.read(firstRunProvider.notifier).save(FirstRun.done),
+      throwsA(isA<AuthFailure>()),
+    );
+    expect(c.read(firstRunProvider), FirstRun.budgetDone);
+  });
 }
 
 /// Holds every save until [gate] completes; the first one fails.

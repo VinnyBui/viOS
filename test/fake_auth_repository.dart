@@ -49,6 +49,18 @@ class FakeAuthRepository implements AuthRepository {
     home = module;
   }
 
+  /// Defaults to done so tests that aren't about first run skip the flow.
+  FirstRun first = FirstRun.done;
+
+  @override
+  FirstRun get firstRun => first;
+
+  @override
+  Future<void> setFirstRun(FirstRun step) async {
+    if (saveFailWith != null) throw AuthFailure(saveFailWith!);
+    first = step;
+  }
+
   @override
   Stream<bool> get signedInChanges => _changes.stream;
 

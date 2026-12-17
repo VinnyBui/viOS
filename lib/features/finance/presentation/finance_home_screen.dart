@@ -19,6 +19,7 @@ import '../domain/wallet_payment.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
+import '../../onboarding/data/onboarding_providers.dart' show TourTargets;
 import 'category_style.dart';
 import 'month_switcher.dart';
 import '../../../core/widgets/date_pill.dart';
@@ -207,7 +208,10 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         floatingActionButton: canAdd
-            ? _AddButton(onTap: () => _addEntry(entryCategory))
+            ? KeyedSubtree(
+                key: TourTargets.maybeOf(context)?.add,
+                child: _AddButton(onTap: () => _addEntry(entryCategory)),
+              )
             : null,
         // Content is clipped below the status bar so it never runs under
         // the clock.
@@ -598,6 +602,7 @@ class _MonthBody extends StatelessWidget {
     if (!month.hasBudget) return _NoBudgetBody(closed: closed);
 
     final theme = Theme.of(context);
+    final tour = TourTargets.maybeOf(context);
     final left = month.leftToSpendCents;
     final colors = CategoryColors(month.categories);
     final filter = this.filter;
@@ -631,6 +636,7 @@ class _MonthBody extends StatelessWidget {
           child: _Rise(
             delay: Duration.zero,
             child: Column(
+              key: tour?.leftToSpend,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
@@ -669,6 +675,7 @@ class _MonthBody extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         _SpendLine(
+          key: tour?.spendLine,
           byDay: month.expensesByDay(today),
           days: month.length,
           planCents: month.expenseBudgetCents,
@@ -799,6 +806,7 @@ class _MonthBody extends StatelessWidget {
                         key: ValueKey(t.id),
                         delay: _rowDelay(due.length + i),
                         child: _TransactionRow(
+                          key: i == 0 ? tour?.recent : null,
                           transaction: t,
                           category: month.category(t.categoryId),
                           income: month.isIncome(t),
@@ -1152,6 +1160,7 @@ class _Card extends StatelessWidget {
 
 class _TransactionRow extends StatelessWidget {
   const _TransactionRow({
+    super.key,
     required this.transaction,
     required this.category,
     required this.income,
@@ -1661,6 +1670,7 @@ class _ErrorBody extends StatelessWidget {
 /// Days still to come are left empty on the right.
 class _SpendLine extends StatefulWidget {
   const _SpendLine({
+    super.key,
     required this.byDay,
     required this.days,
     required this.planCents,

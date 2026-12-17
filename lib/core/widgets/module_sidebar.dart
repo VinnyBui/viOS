@@ -167,11 +167,32 @@ class _InsideDragRecognizer extends HorizontalDragGestureRecognizer {
       super.isPointerAllowed(event);
 }
 
+/// The sidebar drawn in place, for the first-run tour, which shows it
+/// without opening a route. [modulesKey] and [gearKey] mark what the tour
+/// points at.
+class ModuleSidebarPreview extends StatelessWidget {
+  const ModuleSidebarPreview({
+    super.key,
+    required this.module,
+    this.modulesKey,
+    this.gearKey,
+  });
+
+  final AppModule module;
+  final Key? modulesKey, gearKey;
+
+  @override
+  Widget build(BuildContext context) =>
+      _ModuleSidebar(module: module, modulesKey: modulesKey, gearKey: gearKey);
+}
+
 class _ModuleSidebar extends ConsumerWidget {
-  const _ModuleSidebar({required this.module});
+  const _ModuleSidebar({required this.module, this.modulesKey, this.gearKey});
 
   /// The module you're in.
   final AppModule module;
+
+  final Key? modulesKey, gearKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -238,14 +259,22 @@ class _ModuleSidebar extends ConsumerWidget {
                                     padding: EdgeInsets.fromLTRB(12, 20, 12, 8),
                                     child: SectionLabel('Modules'),
                                   ),
-                                  for (final m in AppModule.values) ...[
-                                    if (m.index > 0) const SizedBox(height: 4),
-                                    _ModuleRow(
-                                      module: m,
-                                      selected: m == module,
-                                      onTap: () => _open(context, ref, m),
-                                    ),
-                                  ],
+                                  Column(
+                                    key: modulesKey,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (final m in AppModule.values) ...[
+                                        if (m.index > 0)
+                                          const SizedBox(height: 4),
+                                        _ModuleRow(
+                                          module: m,
+                                          selected: m == module,
+                                          onTap: () => _open(context, ref, m),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                   const Padding(
                                     padding: EdgeInsets.fromLTRB(12, 24, 12, 8),
                                     child: SectionLabel('Coming soon'),
@@ -259,6 +288,7 @@ class _ModuleSidebar extends ConsumerWidget {
                                   Align(
                                     alignment: Alignment.centerLeft,
                                     child: _SettingsButton(
+                                      key: gearKey,
                                       onTap: () =>
                                           _openSettings(context, ref, module),
                                     ),
@@ -414,7 +444,7 @@ class _SoonRow extends StatelessWidget {
 
 /// The round gear at the bottom-left.
 class _SettingsButton extends StatelessWidget {
-  const _SettingsButton({required this.onTap});
+  const _SettingsButton({super.key, required this.onTap});
 
   final VoidCallback onTap;
 

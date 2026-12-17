@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/auth/domain/auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/finance/data/finance_providers.dart';
 import '../../features/finance/presentation/add_transaction_screen.dart';
 import '../../features/finance/domain/finance_month.dart';
 import '../../features/finance/presentation/budget_screen.dart';
@@ -21,6 +22,11 @@ import '../../features/fitness/presentation/match_screen.dart';
 import '../../features/fitness/presentation/progress_screen.dart';
 import '../../features/fitness/presentation/record_screen.dart';
 import '../../features/fitness/presentation/workout_screen.dart';
+import '../../features/onboarding/data/onboarding_providers.dart';
+import '../../features/onboarding/presentation/income_screen.dart';
+import '../../features/onboarding/presentation/split_choice_screen.dart';
+import '../../features/onboarding/presentation/starter_budget_screen.dart';
+import '../../features/onboarding/presentation/tour.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/split/presentation/group_bills_screen.dart';
 import '../../features/split/presentation/group_new_screen.dart';
@@ -38,6 +44,13 @@ import '../widgets/module_sidebar.dart' show AppModule;
 
 abstract final class Routes {
   static const login = '/login';
+
+  /// First run: income, the choice of split, the starter budget, the tour.
+  /// The tour also opens from Settings, on its own.
+  static const welcome = '/welcome';
+  static const welcomeSplit = '/welcome/split';
+  static const welcomeBudget = '/welcome/budget';
+  static const welcomeTour = '/welcome/tour';
 
   /// Finance's tabs: Home, Budget and Split.
   static const finance = '/finance';
@@ -84,16 +97,32 @@ abstract final class Routes {
 }
 
 /// Signed out → login. Signed in on login → [home], the module the user
-/// chose to open on. Otherwise stay.
+/// chose to open on. A new account ([FirstRun.pending]) is held on the
+/// first-run steps, and one that has its budget ([FirstRun.budgetDone]) on
+/// the tour; once [FirstRun.done] only the tour stays open (Settings
+/// replays it) and the other first-run steps lead home. Otherwise stay.
 String? authRedirect({
   required bool isSignedIn,
   required String location,
   String home = Routes.finance,
+  FirstRun firstRun = FirstRun.done,
 }) {
   final onLogin = location == Routes.login;
   if (!isSignedIn) return onLogin ? null : Routes.login;
-  if (onLogin) return home;
-  return null;
+  switch (firstRun) {
+    case FirstRun.pending:
+      const steps = [Routes.welcome, Routes.welcomeSplit, Routes.welcomeBudget];
+      return steps.contains(location) ? null : Routes.welcome;
+    case FirstRun.budgetDone:
+      return location == Routes.welcomeTour ? null : Routes.welcomeTour;
+    case FirstRun.done:
+      if (onLogin) return home;
+      final onWelcome =
+          location == Routes.welcome ||
+          location.startsWith('${Routes.welcome}/');
+      if (onWelcome && location != Routes.welcomeTour) return home;
+      return null;
+  }
 }
 
 /// The first route of a module.
@@ -106,6 +135,54 @@ final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
   final refresh = _StreamListenable(auth.signedInChanges);
   ref.onDispose(refresh.dispose);
+
+  // A new account is shown the first-run flow; one that already has data
+  // (set up before the flow existed) is quietly marked done instead. Until
+  // that's known a pending flag counts as done, so an existing user never
+  // sees a flash of the intro.
+  var check = _DataCheck.unknown;
+  FirstRun firstRun() {
+    final stored = ref.read(firstRunProvider);
+    final reached = ref.read(onboardingDraftProvider).reached;
+    final best = reached.index > stored.index ? reached : stored;
+    if (best != FirstRun.pending) return best;
+    return check == _DataCheck.fresh ? FirstRun.pending : FirstRun.done;
+  }
+
+  Future<void> settleFirstRun() async {
+    check = _DataCheck.unknown;
+    if (!auth.isSignedIn) return;
+    if (ref.read(firstRunProvider) != FirstRun.pending) return;
+    try {
+      final first = await ref.read(financeRepositoryProvider).firstDataMonth();
+      check = first == null ? _DataCheck.fresh : _DataCheck.existing;
+      if (first != null) {
+        try {
+          await ref.read(firstRunProvider.notifier).save(FirstRun.done);
+        } on AuthFailure {
+          // Retried on the next launch.
+        }
+      }
+    } on Object {
+      // Offline or failed: leave the user where they are rather than
+      // holding them in a flow that can't save.
+      return;
+    }
+    refresh.poke();
+  }
+
+  final signedInSub = auth.signedInChanges.listen((_) {
+    // What a signed-out user typed must not follow the next one in.
+    if (!auth.isSignedIn) ref.read(onboardingDraftProvider.notifier).reset();
+    settleFirstRun();
+  });
+  ref.onDispose(signedInSub.cancel);
+  ref.listen(firstRunProvider, (_, _) => refresh.poke());
+  ref.listen(
+    onboardingDraftProvider.select((d) => d.reached),
+    (_, _) => refresh.poke(),
+  );
+  unawaited(settleFirstRun());
 
   // Screens that hold data are night; fitness's are night with its red for
   // the live field. Login is plain black.
@@ -137,8 +214,43 @@ final routerProvider = Provider<GoRouter>((ref) {
       isSignedIn: auth.isSignedIn,
       location: state.matchedLocation,
       home: homeRoute(auth.homeModule),
+      firstRun: firstRun(),
     ),
     routes: [
+      GoRoute(
+        path: Routes.welcome,
+        pageBuilder: (context, state) => _fadePage(
+          state,
+          Theme(data: night, child: const IncomeScreen()),
+          Motion.medium,
+        ),
+        routes: [
+          GoRoute(
+            path: 'split',
+            pageBuilder: (context, state) => _fadePage(
+              state,
+              Theme(data: night, child: const SplitChoiceScreen()),
+              Motion.medium,
+            ),
+          ),
+          GoRoute(
+            path: 'budget',
+            pageBuilder: (context, state) => _fadePage(
+              state,
+              Theme(data: night, child: const StarterBudgetScreen()),
+              Motion.medium,
+            ),
+          ),
+          GoRoute(
+            path: 'tour',
+            pageBuilder: (context, state) => _fadePage(
+              state,
+              Theme(data: night, child: const TourScreen()),
+              Motion.medium,
+            ),
+          ),
+        ],
+      ),
       GoRoute(
         path: Routes.login,
         // Signing out should feel quicker than signing in.
@@ -437,12 +549,17 @@ CustomTransitionPage<void> _sheetPage(GoRouterState state, Widget child) {
   );
 }
 
+enum _DataCheck { unknown, fresh, existing }
+
 class _StreamListenable extends ChangeNotifier {
   _StreamListenable(Stream<Object?> stream) {
     _sub = stream.listen((_) => notifyListeners());
   }
 
   late final StreamSubscription<Object?> _sub;
+
+  /// Asks the router to run its redirect again.
+  void poke() => notifyListeners();
 
   @override
   void dispose() {

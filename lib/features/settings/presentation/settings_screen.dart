@@ -205,7 +205,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                 ),
-                _Section('Account', children: [_SignOutRow(onTap: _signOut)]),
+                _Section(
+                  'Account',
+                  children: [
+                    _LinkRow(
+                      icon: Icons.replay,
+                      label: 'Replay intro',
+                      onTap: () => context.push(Routes.welcomeTour),
+                    ),
+                    _SignOutRow(onTap: _signOut),
+                  ],
+                ),
               ],
             ),
           ),
