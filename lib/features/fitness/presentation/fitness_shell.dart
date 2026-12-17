@@ -42,16 +42,11 @@ class FitnessShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final recording = ref.watch(workoutProvider) != null;
     return PopScope(
-      // Back on Progress goes to Activities. There it opens the sidebar, so an
-      // edge swipe never leaves the app by accident.
-      canPop: false,
+      // Progress goes to Activities before it leaves the app. The sidebar
+      // opens from a swipe inside the screen, not from system back.
+      canPop: shell.currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (shell.currentIndex == 0) {
-          openModuleSidebar(context, AppModule.fitness);
-        } else {
-          shell.goBranch(0);
-        }
+        if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
         body: ModuleSidebarSwipe(module: AppModule.fitness, child: shell),

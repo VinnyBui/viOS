@@ -24,16 +24,11 @@ class FinanceShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // Back on Budget or Split goes Home. On Home it opens the sidebar, so an
-      // edge swipe never leaves the app by accident.
-      canPop: false,
+      // Budget or Split goes Home before it leaves the app. The sidebar
+      // opens from a swipe inside the screen, not from system back.
+      canPop: shell.currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (shell.currentIndex == 0) {
-          openModuleSidebar(context, AppModule.finance);
-        } else {
-          shell.goBranch(0);
-        }
+        if (!didPop) shell.goBranch(0);
       },
       child: Scaffold(
         body: ModuleSidebarSwipe(module: AppModule.finance, child: shell),

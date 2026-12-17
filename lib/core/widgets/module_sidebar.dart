@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,7 +105,8 @@ class _SidebarRoute extends RawDialogRoute<void> {
   Duration get reverseTransitionDuration => Motion.fast;
 }
 
-/// Opens the sidebar on a swipe in from the left edge of [child].
+/// Opens the sidebar on a rightward swipe that starts inside [child], clear of
+/// Android's system back-gesture zones so the back arrow never shows.
 class ModuleSidebarSwipe extends StatefulWidget {
   const ModuleSidebarSwipe({
     super.key,
@@ -120,37 +122,49 @@ class ModuleSidebarSwipe extends StatefulWidget {
 }
 
 class _ModuleSidebarSwipeState extends State<ModuleSidebarSwipe> {
+  static const _margin = 16.0;
   double _dragged = 0;
 
   @override
   Widget build(BuildContext context) {
-    // Android's back gesture owns the very edge, so the strip reaches past it.
-    final width = MediaQuery.systemGestureInsetsOf(context).left + 24;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: width,
-          child: GestureDetector(
-            // Taps and vertical scrolls still reach the screen underneath.
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            onHorizontalDragStart: (_) => _dragged = 0,
-            onHorizontalDragUpdate: (d) => _dragged += d.delta.dx,
-            onHorizontalDragEnd: (d) {
-              if (_dragged > 48 || (d.primaryVelocity ?? 0) > 300) {
-                openModuleSidebar(context, widget.module);
-              }
-            },
-          ),
-        ),
-      ],
+    final insets = MediaQuery.systemGestureInsetsOf(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return RawGestureDetector(
+      // Taps and vertical scrolls still reach the screen underneath, and inner
+      // horizontal gestures (charts, swipe rows) win the arena first.
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      gestures: {
+        _InsideDragRecognizer:
+            GestureRecognizerFactoryWithHandlers<_InsideDragRecognizer>(
+              () => _InsideDragRecognizer(),
+              (r) => r
+                ..minX = insets.left + _margin
+                ..maxX = width - insets.right - _margin
+                ..onStart = ((_) => _dragged = 0)
+                ..onUpdate = ((d) => _dragged += d.delta.dx)
+                ..onEnd = (d) {
+                  if (_dragged > 48 || (d.primaryVelocity ?? 0) > 300) {
+                    openModuleSidebar(context, widget.module);
+                  }
+                },
+            ),
+      },
+      child: widget.child,
     );
   }
+}
+
+/// A horizontal drag that only starts between [minX] and [maxX].
+class _InsideDragRecognizer extends HorizontalDragGestureRecognizer {
+  double minX = 0;
+  double maxX = double.infinity;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      event.position.dx >= minX &&
+      event.position.dx <= maxX &&
+      super.isPointerAllowed(event);
 }
 
 class _ModuleSidebar extends ConsumerWidget {
@@ -165,17 +179,14 @@ class _ModuleSidebar extends ConsumerWidget {
     final width = _panelWidth(context);
     const hairline = Divider(height: 1, thickness: 1, color: NightColors.rule);
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Semantics(
-        scopesRoute: true,
-        namesRoute: true,
-        explicitChildNodes: true,
-        label: 'Menu',
-        child: GestureDetector(
-          onHorizontalDragEnd: (d) {
-            if ((d.primaryVelocity ?? 0) < -300) Navigator.of(context).pop();
-          },
+    return _SwipeToClose(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: 'Menu',
           child: SizedBox(
             width: width,
             height: double.infinity,
@@ -434,6 +445,37 @@ class _SettingsButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Closes the sidebar on a swipe left anywhere: over the panel or the scrim.
+/// Translucent, so a tap on the scrim still reaches the barrier.
+class _SwipeToClose extends StatefulWidget {
+  const _SwipeToClose({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SwipeToClose> createState() => _SwipeToCloseState();
+}
+
+class _SwipeToCloseState extends State<_SwipeToClose> {
+  double _dragged = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      onHorizontalDragStart: (_) => _dragged = 0,
+      onHorizontalDragUpdate: (d) => _dragged += d.delta.dx,
+      onHorizontalDragEnd: (d) {
+        if (_dragged < -48 || (d.primaryVelocity ?? 0) < -300) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: widget.child,
     );
   }
 }
