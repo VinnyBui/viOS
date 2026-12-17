@@ -18,6 +18,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 ## Operating Context
 - Sideloaded release APK, shared directly with family; not on the Play Store.
 - Email + password sign-in via Supabase Auth; sign-ups disabled. The owner creates each account in the Supabase dashboard.
+- Settings holds each user's profile (nickname), which module opens first, the wallet payments switch, the app version and a link to the latest release. Nickname and first module belong to the account, so they follow the user to a new phone.
 - Two usage modes of equal weight: quick logging on the go, and sit-down review.
 
 ## Capabilities and Constraints

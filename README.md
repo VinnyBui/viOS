@@ -8,6 +8,7 @@ I built it for myself. A few family members use it too. Each person has their ow
 
 - **Finance**: Set a monthly budget by category, log spending in a few seconds, and see what's left and what's due. It can also split a bill with friends: scan a receipt or type it in, assign items to people, see who pays whom, and save the bill to a group. And it can add your tap-to-pay purchases for you from Google Wallet and Samsung Wallet (turn it on under the gear icon, then Wallet payments).
 - **Fitness**: Named workouts, record your sets, and see your progress over time.
+- **Settings**: Under the gear icon. Set a nickname, pick which module opens first, see the app version and check for updates.
 
 ## Install on your phone
 
