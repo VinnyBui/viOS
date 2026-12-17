@@ -32,49 +32,73 @@ class FinanceShell extends StatelessWidget {
       },
       child: Scaffold(
         body: ModuleSidebarSwipe(module: AppModule.finance, child: shell),
-        bottomNavigationBar: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            iconTheme: WidgetStateProperty.resolveWith(
-              (s) => IconThemeData(
-                size: 28,
-                color: s.contains(WidgetState.selected)
-                    ? NightColors.azure
-                    : AppColors.inkMuted,
-              ),
-            ),
+        bottomNavigationBar: FinanceNavBar(
+          selectedIndex: shell.currentIndex,
+          onSelected: _go,
+        ),
+      ),
+    );
+  }
+}
+
+/// Finance's bottom bar. The first-run tour draws it too, with [budgetKey]
+/// on the Budget tab and no taps.
+class FinanceNavBar extends StatelessWidget {
+  const FinanceNavBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+    this.budgetKey,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final Key? budgetKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            size: 28,
+            color: s.contains(WidgetState.selected)
+                ? NightColors.azure
+                : AppColors.inkMuted,
           ),
-          child: CompactNav(
-            child: NavigationBar(
-              height: 64,
-              backgroundColor: NightColors.ground,
-              selectedIndex: shell.currentIndex,
-              onDestinationSelected: _go,
-              indicatorColor: CompactNav.indicatorColor,
-              indicatorShape: CompactNav.indicatorShape,
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Home',
-                  tooltip: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.pie_chart_outline_rounded),
-                  selectedIcon: Icon(Icons.pie_chart_rounded),
-                  label: 'Budget',
-                  tooltip: 'Budget',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long),
-                  label: 'Split',
-                  tooltip: 'Split',
-                ),
-              ],
+        ),
+      ),
+      child: CompactNav(
+        child: NavigationBar(
+          height: 64,
+          backgroundColor: NightColors.ground,
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onSelected,
+          indicatorColor: CompactNav.indicatorColor,
+          indicatorShape: CompactNav.indicatorShape,
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+              tooltip: 'Home',
             ),
-          ),
+            NavigationDestination(
+              key: budgetKey,
+              icon: const Icon(Icons.pie_chart_outline_rounded),
+              selectedIcon: const Icon(Icons.pie_chart_rounded),
+              label: 'Budget',
+              tooltip: 'Budget',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: 'Split',
+              tooltip: 'Split',
+            ),
+          ],
         ),
       ),
     );

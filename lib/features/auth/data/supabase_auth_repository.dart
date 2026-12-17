@@ -79,6 +79,34 @@ class HomeModuleNotifier extends Notifier<HomeModule> {
   }
 }
 
+/// How far the first-run flow got. [save] shows the new step at once and
+/// puts the old one back if the save fails.
+final firstRunProvider = NotifierProvider<FirstRunNotifier, FirstRun>(
+  FirstRunNotifier.new,
+);
+
+class FirstRunNotifier extends Notifier<FirstRun> {
+  @override
+  FirstRun build() {
+    final auth = ref.watch(authRepositoryProvider);
+    final sub = _onSignInOrOut(auth, () => state = auth.firstRun);
+    ref.onDispose(sub.cancel);
+    return auth.firstRun;
+  }
+
+  /// Throws [AuthFailure] with a user-facing message on failure.
+  Future<void> save(FirstRun step) async {
+    final previous = state;
+    state = step;
+    try {
+      await ref.read(authRepositoryProvider).setFirstRun(step);
+    } on AuthFailure {
+      if (state == step) state = previous;
+      rethrow;
+    }
+  }
+}
+
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(
     this._auth, {
@@ -125,6 +153,16 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> setHomeModule(HomeModule module) =>
       _updateMetadata({_homeModuleKey: module.name});
+
+  static const _firstRunKey = 'first_run';
+
+  @override
+  FirstRun get firstRun =>
+      FirstRun.fromName(_auth.currentUser?.userMetadata?[_firstRunKey]);
+
+  @override
+  Future<void> setFirstRun(FirstRun step) =>
+      _updateMetadata({_firstRunKey: step.name});
 
   Future<void> _updateMetadata(Map<String, Object?> data) async {
     try {

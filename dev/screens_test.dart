@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/app.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
+import 'package:vi_os/features/auth/domain/auth_repository.dart';
 import 'package:vi_os/features/settings/data/app_info.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
@@ -243,6 +244,9 @@ Future<void> _app(
   FitnessLog? log,
   FinanceMonth? month,
   bool walletOn = false,
+
+  /// A brand-new account: nothing saved, and the first-run flow still ahead.
+  bool fresh = false,
 }) => _pump(tester, [
   walletAccessChannelProvider.overrideWithValue(_WalletAccess(walletOn)),
   walletStatusStoreProvider.overrideWithValue(
@@ -255,13 +259,21 @@ Future<void> _app(
     ),
   ),
   authRepositoryProvider.overrideWithValue(
-    FakeAuthRepository(signedIn: signedIn)..nickname = 'Anna',
+    FakeAuthRepository(signedIn: signedIn)
+      ..nickname = 'Anna'
+      ..first = fresh ? FirstRun.pending : FirstRun.done,
   ),
   appVersionProvider.overrideWith((ref) async => '1.0.0 (build 142)'),
   financeRepositoryProvider.overrideWithValue(
     FixtureFinanceRepository(
-      month ?? demoMonth,
-      firstMonth: DateTime(2026, 7),
+      fresh
+          ? FinanceMonth(
+              month: DateTime(2026, 10),
+              categories: const [],
+              transactions: const [],
+            )
+          : month ?? demoMonth,
+      firstMonth: fresh ? null : DateTime(2026, 7),
       others: {DateTime(2026, 9): _september},
     ),
   ),
@@ -451,6 +463,75 @@ void main() {
     await _shot(tester, 'category_sheet');
   });
 
+  testWidgets('first run', (tester) async {
+    await _app(tester, fresh: true);
+    await _shot(tester, 'first_run_income_empty', {
+      1: find.byType(TextField),
+      2: find.text('Skip for now'),
+    });
+    await tester.enterText(find.byType(TextField), '4200');
+    await tester.pump(const Duration(milliseconds: 400));
+    await _shot(tester, 'first_run_income', {
+      1: find.text('Next'),
+      2: find.text('Skip for now'),
+    });
+
+    await _tap(tester, find.text('Next'));
+    await _shot(tester, 'first_run_split_choice', {
+      1: find.text('70 / 20 / 10'),
+      2: find.text('Use this split'),
+      3: find.text("I'll set my own"),
+    });
+    await _tap(tester, find.text('Use this split'));
+    await _shot(tester, 'first_run_starter_budget', {
+      1: find.byTooltip('More Bills'),
+      2: find.text('Use this budget'),
+      3: find.text('Skip'),
+      4: find.byTooltip('More Savings'),
+    });
+
+    await _tap(tester, find.byTooltip('More Savings'));
+    await _shot(tester, 'first_run_starter_budget_over', {
+      1: find.byTooltip('Less Savings'),
+    });
+    await _tap(tester, find.byTooltip('Less Savings'));
+    await _tap(tester, find.text('Use this budget'));
+
+    for (var stop = 1; stop <= 6; stop++) {
+      // Home settles and the spotlight arrives before the shot.
+      await tester.pump(Motion.settle + Motion.medium);
+      await _shot(tester, 'first_run_tour_$stop', {
+        1: find.text(stop == 6 ? 'Done' : 'Next'),
+        2: find.text('End tour'),
+        if (stop > 1) 3: find.text('Back'),
+      });
+      if (stop < 6) await _tap(tester, find.text('Next'));
+    }
+  });
+
+  testWidgets('first run own budget', (tester) async {
+    await _app(tester, fresh: true);
+    await tester.enterText(find.byType(TextField), '4200');
+    await tester.pump(const Duration(milliseconds: 400));
+    await _tap(tester, find.text('Next'));
+    await _tap(tester, find.text("I'll set my own"));
+    for (var stop = 1; stop <= 6; stop++) {
+      await tester.pump(Motion.settle + Motion.medium);
+      if (stop < 6) {
+        await _tap(tester, find.text('Next'));
+      } else {
+        await _tap(tester, find.text('Done'));
+      }
+    }
+    await _shot(tester, 'first_run_own_home', {
+      1: find.byTooltip('Budget'),
+    });
+    await _tap(tester, find.byTooltip('Budget'));
+    await _shot(tester, 'first_run_own_budget', {
+      1: find.text('Income'),
+    });
+  });
+
   testWidgets('wallet payments', (tester) async {
     await _app(tester, month: walletMonth);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
@@ -464,6 +545,7 @@ void main() {
       2: find.text('Open on'),
       3: find.text('How it works'),
       4: find.text('Check for updates'),
+      5: find.text('Replay intro'),
     });
 
     await _tap(tester, find.text('Open on'));

@@ -21,6 +21,13 @@ abstract interface class AuthRepository {
   /// Throws [AuthFailure] with a user-facing message on failure.
   Future<void> setHomeModule(HomeModule module);
 
+  /// How far the first-run flow got. [FirstRun.pending] when unset.
+  FirstRun get firstRun;
+
+  /// Saves how far the first-run flow got, on the account.
+  /// Throws [AuthFailure] with a user-facing message on failure.
+  Future<void> setFirstRun(FirstRun step);
+
   /// Emits whenever the signed-in state may have changed.
   Stream<bool> get signedInChanges;
 
@@ -37,6 +44,17 @@ enum HomeModule {
 
   static HomeModule fromName(Object? name) =>
       values.firstWhere((m) => m.name == name, orElse: () => finance);
+}
+
+/// How far a new account got through the first-run flow. Stored per account
+/// as its [name]; absent means [pending].
+enum FirstRun {
+  pending,
+  budgetDone,
+  done;
+
+  static FirstRun fromName(Object? name) =>
+      values.firstWhere((s) => s.name == name, orElse: () => pending);
 }
 
 /// What a failed save of an account setting says, wherever it shows.
