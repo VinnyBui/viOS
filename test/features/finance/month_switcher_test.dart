@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
+import 'package:vi_os/core/widgets/skeleton.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/finance_repository.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
@@ -25,6 +29,7 @@ Future<ProviderContainer> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   FinanceMonth? september,
+  FinanceRepository? repository,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -33,11 +38,12 @@ Future<ProviderContainer> _pump(
   final container = ProviderContainer(
     overrides: [
       financeRepositoryProvider.overrideWithValue(
-        FixtureFinanceRepository(
-          demoMonth,
-          firstMonth: DateTime(2025, 11),
-          others: {DateTime(2026, 9): september ?? _september},
-        ),
+        repository ??
+            FixtureFinanceRepository(
+              demoMonth,
+              firstMonth: DateTime(2025, 11),
+              others: {DateTime(2026, 9): september ?? _september},
+            ),
       ),
       todayProvider.overrideWithValue(fixtureToday),
     ],
@@ -62,6 +68,19 @@ Future<ProviderContainer> _pump(
   );
   await tester.pumpAndSettle();
   return container;
+}
+
+/// Holds the first-month lookup until [release] is called.
+class _SlowFirstMonth extends FixtureFinanceRepository {
+  _SlowFirstMonth() : super(demoMonth, firstMonth: DateTime(2025, 11));
+
+  final gate = Completer<void>();
+
+  @override
+  Future<DateTime?> firstDataMonth() async {
+    await gate.future;
+    return super.firstDataMonth();
+  }
 }
 
 Color? _pillColor(WidgetTester tester) {
@@ -230,4 +249,42 @@ void main() {
     expect(container.read(viewedMonthProvider), DateTime(2026, 10));
     expect(find.byType(FinanceHomeScreen), findsOneWidget);
   });
+
+  testWidgets(
+    'the sheet shows a skeleton, then the whole list, never one row',
+    (tester) async {
+      final repo = _SlowFirstMonth();
+      await _pump(tester, const FinanceHomeScreen(), repository: repo);
+
+      await tester.tap(find.byType(MonthPill));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Choose a month'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Skeleton),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Loading months'), findsOneWidget);
+      expect(find.text('October 2026'), findsNothing);
+
+      repo.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Skeleton),
+        ),
+        findsNothing,
+      );
+      expect(find.text('October 2026'), findsOneWidget);
+      expect(find.text('September 2026'), findsOneWidget);
+      expect(find.text('August 2026'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

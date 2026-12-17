@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/motion.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 import '../../../core/widgets/press_scale.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../data/fitness_providers.dart';
 import '../domain/active_workout.dart';
 import '../domain/fitness.dart';
@@ -27,6 +29,9 @@ class ActivitiesScreen extends ConsumerWidget {
     final stuck = ref.watch(stuckUploadsProvider);
     final now = ref.watch(fitnessClockProvider)();
     final catalog = ref.watch(exerciseCatalogProvider).value;
+    // A retry after an error counts as loading again, so the skeleton
+    // replaces the error card until it resolves.
+    final loading = log == null && data is! AsyncError;
 
     return Scaffold(
       body: SafeArea(
@@ -51,9 +56,18 @@ class ActivitiesScreen extends ConsumerWidget {
                   onDiscard: () => _confirmDiscard(context, ref, active),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-              child: _ThisWeek(log: log, now: now),
+            _fade(
+              loading
+                  ? _ActivitiesSkeleton(
+                      key: const ValueKey('skeleton'),
+                      onRetry: () =>
+                          ref.read(fitnessLogProvider.notifier).retry(),
+                    )
+                  : Padding(
+                      key: const ValueKey('week'),
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                      child: _ThisWeek(log: log, now: now),
+                    ),
             ),
             if (pending > 0)
               Padding(
@@ -112,6 +126,7 @@ class ActivitiesScreen extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 8),
+            // Direct children, so a long log is still built lazily.
             if (log != null)
               for (final day in groupByDay(log.sessions))
                 _DaySection(
@@ -125,6 +140,20 @@ class ActivitiesScreen extends ConsumerWidget {
       ),
     );
   }
+
+  /// Fades between the loading blocks and the real thing; no movement, so
+  /// reduced motion needs nothing more.
+  Widget _fade(Widget child) => AnimatedSwitcher(
+    duration: Motion.fast,
+    // The skeleton clears faster than the content fades in.
+    reverseDuration: Motion.exit,
+    switchInCurve: Motion.easeOut,
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.topCenter,
+      children: [...previous, ?current],
+    ),
+    child: child,
+  );
 
   Future<void> _confirmDiscard(
     BuildContext context,
@@ -532,6 +561,120 @@ class _WorkoutRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// This week and a few days of workouts while the log loads, sized like
+/// [_ThisWeek] and [_DaySection] so nothing moves when they arrive.
+class _ActivitiesSkeleton extends StatelessWidget {
+  const _ActivitiesSkeleton({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  /// Name and detail widths of each row, varied so they read as text.
+  static const _days = [
+    [(96.0, 120.0), (72.0, 104.0), (112.0, 112.0)],
+    [(84.0, 128.0), (104.0, 96.0)],
+  ];
+  static const _labels = [72.0, 96.0];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Skeleton(
+      label: 'Loading workouts',
+      onRetry: onRetry,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Flexible: at big text the bars shrink instead of
+                    // running off the row.
+                    Flexible(
+                      child: SkeletonText(style: text.labelMedium, width: 72),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: SkeletonText(
+                        style: text.bodySmall,
+                        width: 88,
+                        alignment: AlignmentDirectional.centerEnd,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    for (var i = 0; i < 7; i++)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            const SkeletonBox(
+                              width: 36,
+                              height: 36,
+                              radius: 18,
+                            ),
+                            const SizedBox(height: 8),
+                            SkeletonText(
+                              style: text.labelMedium,
+                              width: 24,
+                              alignment: Alignment.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final (d, rows) in _days.indexed) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+              child: SkeletonText(style: text.labelMedium, width: _labels[d]),
+            ),
+            for (final (i, (name, detail)) in rows.indexed)
+              Container(
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  border: i == 0
+                      ? null
+                      : const Border(top: BorderSide(color: NightColors.rule)),
+                ),
+                child: Row(
+                  children: [
+                    const SkeletonBox(width: 40, height: 40, radius: 12),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SkeletonText(style: text.bodyLarge, width: name),
+                          const SizedBox(height: 2),
+                          SkeletonText(style: text.bodySmall, width: detail),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }

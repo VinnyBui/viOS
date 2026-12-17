@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/press_scale.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_repository.dart';
 
@@ -386,16 +387,20 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
     final current = ref.watch(thisMonthProvider);
     final data = ref.watch(firstDataMonthProvider);
 
-    // The months down to the viewed one are known before the first one is.
+    // Until the first month is known the list would be one row long, then
+    // grow, so a skeleton holds its place and the list is built once.
+    final loading = data.isLoading && !data.hasValue;
     var first = viewed;
     if (data.value case final month? when month.isBefore(first)) first = month;
     final count = math.max(0, _monthsBetween(first, current)) + 1;
     final extent = math.max(_row, MediaQuery.textScalerOf(context).scale(_row));
     final index = _monthsBetween(viewed, current);
     // Opens with the month being viewed in sight.
-    final scroll = _scroll ??= ScrollController(
-      initialScrollOffset: math.max(0, index - _shown + 1) * extent,
-    );
+    final scroll = loading
+        ? null
+        : _scroll ??= ScrollController(
+            initialScrollOffset: math.max(0, index - _shown + 1) * extent,
+          );
 
     return SafeArea(
       child: Padding(
@@ -420,28 +425,39 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
               child: SizedBox(
                 // Holds three rows while loading, so the sheet doesn't grow
                 // under the thumb.
-                height:
-                    (data.isLoading ? _shown : math.min(count, _shown)) *
-                    extent,
-                child: Scrollbar(
-                  controller: scroll,
-                  thumbVisibility: count > _shown,
-                  child: ListView.builder(
-                    controller: scroll,
-                    // Keeps the filled row clear of the scrollbar.
-                    padding: const EdgeInsets.only(right: 12),
-                    itemExtent: extent,
-                    itemCount: count,
-                    itemBuilder: (context, i) {
-                      final month = DateTime(current.year, current.month - i);
-                      return _MonthRow(
-                        month: month,
-                        current: i == 0,
-                        selected: month == (_picked ?? viewed),
-                        onTap: () => _choose(month),
-                      );
-                    },
-                  ),
+                height: (loading ? _shown : math.min(count, _shown)) * extent,
+                child: AnimatedSwitcher(
+                  duration: Motion.fast,
+                  child: scroll == null
+                      ? _MonthsSkeleton(
+                          key: const ValueKey('loading'),
+                          extent: extent,
+                          onRetry: () => ref.invalidate(firstDataMonthProvider),
+                        )
+                      : Scrollbar(
+                          key: const ValueKey('list'),
+                          controller: scroll,
+                          thumbVisibility: count > _shown,
+                          child: ListView.builder(
+                            controller: scroll,
+                            // Keeps the filled row clear of the scrollbar.
+                            padding: const EdgeInsets.only(right: 12),
+                            itemExtent: extent,
+                            itemCount: count,
+                            itemBuilder: (context, i) {
+                              final month = DateTime(
+                                current.year,
+                                current.month - i,
+                              );
+                              return _MonthRow(
+                                month: month,
+                                current: i == 0,
+                                selected: month == (_picked ?? viewed),
+                                onTap: () => _choose(month),
+                              );
+                            },
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -465,6 +481,53 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Three [_MonthRow]s' worth of placeholder, so the sheet keeps its height.
+class _MonthsSkeleton extends StatelessWidget {
+  const _MonthsSkeleton({
+    super.key,
+    required this.extent,
+    required this.onRetry,
+  });
+
+  final double extent;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    // The sheet is night-card, so the bars sit a step lighter.
+    const bar = NightColors.rule;
+    return Skeleton(
+      label: 'Loading months',
+      onRetry: onRetry,
+      child: Column(
+        children: [
+          for (var i = 0; i < 3; i++)
+            SizedBox(
+              height: extent,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonText(style: text.bodyLarge, width: 120, color: bar),
+                    if (i == 0)
+                      SkeletonText(
+                        style: text.bodySmall,
+                        width: 64,
+                        color: bar,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
