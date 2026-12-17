@@ -145,10 +145,9 @@ void main() {
     expect(find.text(r'$785.26'), findsOneWidget);
     // Bills and Expenses both round to 39%.
     expect(find.text('39% of income'), findsNWidgets(2));
-    expect(find.text('Save budget'), findsOneWidget);
-    // Nothing to save yet.
-    final save = tester.widget<FilledButton>(find.byType(FilledButton));
-    expect(save.onPressed, isNull);
+    // Nothing to save yet, so no save button.
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.textContaining('Save'), findsNothing);
   });
 
   testWidgets('change an amount in a group, then save it', (tester) async {
@@ -187,7 +186,8 @@ void main() {
     expect(edit.budgetChanged, isTrue);
     // Budget is a tab, so it stays, says so and has nothing left to save.
     expect(find.text('Budget saved.'), findsOneWidget);
-    expect(find.text('Save budget'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.text('Save 1 change'), findsNothing);
   });
 
   testWidgets('add a category to a group', (tester) async {
@@ -392,7 +392,7 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.text('Dec 2026'), findsOneWidget);
-    expect(find.text('Save budget'), findsOneWidget);
+    expect(find.text('Save 1 change'), findsNothing);
   });
 
   testWidgets('a save that fails says so and keeps the edits', (tester) async {
