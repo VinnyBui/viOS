@@ -13,6 +13,7 @@ import '../../finance/data/finance_providers.dart';
 import '../../finance/data/wallet_sync.dart';
 import '../../finance/domain/wallet_import.dart';
 import '../../finance/domain/wallet_status.dart';
+import '../../finance/presentation/every_month_row.dart';
 import '../../finance/presentation/month_switcher.dart';
 import '../data/app_info.dart';
 import 'how_it_works_sheet.dart';
@@ -20,8 +21,8 @@ import 'nickname_sheet.dart';
 
 /// App-level settings, reachable from every module. It takes the theme of the
 /// module it was opened from (the router decides). Grouped cards: the
-/// profile, which module opens first, Finance's wallet payments, About and
-/// sign out.
+/// profile, which module opens first, Finance's wallet payments and
+/// repeating entries, About and sign out.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -113,6 +114,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ref.watch(walletStatusProvider).value ?? const WalletStatus();
     final version = ref.watch(appVersionProvider).value;
     final unavailable = access == WalletAccessState.unavailable;
+    // Null until loaded, and if it can't be: the row still opens the list.
+    final repeats = ref
+        .watch(financeMonthProvider(ref.watch(thisMonthProvider)))
+        .value
+        ?.repeating
+        .length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -145,10 +152,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 _ProfileCard(onTap: () => showNicknameSheet(context)),
                 const _Section('App', children: [_OpenOn()]),
-                if (access != null) ...[
-                  _Section(
-                    'Finance',
-                    children: [
+                _Section(
+                  'Finance',
+                  children: [
+                    if (access != null) ...[
                       _WalletRow(
                         access: access,
                         onTap: unavailable ? null : () => _walletTap(access),
@@ -159,7 +166,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => _howItWorks(access),
                       ),
                     ],
-                  ),
+                    _LinkRow(
+                      icon: Icons.repeat,
+                      label: 'Repeating entries',
+                      value: switch (repeats) {
+                        null => null,
+                        0 => 'None',
+                        final n => '$n',
+                      },
+                      onTap: () => context.push(Routes.repeating),
+                    ),
+                  ],
+                ),
+                if (access != null) ...[
                   if (access == WalletAccessState.on)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
@@ -652,12 +671,16 @@ class _LinkRow extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.trailing = Icons.chevron_right,
+    this.value,
   });
 
   final String label;
   final IconData? icon;
   final IconData trailing;
   final VoidCallback onTap;
+
+  /// What's behind the row, quieter, before the chevron.
+  final String? value;
 
   @override
   Widget build(BuildContext context) {
@@ -666,7 +689,7 @@ class _LinkRow extends StatelessWidget {
     return Semantics(
       button: true,
       excludeSemantics: true,
-      label: label,
+      label: value == null ? label : '$label, $value',
       onTap: onTap,
       child: _Tap(
         onTap: onTap,
@@ -674,7 +697,7 @@ class _LinkRow extends StatelessWidget {
           constraints: BoxConstraints(minHeight: plain ? 56 : 52),
           padding: EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: plain ? 12 : 0,
+            vertical: plain ? 12 : 8,
           ),
           child: Row(
             children: [
@@ -683,13 +706,30 @@ class _LinkRow extends StatelessWidget {
                 const SizedBox(width: 12),
               ],
               Expanded(
-                child: Text(
-                  label,
-                  style: plain
-                      ? theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        )
-                      : theme.textTheme.labelLarge,
+                // At large text the value drops under the label rather than
+                // breaking its words.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    Text(
+                      label,
+                      style: plain
+                          ? theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            )
+                          : theme.textTheme.labelLarge,
+                    ),
+                    if (value case final value?)
+                      Text(
+                        value,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.inkSoft,
+                          fontFeatures: AppFonts.tabular,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(width: 12),
@@ -780,7 +820,7 @@ class _WalletRow extends StatelessWidget {
           ),
           if (!unavailable) ...[
             const SizedBox(width: 12),
-            _WalletSwitch(on: on),
+            ToggleSwitch(on: on),
           ],
         ],
       ),
@@ -794,40 +834,6 @@ class _WalletRow extends StatelessWidget {
       onTap: onTap,
       child: ExcludeSemantics(
         child: _Tap(onTap: onTap, child: row),
-      ),
-    );
-  }
-}
-
-class _WalletSwitch extends StatelessWidget {
-  const _WalletSwitch({required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = Motion.reduced(context) ? Duration.zero : Motion.fast;
-    final thumb = on ? 24.0 : 16.0;
-    return AnimatedContainer(
-      duration: duration,
-      curve: Motion.easeOut,
-      width: 52,
-      height: 32,
-      decoration: BoxDecoration(
-        color: on ? AppColors.teal : NightColors.rule,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-      padding: EdgeInsets.symmetric(horizontal: on ? 4 : 8),
-      child: AnimatedContainer(
-        duration: duration,
-        curve: Motion.easeOut,
-        width: thumb,
-        height: thumb,
-        decoration: BoxDecoration(
-          color: on ? NightColors.ground : AppColors.inkMuted,
-          shape: BoxShape.circle,
-        ),
       ),
     );
   }

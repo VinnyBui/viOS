@@ -26,12 +26,19 @@ class SupabaseFinanceRepository implements FinanceRepository {
   static const _offline = 'No connection. Check your internet and try again.';
   static const _noResponse = "Supabase didn't respond. Try again.";
 
+  static const _entryColumns =
+      'id, category_id, amount_cents, occurred_on, note, location, '
+      'created_at, wallet_key, category_guessed, repeating_id';
+
+  /// Postgres's code for a broken unique rule.
+  static const _duplicate = '23505';
+
   @override
   Future<FinanceMonth> loadMonth(DateTime month) async {
     final first = DateTime(month.year, month.month);
     final next = DateTime(month.year, month.month + 1);
 
-    final [categories, budgets, transactions] = await _guard(
+    final [categories, budgets, transactions, repeats] = await _guard(
       "Couldn't load this month. Try again.",
       () => Future.wait([
         _client.from('categories').select('id, group, name, icon, sort_order'),
@@ -41,15 +48,19 @@ class SupabaseFinanceRepository implements FinanceRepository {
             .lte('effective_month', _date(first)),
         _client
             .from('transactions')
-            .select(
-              'id, category_id, amount_cents, occurred_on, note, location, '
-              'created_at, wallet_key, category_guessed',
-            )
+            .select(_entryColumns)
             .gte('occurred_on', _date(first))
             .lt('occurred_on', _date(next))
             // supabase-dart orders descending unless told otherwise.
             .order('occurred_on', ascending: true)
             .order('created_at', ascending: true),
+        _client
+            .from('repeating_entries')
+            .select(
+              'id, category_id, amount_cents, note, location, day_of_month, '
+              'starts_month',
+            )
+            .isFilter('stopped_at', null),
       ]),
     );
 
@@ -67,25 +78,37 @@ class SupabaseFinanceRepository implements FinanceRepository {
     return FinanceMonth(
       month: first,
       categories: planned,
-      transactions: [
-        for (final row in transactions)
-          Transaction(
+      transactions: [for (final row in transactions) _transaction(row)],
+      repeating: [
+        for (final row in repeats)
+          RepeatingEntry(
             id: row['id'] as String,
             categoryId: row['category_id'] as String,
             amountCents: (row['amount_cents'] as num).toInt(),
-            date: DateTime.parse(row['occurred_on'] as String),
             note: row['note'] as String? ?? '',
             location: row['location'] as String?,
-            walletKey: row['wallet_key'] as String?,
-            categoryGuessed: row['category_guessed'] as bool? ?? false,
-            createdAt: switch (row['created_at']) {
-              final String at => DateTime.parse(at),
-              _ => null,
-            },
+            dayOfMonth: (row['day_of_month'] as num).toInt(),
+            startsMonth: DateTime.parse(row['starts_month'] as String),
           ),
       ],
     );
   }
+
+  static Transaction _transaction(Map<String, dynamic> row) => Transaction(
+    id: row['id'] as String,
+    categoryId: row['category_id'] as String,
+    amountCents: (row['amount_cents'] as num).toInt(),
+    date: DateTime.parse(row['occurred_on'] as String),
+    note: row['note'] as String? ?? '',
+    location: row['location'] as String?,
+    walletKey: row['wallet_key'] as String?,
+    categoryGuessed: row['category_guessed'] as bool? ?? false,
+    repeatingId: row['repeating_id'] as String?,
+    createdAt: switch (row['created_at']) {
+      final String at => DateTime.parse(at),
+      _ => null,
+    },
+  );
 
   @override
   Future<DateTime?> firstDataMonth() async {
@@ -121,28 +144,46 @@ class SupabaseFinanceRepository implements FinanceRepository {
     required DateTime date,
     String note = '',
     String? location,
+    bool everyMonth = false,
   }) {
     final place = location?.trim() ?? '';
+    final entry = {
+      'category_id': categoryId,
+      'amount_cents': amountCents,
+      'occurred_on': _date(date),
+      'note': note.trim(),
+      'location': place.isEmpty ? null : place,
+    };
     return _guard(
       "Couldn't save it. Try again.",
-      () => _client.from('transactions').insert({
-        'category_id': categoryId,
-        'amount_cents': amountCents,
-        'occurred_on': _date(date),
-        'note': note.trim(),
-        'location': place.isEmpty ? null : place,
-      }),
+      () => everyMonth
+          ? _client.rpc<void>(
+              'add_repeating_transaction',
+              params: {
+                for (final MapEntry(:key, :value) in entry.entries)
+                  'p_$key': value,
+              },
+            )
+          : _client.from('transactions').insert(entry),
     );
   }
 
   @override
-  Future<void> updateTransaction(Transaction transaction) => _guard(
-    "Couldn't save the change. Try again.",
-    () => _client
-        .from('transactions')
-        .update(_row(transaction))
-        .eq('id', transaction.id),
-  );
+  Future<void> updateTransaction(Transaction transaction) =>
+      _guard("Couldn't save the change. Try again.", () async {
+        try {
+          await _client
+              .from('transactions')
+              .update(_row(transaction))
+              .eq('id', transaction.id);
+        } on PostgrestException catch (e) {
+          // The only unique rule an edit can break: one log a month.
+          if (e.code != _duplicate) rethrow;
+          throw const FinanceFailure(
+            'This repeating entry is already logged in that month.',
+          );
+        }
+      });
 
   @override
   Future<void> deleteTransaction(String id) => _guard(
@@ -159,10 +200,78 @@ class SupabaseFinanceRepository implements FinanceRepository {
       // Undo keeps the wallet mark and the guess.
       'category_guessed': transaction.categoryGuessed,
       'wallet_key': ?(transaction.walletKey ?? _keyFor(transaction)),
+      // And the month stays logged for its repeat.
+      'repeating_id': ?transaction.repeatingId,
       if (transaction.createdAt case final at?)
         'created_at': at.toUtc().toIso8601String(),
     }),
   );
+
+  @override
+  Future<String> startRepeating(String transactionId) => _guard(
+    "Couldn't turn on Every month. Try again.",
+    () => _client.rpc<String>(
+      'start_repeating',
+      params: {'p_transaction_id': transactionId},
+    ),
+  );
+
+  @override
+  Future<void> stopRepeating(String repeatingId) => _guard(
+    "Couldn't turn off Every month. Try again.",
+    () => _client
+        .from('repeating_entries')
+        .update({'stopped_at': _today().toUtc().toIso8601String()})
+        .eq('id', repeatingId),
+  );
+
+  @override
+  Future<void> resumeRepeating(String repeatingId) => _guard(
+    "Couldn't turn on Every month. Try again.",
+    () => _client
+        .from('repeating_entries')
+        .update({'stopped_at': null})
+        .eq('id', repeatingId),
+  );
+
+  @override
+  Future<Transaction?> logRepeat(
+    RepeatingEntry repeat,
+    DateTime date, {
+    required String title,
+  }) => _guard("Couldn't log $title. Try again.", () async {
+    try {
+      final row = await _client
+          .from('transactions')
+          .insert({
+            'category_id': repeat.categoryId,
+            'amount_cents': repeat.amountCents,
+            'occurred_on': _date(date),
+            'note': repeat.note,
+            'location': repeat.location,
+            'repeating_id': repeat.id,
+          })
+          .select(_entryColumns)
+          .single();
+      return _transaction(row);
+    } on PostgrestException catch (e) {
+      // Already logged this month, from another tap or phone.
+      if (e.code == _duplicate) return null;
+      rethrow;
+    }
+  });
+
+  @override
+  Future<Transaction?> newestRepeatLog(String repeatingId) =>
+      _guard("Couldn't open it. Try again.", () async {
+        final rows = await _client
+            .from('transactions')
+            .select(_entryColumns)
+            .eq('repeating_id', repeatingId)
+            .order('occurred_on', ascending: false)
+            .limit(1);
+        return rows.isEmpty ? null : _transaction(rows.first);
+      });
 
   static String? _keyFor(Transaction t) =>
       t.wallet == null ? null : '${t.wallet!.name}:${t.id}';

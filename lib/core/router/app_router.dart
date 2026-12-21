@@ -14,6 +14,7 @@ import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
+import '../../features/finance/presentation/repeating_screen.dart';
 import '../../features/fitness/presentation/activities_screen.dart';
 import '../../features/fitness/presentation/activity_screen.dart';
 import '../../features/fitness/presentation/exercises_screen.dart';
@@ -66,6 +67,9 @@ abstract final class Routes {
 
   /// App settings, over either module.
   static const settings = '/settings';
+
+  /// Every repeating entry, from Settings.
+  static const repeating = '/settings/repeating';
 
   /// The steps of a split, over the tabs. They read and write the split in
   /// progress, so none takes `extra`.
@@ -282,6 +286,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           from: 0.4,
           scaleFrom: 0.96,
         ),
+        routes: [
+          GoRoute(
+            path: 'repeating',
+            parentNavigatorKey: root,
+            // A finance screen, so night even over Fitness's settings.
+            pageBuilder: (context, state) => _fadePage(
+              state,
+              Theme(data: night, child: const RepeatingScreen()),
+              Motion.medium,
+            ),
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, shell) => _fadePage(

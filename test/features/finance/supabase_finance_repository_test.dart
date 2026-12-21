@@ -131,6 +131,7 @@ void main() {
               'location': 'Noodle Bar, Hayes St',
               'wallet_key': 'samsung:abc',
               'category_guessed': true,
+              'repeating_id': 'r1',
             },
             {
               'id': 't2',
@@ -138,6 +139,17 @@ void main() {
               'amount_cents': 100000,
               'occurred_on': '2026-10-15',
               'note': null,
+            },
+          ]),
+          'repeating_entries' => _json([
+            {
+              'id': 'r1',
+              'category_id': 'eat',
+              'amount_cents': 4500,
+              'note': 'Phone bill',
+              'location': null,
+              'day_of_month': 5,
+              'starts_month': '2026-09-01',
             },
           ]),
           _ => _json([], 404),
@@ -188,6 +200,27 @@ void main() {
       );
       expect(tx.queryParameters['select'], contains('wallet_key'));
       expect(tx.queryParameters['select'], contains('category_guessed'));
+    });
+
+    test('reads the active repeats and each entry\'s link', () {
+      final repeat = month.repeating.single;
+      expect(repeat.id, 'r1');
+      expect(repeat.categoryId, 'eat');
+      expect(repeat.amountCents, 4500);
+      expect(repeat.note, 'Phone bill');
+      expect(repeat.location, isNull);
+      expect(repeat.dayOfMonth, 5);
+      expect(repeat.startsMonth, DateTime(2026, 9));
+      expect(month.transactions.first.repeatingId, 'r1');
+      expect(month.transactions.last.repeatingId, isNull);
+      final asked = requests.firstWhere(
+        (u) => u.pathSegments.last == 'repeating_entries',
+      );
+      expect(asked.queryParameters['stopped_at'], 'is.null');
+      final tx = requests.firstWhere(
+        (u) => u.pathSegments.last == 'transactions',
+      );
+      expect(tx.queryParameters['select'], contains('repeating_id'));
     });
 
     test('asks only for this month and earlier', () {
@@ -555,5 +588,174 @@ void main() {
       ]),
     );
     expect(message, "Couldn't save the budget. Try again.");
+  });
+
+  group('repeating', () {
+    final repeat = RepeatingEntry(
+      id: 'r1',
+      categoryId: 'eat',
+      amountCents: 4500,
+      note: 'Phone bill',
+      dayOfMonth: 5,
+      startsMonth: DateTime(2026, 9),
+    );
+
+    Map<String, Object?> saved(String id, String date) => {
+      'id': id,
+      'category_id': 'eat',
+      'amount_cents': 4500,
+      'occurred_on': date,
+      'note': 'Phone bill',
+      'location': null,
+      'repeating_id': 'r1',
+    };
+
+    final duplicate = {'code': '23505', 'message': 'duplicate key value'};
+
+    Future<http.Request> sentBy(
+      Future<void> Function(SupabaseFinanceRepository repo) call, {
+      Object reply = '',
+    }) async {
+      late http.Request sent;
+      await call(
+        _repo((request) async {
+          sent = request;
+          return _json(reply);
+        }),
+      );
+      return sent;
+    }
+
+    test('addTransaction with everyMonth calls the add RPC', () async {
+      final sent = await sentBy(
+        (repo) => repo.addTransaction(
+          categoryId: 'eat',
+          amountCents: 4500,
+          date: DateTime(2026, 10, 5),
+          note: ' Phone bill ',
+          location: ' ',
+          everyMonth: true,
+        ),
+        reply: 'r1',
+      );
+      expect(sent.url.path, '/rest/v1/rpc/add_repeating_transaction');
+      expect(jsonDecode(sent.body), {
+        'p_category_id': 'eat',
+        'p_amount_cents': 4500,
+        'p_occurred_on': '2026-10-05',
+        'p_note': 'Phone bill',
+        'p_location': null,
+      });
+    });
+
+    test('startRepeating returns the id the RPC gives', () async {
+      late String id;
+      final sent = await sentBy(
+        (repo) async => id = await repo.startRepeating('t1'),
+        reply: 'r1',
+      );
+      expect(sent.url.path, '/rest/v1/rpc/start_repeating');
+      expect(jsonDecode(sent.body), {'p_transaction_id': 't1'});
+      expect(id, 'r1');
+    });
+
+    test('stop sets stopped_at and resume clears it', () async {
+      final stop = await sentBy((repo) => repo.stopRepeating('r1'));
+      expect(stop.method, 'PATCH');
+      expect(stop.url.path, '/rest/v1/repeating_entries');
+      expect(stop.url.queryParameters['id'], 'eq.r1');
+      expect((jsonDecode(stop.body) as Map)['stopped_at'], isNotNull);
+      final resume = await sentBy((repo) => repo.resumeRepeating('r1'));
+      expect(resume.url.queryParameters['id'], 'eq.r1');
+      expect(jsonDecode(resume.body), {'stopped_at': null});
+    });
+
+    test('logRepeat inserts a linked entry and returns it', () async {
+      Transaction? logged;
+      final sent = await sentBy(
+        (repo) async => logged = await repo.logRepeat(
+          repeat,
+          DateTime(2026, 10, 5),
+          title: 'Phone bill',
+        ),
+        reply: saved('t9', '2026-10-05'),
+      );
+      expect(jsonDecode(sent.body), {
+        'category_id': 'eat',
+        'amount_cents': 4500,
+        'occurred_on': '2026-10-05',
+        'note': 'Phone bill',
+        'location': null,
+        'repeating_id': 'r1',
+      });
+      expect(logged!.id, 't9');
+      expect(logged!.repeatingId, 'r1');
+    });
+
+    test('logRepeat is null when the month is already logged', () async {
+      final repo = _repo((_) async => _json(duplicate, 409));
+      expect(
+        await repo.logRepeat(repeat, DateTime(2026, 10, 5), title: 'Phone'),
+        isNull,
+      );
+    });
+
+    test('newestRepeatLog asks for the latest date, or is null', () async {
+      late http.Request sent;
+      final found = await _repo((request) async {
+        sent = request;
+        return _json([saved('t9', '2026-10-05')]);
+      }).newestRepeatLog('r1');
+      expect(found!.id, 't9');
+      expect(sent.url.queryParameters['repeating_id'], 'eq.r1');
+      expect(sent.url.queryParameters['order'], startsWith('occurred_on.desc'));
+      expect(sent.url.queryParameters['limit'], '1');
+      expect(await _repo((_) async => _json([])).newestRepeatLog('r1'), isNull);
+    });
+
+    test(
+      'restoreTransaction keeps the link; an update never sends it',
+      () async {
+        final entry = Transaction(
+          id: 't9',
+          categoryId: 'eat',
+          amountCents: 4500,
+          date: DateTime(2026, 10, 5),
+          repeatingId: 'r1',
+        );
+        final restored = await sentBy((repo) => repo.restoreTransaction(entry));
+        expect(jsonDecode(restored.body), containsPair('repeating_id', 'r1'));
+        final updated = await sentBy((repo) => repo.updateTransaction(entry));
+        expect(jsonDecode(updated.body), isNot(contains('repeating_id')));
+      },
+    );
+
+    test('a clashing edit says the month is already logged', () async {
+      final repo = _repo((_) async => _json(duplicate, 409));
+      expect(
+        await _failureOf(() => repo.updateTransaction(noodles)),
+        'This repeating entry is already logged in that month.',
+      );
+    });
+
+    test('failures name what did not happen', () async {
+      final repo = _repo(
+        (_) async => _json({'code': '42501', 'message': 'denied'}, 403),
+      );
+      expect(
+        await _failureOf(() => repo.startRepeating('t1')),
+        "Couldn't turn on Every month. Try again.",
+      );
+      expect(
+        await _failureOf(() => repo.stopRepeating('r1')),
+        "Couldn't turn off Every month. Try again.",
+      );
+      expect(
+        await _failureOf(
+          () => repo.logRepeat(repeat, DateTime(2026, 10, 5), title: 'Rent'),
+        ),
+        "Couldn't log Rent. Try again.",
+      );
+    });
   });
 }

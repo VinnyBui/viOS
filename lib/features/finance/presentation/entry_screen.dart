@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/cobalt.dart';
+import '../../../core/widgets/date_pill.dart' show ordinal;
 import '../../../core/widgets/press_scale.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_month.dart';
@@ -13,6 +14,7 @@ import '../domain/money.dart';
 import 'add_transaction_screen.dart';
 import 'amount_input.dart';
 import 'category_style.dart';
+import 'every_month_row.dart';
 
 /// One logged entry, to fix or delete. Every change saves as it's made;
 /// one that fails goes back to what was saved and says so.
@@ -37,6 +39,24 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
 
   String? _error;
 
+  /// The repeat this entry is linked to. Its own field, so a save in flight
+  /// can't drop it.
+  late var _repeatingId = widget.transaction.repeatingId;
+
+  /// What the switch was set to here; null until it's touched.
+  bool? _everyMonth;
+
+  /// The repeats last loaded, kept while another month's load.
+  List<RepeatingEntry>? _repeats;
+
+  /// True while the switch is on its way to the server.
+  bool _toggling = false;
+
+  bool _leaving = false;
+
+  /// The writes still in flight.
+  Future<void>? _writes;
+
   late final _amount = TextEditingController(
     text: GroupThousands.group(moneyInput(_entry.amountCents)),
   );
@@ -56,6 +76,110 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   DateTime get _today {
     final t = ref.read(todayProvider);
     return DateTime(t.year, t.month, t.day);
+  }
+
+  /// Runs [write] after the ones before it, so turning "every month" on
+  /// reads the entry as last saved.
+  Future<void> _inTurn(Future<void> Function() write) {
+    final before = _writes;
+    final result = before == null ? write() : before.then((_) => write());
+    _writes = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<void> _setEveryMonth(bool on) async {
+    if (_toggling) return;
+    _toggling = true;
+    // Read up front: this can finish after the screen is left.
+    final repository = ref.read(financeRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final persist = MediaQuery.accessibleNavigationOf(context);
+    final id = _saved.id;
+    setState(() {
+      _everyMonth = on;
+      _error = null;
+    });
+    // An earlier switch's Undo no longer applies.
+    messenger.hideCurrentSnackBar();
+    try {
+      await _inTurn(() async {
+        if (on) {
+          _repeatingId = await repository.startRepeating(id);
+        } else {
+          await repository.stopRepeating(_repeatingId!);
+        }
+      });
+    } catch (e) {
+      _toggling = false;
+      final message = e is FinanceFailure
+          ? e.message
+          : "Couldn't turn ${on ? 'on' : 'off'} Every month. Try again.";
+      // Left already: the error line would go unseen.
+      if (_gone) return _tell(messenger, message);
+      setState(() {
+        _everyMonth = !on;
+        _error = message;
+      });
+      return;
+    }
+    _toggling = false;
+    container.invalidate(financeMonthProvider);
+    if (on) return;
+    final stopped = _repeatingId!;
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Stopped repeating. Past entries stay.'),
+        duration: Motion.undo,
+        // Screen reader users get as long as they need to reach Undo.
+        persist: persist,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => _resume(stopped, repository, container, messenger),
+        ),
+      ),
+    );
+  }
+
+  /// Undo of turning it off; the screen may be gone by now.
+  Future<void> _resume(
+    String repeatingId,
+    FinanceRepository repository,
+    ProviderContainer container,
+    ScaffoldMessengerState messenger,
+  ) async {
+    _toggling = true;
+    if (mounted) {
+      setState(() {
+        _everyMonth = true;
+        _error = null;
+      });
+    }
+    try {
+      await _inTurn(() => repository.resumeRepeating(repeatingId));
+    } catch (e) {
+      _toggling = false;
+      final message = e is FinanceFailure
+          ? e.message
+          : "Couldn't turn on Every month. Try again.";
+      if (_gone) return _tell(messenger, message);
+      setState(() {
+        _everyMonth = false;
+        _error = message;
+      });
+      return;
+    }
+    _toggling = false;
+    container.invalidate(financeMonthProvider);
+  }
+
+  /// Popped, even if still on its way off the screen.
+  bool get _gone => !mounted || !(ModalRoute.of(context)?.isActive ?? false);
+
+  static void _tell(ScaffoldMessengerState messenger, String message) {
+    if (messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   void _amountFocused() {
@@ -87,7 +211,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final repository = ref.read(financeRepositoryProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     try {
-      await repository.updateTransaction(next);
+      await _inTurn(() => repository.updateTransaction(next));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -100,6 +224,8 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
       return;
     }
     _saved = next;
+    // An edit can carry into the repeat, which every month reads.
+    if (_repeatingId != null) return container.invalidate(financeMonthProvider);
     // Moving an entry to another month changes both months.
     for (final d in {_monthOf(before.date), _monthOf(next.date)}) {
       container.invalidate(financeMonthProvider(d));
@@ -171,9 +297,23 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     if (picked != null) _save(_entry.copyWith(categoryId: picked.id));
   }
 
-  void _delete() {
+  Future<void> _delete() async {
+    if (_leaving) return;
+    // Nothing else can be tapped from here, Back included.
+    setState(() => _leaving = true);
     _amountFocus.unfocus();
-    Navigator.of(context).pop(_saved);
+    // A switch still on its way decides which repeat the entry leaves with,
+    // so Undo can put the link back.
+    if (_toggling) {
+      await _writes;
+      if (!mounted) return;
+    }
+    // Something opened over this screen: popping would close that instead.
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) {
+      setState(() => _leaving = false);
+      return;
+    }
+    Navigator.of(context).pop(_saved.copyWith(repeatingId: () => _repeatingId));
   }
 
   @override
@@ -183,6 +323,9 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final month = ref.watch(financeMonthProvider(_monthOf(_saved.date))).value;
     final category = month?.category(_entry.categoryId);
     final location = _entry.location?.trim() ?? '';
+    final repeats = _repeats = month?.repeating ?? _repeats;
+    final repeat = repeats?.where((r) => r.id == _repeatingId).firstOrNull;
+    final everyMonth = _everyMonth ?? repeat != null;
 
     final Widget errorLine = switch (_error) {
       final error? => Padding(
@@ -212,191 +355,212 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: PopScope(
+        canPop: !_leaving,
         // Leaving while typing still saves what was typed.
         onPopInvokedWithResult: (didPop, result) {
           if (didPop && result == null && _amountFocus.hasFocus) {
             _commitAmount();
           }
         },
-        child: Scaffold(
-          body: Stack(
-            children: [
-              const Positioned(top: 0, left: 0, right: 0, child: CobaltField()),
-              SafeArea(
-                child: GestureDetector(
-                  // Tapping off the amount finishes editing it.
-                  behavior: HitTestBehavior.translucent,
-                  onTap: _amountFocus.unfocus,
-                  child: SingleChildScrollView(
-                    // The scaffold already lifts the page above the keyboard.
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                          child: Row(
-                            children: [
-                              IconButton(
-                                tooltip: 'Back',
-                                color: AppColors.ink,
-                                icon: const Icon(Icons.arrow_back),
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
-                              ),
-                              const Spacer(),
-                              IconButton(
-                                tooltip: 'Delete entry',
-                                color: AppColors.seal,
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: _delete,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        Center(
-                          child: IconTile(
-                            color: category == null
-                                ? NightColors.rule
-                                : CategoryColors(month!.categories)
-                                      .of(category),
-                            icon: category == null
-                                ? Icons.help_outline
-                                : categoryIcon(category.icon),
-                            iconColor: AppColors.ink,
-                            size: 56,
-                            radius: 14,
-                          ),
-                        ),
-                        // Only the location: the category is right below.
-                        if (location.isNotEmpty)
+        child: AbsorbPointer(
+          absorbing: _leaving,
+          child: Scaffold(
+            body: Stack(
+              children: [
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: CobaltField(),
+                ),
+                SafeArea(
+                  child: GestureDetector(
+                    // Tapping off the amount finishes editing it.
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _amountFocus.unfocus,
+                    child: SingleChildScrollView(
+                      // The scaffold already lifts the page above the keyboard.
+                      padding: const EdgeInsets.only(bottom: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
-                            child: Text(
-                              location,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 4),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: _AmountField(
-                            controller: _amount,
-                            cursor: _amountCursor,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Center(
-                          child: _CategoryPill(
-                            category: category,
-                            color: category == null
-                                ? NightColors.rule
-                                : CategoryColors(month!.categories)
-                                      .of(category),
-                            onTap: month == null
-                                ? null
-                                : () => _pickCategory(month),
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: _DetailsCard(
-                            rows: [
-                              _DetailRow(
-                                icon: Icons.calendar_today_outlined,
-                                label: 'Date',
-                                value: dayLabel(_entry.date, today),
-                                onTap: _pickDay,
-                              ),
-                              _DetailRow(
-                                icon: Icons.place_outlined,
-                                label: 'Location',
-                                value: location,
-                                empty: 'Add a location',
-                                onTap: () => _editText(
-                                  title: 'Location',
-                                  label: 'Where was it?',
-                                  initial: location,
-                                  maxLength: 100,
-                                  capitalization: TextCapitalization.words,
-                                  apply: (text) => _entry.copyWith(
-                                    location: () => text.isEmpty ? null : text,
-                                  ),
-                                ),
-                              ),
-                              _DetailRow(
-                                icon: Icons.edit_outlined,
-                                label: 'Note',
-                                value: _entry.note,
-                                empty: 'Add a note',
-                                onTap: () => _editText(
-                                  title: 'Note',
-                                  label: 'What was it?',
-                                  initial: _entry.note,
-                                  maxLength: 200,
-                                  capitalization: TextCapitalization.sentences,
-                                  apply: (text) => _entry.copyWith(note: text),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // The error line opens smoothly; under reduced
-                        // motion it just appears.
-                        if (Motion.reduced(context))
-                          errorLine
-                        else
-                          AnimatedSize(
-                            duration: Motion.fast,
-                            curve: Motion.easeOut,
-                            alignment: Alignment.topCenter,
-                            child: errorLine,
-                          ),
-                        if (_saved.wallet case final wallet?)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.account_balance_wallet_outlined,
-                                  size: 13,
-                                  color: AppColors.inkSoft,
+                                IconButton(
+                                  tooltip: 'Back',
+                                  color: AppColors.ink,
+                                  icon: const Icon(Icons.arrow_back),
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
                                 ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    'Added from ${wallet.label}',
-                                    textAlign: TextAlign.center,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppColors.inkSoft,
-                                    ),
-                                  ),
+                                const Spacer(),
+                                IconButton(
+                                  tooltip: 'Delete entry',
+                                  color: AppColors.seal,
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: _delete,
                                 ),
                               ],
                             ),
                           ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                          child: Text(
-                            'Changes save as you make them',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.inkSoft,
+                          const SizedBox(height: 28),
+                          Center(
+                            child: IconTile(
+                              color: category == null
+                                  ? NightColors.rule
+                                  : CategoryColors(month!.categories)
+                                        .of(category),
+                              icon: category == null
+                                  ? Icons.help_outline
+                                  : categoryIcon(category.icon),
+                              iconColor: AppColors.ink,
+                              size: 56,
+                              radius: 14,
                             ),
                           ),
-                        ),
-                      ],
+                          // Only the location: the category is right below.
+                          if (location.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+                              child: Text(
+                                location,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: _AmountField(
+                              controller: _amount,
+                              cursor: _amountCursor,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: _CategoryPill(
+                              category: category,
+                              color: category == null
+                                  ? NightColors.rule
+                                  : CategoryColors(month!.categories)
+                                        .of(category),
+                              onTap: month == null
+                                  ? null
+                                  : () => _pickCategory(month),
+                            ),
+                          ),
+                          const SizedBox(height: 32),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: _DetailsCard(
+                              rows: [
+                                _DetailRow(
+                                  icon: Icons.calendar_today_outlined,
+                                  label: 'Date',
+                                  value: dayLabel(_entry.date, today),
+                                  onTap: _pickDay,
+                                ),
+                                _DetailRow(
+                                  icon: Icons.place_outlined,
+                                  label: 'Location',
+                                  value: location,
+                                  empty: 'Add a location',
+                                  onTap: () => _editText(
+                                    title: 'Location',
+                                    label: 'Where was it?',
+                                    initial: location,
+                                    maxLength: 100,
+                                    capitalization: TextCapitalization.words,
+                                    apply: (text) => _entry.copyWith(
+                                      location: () =>
+                                          text.isEmpty ? null : text,
+                                    ),
+                                  ),
+                                ),
+                                _DetailRow(
+                                  icon: Icons.edit_outlined,
+                                  label: 'Note',
+                                  value: _entry.note,
+                                  empty: 'Add a note',
+                                  onTap: () => _editText(
+                                    title: 'Note',
+                                    label: 'What was it?',
+                                    initial: _entry.note,
+                                    maxLength: 200,
+                                    capitalization:
+                                        TextCapitalization.sentences,
+                                    apply: (text) =>
+                                        _entry.copyWith(note: text),
+                                  ),
+                                ),
+                                EveryMonthRow(
+                                  on: everyMonth,
+                                  detail:
+                                      'Due the '
+                                      '${ordinal(repeat?.dayOfMonth ?? _saved.date.day)} '
+                                      'each month',
+                                  onChanged: repeats == null
+                                      ? null
+                                      : _setEveryMonth,
+                                ),
+                              ],
+                            ),
+                          ),
+                          // The error line opens smoothly; under reduced
+                          // motion it just appears.
+                          if (Motion.reduced(context))
+                            errorLine
+                          else
+                            AnimatedSize(
+                              duration: Motion.fast,
+                              curve: Motion.easeOut,
+                              alignment: Alignment.topCenter,
+                              child: errorLine,
+                            ),
+                          if (_saved.wallet case final wallet?)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.account_balance_wallet_outlined,
+                                    size: 13,
+                                    color: AppColors.inkSoft,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Added from ${wallet.label}',
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: AppColors.inkSoft),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                            child: Text(
+                              'Changes save as you make them',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.inkSoft,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -573,11 +737,11 @@ class _CategoryPill extends StatelessWidget {
   }
 }
 
-/// The date, location and note as hairline-ruled rows on one card.
+/// The date, location, note and "every month" as hairline-ruled rows on one card.
 class _DetailsCard extends StatelessWidget {
   const _DetailsCard({required this.rows});
 
-  final List<_DetailRow> rows;
+  final List<Widget> rows;
 
   @override
   Widget build(BuildContext context) {

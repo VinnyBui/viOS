@@ -21,7 +21,9 @@ import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import '../../onboarding/data/onboarding_providers.dart' show TourTargets;
 import 'category_style.dart';
+import 'due_sheet.dart';
 import 'month_switcher.dart';
+import 'titled_message.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
@@ -75,7 +77,10 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Deleted ${formatMoney(t.amountCents)} · $name'),
+          content: TitledMessage(
+            'Deleted ${formatMoney(t.amountCents)} · $name',
+            title: name,
+          ),
           duration: Motion.undo,
           // Screen reader users get as long as they need to reach Undo.
           persist: MediaQuery.accessibleNavigationOf(context),
@@ -627,6 +632,8 @@ class _MonthBody extends StatelessWidget {
         : month.unpaid(group);
     final title =
         picked?.name ?? (group == null ? 'Recent' : _groupName(group));
+    // The whole month's, whatever Recent is filtered to.
+    final repeats = month.dueRepeats(today);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -673,6 +680,19 @@ class _MonthBody extends StatelessWidget {
             ),
           ),
         ),
+        if (repeats.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            child: _Rise(
+              delay: Motion.stagger,
+              child: _DueCard(
+                month: month,
+                due: repeats,
+                past: past,
+                onTap: () => showDueSheet(context, viewed),
+              ),
+            ),
+          ),
         const SizedBox(height: 20),
         _SpendLine(
           key: tour?.spendLine,
@@ -1416,6 +1436,102 @@ class _DueRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How many repeats are waiting and what they add up to; opens the sheet
+/// that logs them.
+class _DueCard extends StatelessWidget {
+  const _DueCard({
+    required this.month,
+    required this.due,
+    required this.past,
+    required this.onTap,
+  });
+
+  final FinanceMonth month;
+  final List<RepeatingEntry> due;
+  final bool past;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    bool income(RepeatingEntry r) =>
+        month.category(r.categoryId)?.group == BudgetGroup.income;
+    final out = due.where((r) => !income(r)).toList();
+    final expected = due.length - out.length;
+    // Money going out, unless income is all there is.
+    final total = (out.isEmpty ? due : out).fold(
+      0,
+      (sum, r) => sum + r.amountCents,
+    );
+    final label = past
+        ? '${due.length} not logged'
+        : [
+            if (out.isNotEmpty) '${out.length} due',
+            if (expected > 0) '$expected expected',
+          ].join(' · ');
+
+    // The button flag, the words and the tap on one node.
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: NightColors.card,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: PressIn(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: NightColors.rule,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.repeat,
+                      size: 20,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label, style: theme.textTheme.titleMedium),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            formatMoney(total),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.inkSoft,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: AppColors.inkSoft,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -583,8 +583,14 @@ class FixtureFinanceRepository implements FinanceRepository {
     this.failWith,
     this.saveFailsWith,
     this.firstMonth,
-    this.others = const {},
-  });
+    Map<DateTime, FinanceMonth> others = const {},
+  }) : others = {...others},
+       repeats = [
+         ...{
+           for (final m in [month, ...others.values])
+             for (final r in m.repeating) r.id: r,
+         }.values,
+       ];
 
   FinanceMonth month;
 
@@ -593,6 +599,14 @@ class FixtureFinanceRepository implements FinanceRepository {
 
   /// Months with their own data; any other month gets [month].
   final Map<DateTime, FinanceMonth> others;
+
+  /// Every repeat, stopped ones included; seeded from the months' `repeating`.
+  final List<RepeatingEntry> repeats;
+
+  /// The ids of the repeats that are turned off.
+  final Set<String> stopped = {};
+
+  int _logged = 0;
 
   /// The plan the budget screen edits; by default, [month]'s categories.
   BudgetPlan? plan;
@@ -610,15 +624,23 @@ class FixtureFinanceRepository implements FinanceRepository {
   @override
   Future<FinanceMonth> loadMonth(DateTime month) async {
     await hold;
-    final failure = failWith;
-    if (failure != null) throw FinanceFailure(failure);
-    return others[DateTime(month.year, month.month)] ?? this.month;
+    _check(failWith);
+    final stored = others[DateTime(month.year, month.month)] ?? this.month;
+    if (repeats.isEmpty) return stored;
+    return FinanceMonth(
+      month: stored.month,
+      categories: stored.categories,
+      transactions: stored.transactions,
+      repeating: [
+        for (final r in repeats)
+          if (!stopped.contains(r.id)) r,
+      ],
+    );
   }
 
   @override
   Future<DateTime?> firstDataMonth() async {
-    final failure = failWith;
-    if (failure != null) throw FinanceFailure(failure);
+    _check(failWith);
     return firstMonth;
   }
 
@@ -629,57 +651,225 @@ class FixtureFinanceRepository implements FinanceRepository {
     required DateTime date,
     String note = '',
     String? location,
+    bool everyMonth = false,
   }) async {
-    final failure = saveFailsWith ?? failWith;
-    if (failure != null) throw FinanceFailure(failure);
-    month = FinanceMonth(
-      month: month.month,
-      categories: month.categories,
-      transactions: [
-        ...month.transactions,
-        Transaction(
-          id: 'added${month.transactions.length}',
-          categoryId: categoryId,
-          amountCents: amountCents,
-          date: DateTime(date.year, date.month, date.day),
-          note: note,
-          location: location,
-        ),
-      ],
+    _check(saveFailsWith ?? failWith);
+    final entry = Transaction(
+      id: 'added${_all.length}',
+      categoryId: categoryId,
+      amountCents: amountCents,
+      date: DateTime(date.year, date.month, date.day),
+      note: note,
+      location: location,
     );
+    _add(entry);
+    if (everyMonth) await startRepeating(entry.id);
   }
 
   @override
   Future<void> updateTransaction(Transaction transaction) async {
-    final failure = saveFailsWith ?? failWith;
-    if (failure != null) throw FinanceFailure(failure);
-    _setTransactions([
-      for (final t in month.transactions)
-        t.id == transaction.id ? transaction : t,
-    ]);
+    _check(saveFailsWith ?? failWith);
+    final old = _find(transaction.id);
+    if (old == null) return;
+    // An edit never changes which repeat the entry belongs to.
+    final next = transaction.copyWith(repeatingId: () => old.repeatingId);
+    final id = next.repeatingId;
+    if (id != null && _isLogged(id, next.date, except: next.id)) {
+      throw const FinanceFailure(
+        'This repeating entry is already logged in that month.',
+      );
+    }
+    _replace(next);
+    final changed =
+        next.categoryId != old.categoryId ||
+        next.amountCents != old.amountCents ||
+        next.note != old.note ||
+        next.location != old.location;
+    if (id == null || !changed) return;
+    final newer = _all.any(
+      (t) =>
+          t.repeatingId == id && t.id != next.id && t.date.isAfter(next.date),
+    );
+    if (newer) return;
+    final i = repeats.indexWhere((r) => r.id == id);
+    if (i < 0) return;
+    repeats[i] = _repeatFrom(
+      next,
+      id: id,
+      dayOfMonth: repeats[i].dayOfMonth,
+      startsMonth: repeats[i].startsMonth,
+    );
   }
 
   @override
   Future<void> deleteTransaction(String id) async {
-    final failure = saveFailsWith ?? failWith;
-    if (failure != null) throw FinanceFailure(failure);
-    _setTransactions([
-      for (final t in month.transactions)
-        if (t.id != id) t,
-    ]);
+    _check(saveFailsWith ?? failWith);
+    month = _without(month, id);
+    others.updateAll((_, m) => _without(m, id));
   }
 
   @override
   Future<void> restoreTransaction(Transaction transaction) async {
-    final failure = saveFailsWith ?? failWith;
-    if (failure != null) throw FinanceFailure(failure);
-    _setTransactions([...month.transactions, transaction]);
+    _check(saveFailsWith ?? failWith);
+    final id = transaction.repeatingId;
+    if (id != null && _isLogged(id, transaction.date)) {
+      throw const FinanceFailure("Couldn't put it back. Try again.");
+    }
+    _add(transaction);
   }
 
-  void _setTransactions(List<Transaction> transactions) => month = FinanceMonth(
-    month: month.month,
-    categories: month.categories,
+  @override
+  Future<String> startRepeating(String transactionId) async {
+    _check(saveFailsWith ?? failWith);
+    final entry = _find(transactionId);
+    if (entry == null) {
+      throw const FinanceFailure("Couldn't turn on Every month. Try again.");
+    }
+    final linked = entry.repeatingId;
+    if (linked != null) {
+      if (stopped.remove(linked)) {
+        final newest = (await newestRepeatLog(linked))!.date;
+        final i = repeats.indexWhere((r) => r.id == linked);
+        repeats[i] = _repeatFrom(
+          entry,
+          id: linked,
+          dayOfMonth: entry.date.day,
+          startsMonth: DateTime(newest.year, newest.month),
+        );
+      }
+      return linked;
+    }
+    final id = 'repeat${repeats.length}';
+    repeats.add(
+      _repeatFrom(
+        entry,
+        id: id,
+        dayOfMonth: entry.date.day,
+        startsMonth: DateTime(entry.date.year, entry.date.month),
+      ),
+    );
+    _replace(entry.copyWith(repeatingId: () => id));
+    return id;
+  }
+
+  @override
+  Future<void> stopRepeating(String repeatingId) async {
+    _check(saveFailsWith ?? failWith);
+    stopped.add(repeatingId);
+  }
+
+  @override
+  Future<void> resumeRepeating(String repeatingId) async {
+    _check(saveFailsWith ?? failWith);
+    stopped.remove(repeatingId);
+  }
+
+  @override
+  Future<Transaction?> logRepeat(
+    RepeatingEntry repeat,
+    DateTime date, {
+    required String title,
+  }) async {
+    _check(saveFailsWith ?? failWith);
+    if (_isLogged(repeat.id, date)) return null;
+    final entry = Transaction(
+      id: 'logged${_logged++}',
+      categoryId: repeat.categoryId,
+      amountCents: repeat.amountCents,
+      date: DateTime(date.year, date.month, date.day),
+      note: repeat.note,
+      location: repeat.location,
+      repeatingId: repeat.id,
+    );
+    _add(entry);
+    return entry;
+  }
+
+  @override
+  Future<Transaction?> newestRepeatLog(String repeatingId) async {
+    _check(failWith);
+    Transaction? newest;
+    for (final t in _all) {
+      if (t.repeatingId != repeatingId) continue;
+      if (newest == null || t.date.isAfter(newest.date)) newest = t;
+    }
+    return newest;
+  }
+
+  void _check(String? failure) {
+    if (failure != null) throw FinanceFailure(failure);
+  }
+
+  /// Every month's entries, once each.
+  Iterable<Transaction> get _all => {
+    for (final m in [month, ...others.values])
+      for (final t in m.transactions) t.id: t,
+  }.values;
+
+  Transaction? _find(String id) {
+    for (final t in _all) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  bool _isLogged(String repeatingId, DateTime date, {String? except}) =>
+      _all.any(
+        (t) =>
+            t.repeatingId == repeatingId &&
+            t.id != except &&
+            t.date.year == date.year &&
+            t.date.month == date.month,
+      );
+
+  static RepeatingEntry _repeatFrom(
+    Transaction entry, {
+    required String id,
+    required int dayOfMonth,
+    required DateTime startsMonth,
+  }) => RepeatingEntry(
+    id: id,
+    categoryId: entry.categoryId,
+    amountCents: entry.amountCents,
+    note: entry.note,
+    location: entry.location,
+    dayOfMonth: dayOfMonth,
+    startsMonth: startsMonth,
+  );
+
+  /// Adds to the month [entry] is dated in, when it has its own data.
+  void _add(Transaction entry) {
+    final key = DateTime(entry.date.year, entry.date.month);
+    final other = others[key];
+    if (other == null) {
+      month = _withTransactions(month, [...month.transactions, entry]);
+    } else {
+      others[key] = _withTransactions(other, [...other.transactions, entry]);
+    }
+  }
+
+  void _replace(Transaction entry) {
+    FinanceMonth swap(FinanceMonth m) => _withTransactions(m, [
+      for (final t in m.transactions) t.id == entry.id ? entry : t,
+    ]);
+    month = swap(month);
+    others.updateAll((_, m) => swap(m));
+  }
+
+  static FinanceMonth _without(FinanceMonth m, String id) =>
+      _withTransactions(m, [
+        for (final t in m.transactions)
+          if (t.id != id) t,
+      ]);
+
+  static FinanceMonth _withTransactions(
+    FinanceMonth m,
+    List<Transaction> transactions,
+  ) => FinanceMonth(
+    month: m.month,
+    categories: m.categories,
     transactions: transactions,
+    repeating: m.repeating,
   );
 
   @override

@@ -110,7 +110,27 @@ class SampleFinanceRepository implements FinanceRepository {
     required DateTime date,
     String note = '',
     String? location,
+    bool everyMonth = false,
   }) async {}
+
+  @override
+  Future<String> startRepeating(String transactionId) async => '';
+
+  @override
+  Future<void> stopRepeating(String repeatingId) async {}
+
+  @override
+  Future<void> resumeRepeating(String repeatingId) async {}
+
+  @override
+  Future<Transaction?> logRepeat(
+    RepeatingEntry repeat,
+    DateTime date, {
+    required String title,
+  }) async => null;
+
+  @override
+  Future<Transaction?> newestRepeatLog(String repeatingId) async => null;
 
   @override
   Future<void> updateTransaction(Transaction transaction) async {}

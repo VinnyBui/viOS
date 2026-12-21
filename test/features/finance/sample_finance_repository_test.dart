@@ -42,6 +42,21 @@ void main() {
     expect(plan.isEmpty, isFalse);
   });
 
+  test('has no repeats, and ignores the repeat writes', () async {
+    final repo = SampleFinanceRepository(now: now);
+    await repo.addTransaction(
+      categoryId: 'sample-c0',
+      amountCents: 100,
+      date: now,
+      everyMonth: true,
+    );
+    await repo.startRepeating('sample-t0');
+    final month = await repo.loadMonth(now);
+    expect(month.repeating, isEmpty);
+    expect(month.dueRepeats(now), isEmpty);
+    expect(await repo.newestRepeatLog('x'), isNull);
+  });
+
   test('other months are empty', () async {
     final repo = SampleFinanceRepository(now: now);
     expect((await repo.loadMonth(DateTime(2026, 11))).transactions, isEmpty);

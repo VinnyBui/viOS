@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +9,31 @@ import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/every_month_row.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
+
+/// Holds the switch's requests, or the save, until the test lets them go.
+class _Slow extends FixtureFinanceRepository {
+  _Slow() : super(demoMonth);
+
+  Completer<void>? toggle, save;
+  int starts = 0;
+
+  @override
+  Future<String> startRepeating(String transactionId) async {
+    starts++;
+    await toggle?.future;
+    return super.startRepeating(transactionId);
+  }
+
+  @override
+  Future<void> updateTransaction(Transaction transaction) async {
+    await save?.future;
+    return super.updateTransaction(transaction);
+  }
+}
 
 /// Home with the entry screen one tap away, as in the app.
 Future<FixtureFinanceRepository> _pump(
@@ -17,12 +41,13 @@ Future<FixtureFinanceRepository> _pump(
   FinanceMonth? month,
   Size size = const Size(390, 844),
   double textScale = 1,
+  FixtureFinanceRepository? repo,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  final repository = FixtureFinanceRepository(month ?? demoMonth);
+  final repository = repo ?? FixtureFinanceRepository(month ?? demoMonth);
   final router = GoRouter(
     initialLocation: Routes.finance,
     routes: [
@@ -77,7 +102,224 @@ Future<void> _openNoodles(WidgetTester tester) =>
 
 Finder get _amount => find.byKey(const ValueKey('amount'));
 
+Finder get _everyMonth => find.text('Every month');
+
+bool _isOn(WidgetTester tester) =>
+    tester.widget<ToggleSwitch>(find.byType(ToggleSwitch)).on;
+
+Future<void> _switch(WidgetTester tester) async {
+  await tester.ensureVisible(_everyMonth);
+  await tester.pumpAndSettle();
+  await tester.tap(_everyMonth);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  group('every month', () {
+    testWidgets('on links the entry and says when it falls due', (
+      tester,
+    ) async {
+      final repository = await _pump(tester);
+      await _openNoodles(tester);
+      expect(_isOn(tester), isFalse);
+
+      await _switch(tester);
+
+      expect(_isOn(tester), isTrue);
+      expect(find.text('Due the 24th each month'), findsOneWidget);
+      expect(_pho(repository).repeatingId, repository.repeats.single.id);
+    });
+
+    testWidgets('off stops it, and Undo resumes it', (tester) async {
+      final repository = await _pump(tester);
+      await _openNoodles(tester);
+      await _switch(tester);
+      await _switch(tester);
+
+      expect(_isOn(tester), isFalse);
+      expect(repository.stopped, hasLength(1));
+      expect(
+        find.text('Stopped repeating. Past entries stay.'),
+        findsOneWidget,
+      );
+      expect(_pho(repository).repeatingId, isNotNull);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_isOn(tester), isTrue);
+      expect(repository.stopped, isEmpty);
+    });
+
+    testWidgets('a failed turn on flips back and says so', (tester) async {
+      final repository = await _pump(tester);
+      await _openNoodles(tester);
+      repository.saveFailsWith = "Couldn't turn on Every month. Try again.";
+
+      await _switch(tester);
+
+      expect(_isOn(tester), isFalse);
+      expect(
+        find.text("Couldn't turn on Every month. Try again."),
+        findsOneWidget,
+      );
+      expect(repository.repeats, isEmpty);
+    });
+
+    testWidgets('a failed turn off flips back and says so', (tester) async {
+      final repository = await _pump(tester);
+      await _openNoodles(tester);
+      await _switch(tester);
+      repository.saveFailsWith = "Couldn't turn off Every month. Try again.";
+
+      await _switch(tester);
+
+      expect(_isOn(tester), isTrue);
+      expect(
+        find.text("Couldn't turn off Every month. Try again."),
+        findsOneWidget,
+      );
+      expect(repository.stopped, isEmpty);
+    });
+
+    testWidgets('a double tap sends one request', (tester) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      repository.toggle = Completer<void>();
+
+      await _switch(tester);
+      expect(_isOn(tester), isTrue);
+      await _switch(tester);
+      expect(_isOn(tester), isTrue);
+
+      repository.toggle!.complete();
+      await tester.pumpAndSettle();
+      expect(repository.starts, 1);
+      expect(repository.stopped, isEmpty);
+    });
+
+    testWidgets('an amount save in flight keeps the link and the amount', (
+      tester,
+    ) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      repository.save = Completer<void>();
+
+      await tester.enterText(_amount, '25');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await _switch(tester);
+      // The switch waits its turn behind the save.
+      expect(repository.starts, 0);
+      repository.save!.complete();
+      await tester.pumpAndSettle();
+
+      expect(_isOn(tester), isTrue);
+      expect(_pho(repository).amountCents, 2500);
+      expect(_pho(repository).repeatingId, isNotNull);
+      expect(repository.repeats.single.amountCents, 2500);
+
+      // A later edit carries into the repeat and keeps the link.
+      await tester.enterText(_amount, '30');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(_isOn(tester), isTrue);
+      expect(repository.repeats.single.amountCents, 3000);
+      // The amount field's cursor timer.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('leaving mid-request still finishes it', (tester) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      repository.toggle = Completer<void>();
+      await _switch(tester);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      repository.toggle!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(_pho(repository).repeatingId, isNotNull);
+    });
+
+    testWidgets('the trash waits for the switch, so Undo keeps the link', (
+      tester,
+    ) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      repository.toggle = Completer<void>();
+      await _switch(tester);
+
+      await tester.tap(find.byTooltip('Delete entry'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryScreen), findsOneWidget);
+      repository.toggle!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryScreen), findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_pho(repository).repeatingId, repository.repeats.single.id);
+    });
+
+    testWidgets('nothing answers while the trash waits, Back included', (
+      tester,
+    ) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      repository.toggle = Completer<void>();
+      await _switch(tester);
+      await tester.tap(find.byTooltip('Delete entry'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Back'), warnIfMissed: false);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryScreen), findsOneWidget);
+
+      repository.toggle!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EntryScreen), findsNothing);
+      expect(find.text('Undo'), findsOneWidget);
+    });
+
+    testWidgets('a switch that fails after leaving still says so', (
+      tester,
+    ) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      repository.toggle = Completer<void>();
+      await _switch(tester);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      repository.saveFailsWith = "Couldn't turn on Every month. Try again.";
+      repository.toggle!.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("Couldn't turn on Every month. Try again."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('on fits at 320dp and 200% text', (tester) async {
+      await _pump(tester, size: const Size(320, 640), textScale: 2);
+      await _openNoodles(tester);
+      await _switch(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Due the 24th each month'), findsOneWidget);
+    });
+  });
+
   testWidgets('tapping a row opens it with everything filled in', (
     tester,
   ) async {

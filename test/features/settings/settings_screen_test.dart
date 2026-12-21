@@ -6,11 +6,13 @@ import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/auth/domain/auth_repository.dart';
+import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/settings/data/app_info.dart';
 import 'package:vi_os/features/settings/presentation/settings_screen.dart';
 
+import '../../../dev/finance_fixtures.dart';
 import '../../fake_auth_repository.dart';
 
 class _Access implements WalletAccess {
@@ -34,6 +36,7 @@ Future<void> _pump(
   FakeAuthRepository auth, {
   List<Uri>? opened,
   bool canOpen = true,
+  FixtureFinanceRepository? finance,
   Size size = const Size(390, 1400),
   double textScale = 1,
 }) async {
@@ -44,6 +47,10 @@ Future<void> _pump(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   final List<Override> overrides = [
     authRepositoryProvider.overrideWithValue(auth),
+    financeRepositoryProvider.overrideWithValue(
+      finance ?? FixtureFinanceRepository(demoMonth),
+    ),
+    todayProvider.overrideWithValue(fixtureToday),
     walletAccessChannelProvider.overrideWithValue(_Access()),
     walletStatusStoreProvider.overrideWithValue(_Store()),
     appVersionProvider.overrideWith((ref) async => '1.0.0 (build 142)'),
@@ -65,6 +72,42 @@ FakeAuthRepository _auth({String? nickname}) =>
     FakeAuthRepository(signedIn: true)..nickname = nickname;
 
 void main() {
+  group('repeating entries row', () {
+    testWidgets('says None with nothing repeating', (tester) async {
+      await _pump(tester, _auth());
+      expect(find.text('Repeating entries'), findsOneWidget);
+      expect(find.text('None'), findsOneWidget);
+    });
+
+    testWidgets('counts them', (tester) async {
+      final repository = FixtureFinanceRepository(demoMonth);
+      for (final id in ['t1', 't2', 't3']) {
+        await repository.startRepeating(id);
+      }
+      await _pump(tester, _auth(), finance: repository);
+      expect(find.text('3'), findsOneWidget);
+    });
+
+    testWidgets('stays, without a count, when finance fails to load', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _auth(),
+        finance: FixtureFinanceRepository(demoMonth, failWith: 'offline'),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Repeating entries'), findsOneWidget);
+      expect(find.text('None'), findsNothing);
+    });
+
+    testWidgets('fits at 320dp and 200% text', (tester) async {
+      await _pump(tester, _auth(), size: const Size(320, 1600), textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.text('None'), findsOneWidget);
+    });
+  });
+
   group('profile card', () {
     testWidgets('shows the nickname, email and initial', (tester) async {
       await _pump(tester, _auth(nickname: 'anna'));

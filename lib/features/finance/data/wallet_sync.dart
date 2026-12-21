@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -293,7 +294,8 @@ class WalletNoticeChoice extends Notifier<WalletNotice?> {
 }
 
 /// Logs waiting wallet payments when Finance opens and each time the app
-/// comes back to the front, then refreshes the months on screen.
+/// comes back to the front, then refreshes the months on screen. Coming back
+/// on a new day also moves today on.
 class WalletSync extends ConsumerStatefulWidget {
   const WalletSync({super.key, required this.child});
 
@@ -315,7 +317,7 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _sync);
+    _lifecycle = AppLifecycleListener(onResume: _resumed);
     // The listener says so when it keeps a payment or a background run
     // finishes; the background run may have logged entries already.
     _channel.setMethodCallHandler((call) async {
@@ -329,6 +331,14 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
     _channel.setMethodCallHandler(null);
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  void _resumed() {
+    // Left open overnight. The month shown only moves if this month did.
+    if (!DateUtils.isSameDay(ref.read(todayProvider), DateTime.now())) {
+      ref.invalidate(todayProvider);
+    }
+    _sync();
   }
 
   Future<void> _sync({bool refresh = false}) async {
