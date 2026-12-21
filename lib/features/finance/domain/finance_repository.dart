@@ -13,13 +13,15 @@ abstract interface class FinanceRepository {
   Future<DateTime?> firstDataMonth();
 
   /// Logs [amountCents] (always positive) against [categoryId] on the day
-  /// of [date]. Throws [FinanceFailure] with a user-facing message on failure.
+  /// of [date]. With [everyMonth], it also starts repeating, all or nothing.
+  /// Throws [FinanceFailure] with a user-facing message on failure.
   Future<void> addTransaction({
     required String categoryId,
     required int amountCents,
     required DateTime date,
     String note = '',
     String? location,
+    bool everyMonth = false,
   });
 
   /// Replaces what was logged as [transaction]'s id with [transaction].
@@ -32,6 +34,32 @@ abstract interface class FinanceRepository {
   /// Puts back a deleted [transaction] as it was, id and all, for Undo.
   /// Throws [FinanceFailure] with a user-facing message on failure.
   Future<void> restoreTransaction(Transaction transaction);
+
+  /// Turns "every month" on for the entry and returns the repeat's id. A
+  /// stopped repeat starts again with this entry's values. Throws
+  /// [FinanceFailure] with a user-facing message on failure.
+  Future<String> startRepeating(String transactionId);
+
+  /// Stops it showing as due; logged entries keep their link. Throws
+  /// [FinanceFailure] with a user-facing message on failure.
+  Future<void> stopRepeating(String repeatingId);
+
+  /// Undo of [stopRepeating]: the repeat comes back as it was. Throws
+  /// [FinanceFailure] with a user-facing message on failure.
+  Future<void> resumeRepeating(String repeatingId);
+
+  /// Logs [repeat] on the day of [date] and returns the entry; null when that
+  /// month already has one. [title] names it in the failure message. Throws
+  /// [FinanceFailure] with a user-facing message on failure.
+  Future<Transaction?> logRepeat(
+    RepeatingEntry repeat,
+    DateTime date, {
+    required String title,
+  });
+
+  /// The latest dated entry linked to the repeat, or null when none is left.
+  /// Throws [FinanceFailure] with a user-facing message on failure.
+  Future<Transaction?> newestRepeatLog(String repeatingId);
 
   /// The plan as it stands for [month]. Throws [FinanceFailure] with a
   /// user-facing message on failure.

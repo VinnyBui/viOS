@@ -106,6 +106,55 @@ bool _enabled(WidgetTester tester, Finder button) =>
     tester.widget<ButtonStyleButton>(button).onPressed != null;
 
 void main() {
+  group('every month', () {
+    Future<void> turnOn(WidgetTester tester) async {
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Every month'));
+      await tester.tap(find.text('Every month'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Done'));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('counts on the chip and starts a repeat', (tester) async {
+      final repository = await _pump(tester);
+      await _type(tester, '12');
+      await turnOn(tester);
+      expect(find.bySemanticsLabel('Details, 1 added. Edit'), findsOneWidget);
+
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+
+      expect(repository.repeats.single.amountCents, 1200);
+    });
+
+    testWidgets('is cleared by add another', (tester) async {
+      final repository = await _pump(tester);
+      await _type(tester, '12');
+      await turnOn(tester);
+      await tester.tap(find.text('Save and add another'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Add a location or note'), findsOneWidget);
+
+      await _type(tester, '7');
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+
+      expect(repository.repeats, hasLength(1));
+      expect(repository.month.transactions, hasLength(2));
+    });
+
+    testWidgets('the sheet fits at 320dp and 200% text', (tester) async {
+      await _pump(tester, size: const Size(320, 640), textScale: 2);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Every month'), findsOneWidget);
+    });
+  });
+
   testWidgets('save logs the entry and Home shows it', (tester) async {
     final repository = await _pump(tester);
     expect(find.text('New entry'), findsOneWidget);
@@ -278,6 +327,11 @@ void main() {
       'Dinner with the whole team after the offsite' * 4,
     );
     expect(tester.takeException(), isNull);
+    // The sheet scrolls down to Done, under "Every month", once the field
+    // has finished bringing itself into view.
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

@@ -18,6 +18,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
+import 'every_month_row.dart';
 import 'month_switcher.dart';
 
 /// Log one transaction, or several in a row: the amount on the keypad, one
@@ -66,6 +67,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   FinanceMonth? _shown;
   late var _note = widget.prefill?.note.trim() ?? '';
   late var _location = widget.prefill?.location.trim() ?? '';
+  var _everyMonth = false;
   var _picking = false;
   var _saving = false;
 
@@ -167,6 +169,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       builder: (_) => DetailsSheet(
         location: _location,
         note: _note,
+        everyMonth: _everyMonth,
+        onEveryMonth: (on) => setState(() => _everyMonth = on),
         onChanged: (location, note) => setState(() {
           _location = location.trim();
           _note = note.trim();
@@ -183,6 +187,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _saving = true;
       _status = null;
     });
+    // Read up front: the screen can be closed while it saves.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final everyMonth = _everyMonth;
     try {
       await ref
           .read(financeRepositoryProvider)
@@ -192,6 +199,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             date: _date,
             note: _note,
             location: _location.isEmpty ? null : _location,
+            everyMonth: everyMonth,
           );
     } catch (e) {
       if (!mounted) return;
@@ -207,9 +215,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       return;
     }
 
-    ref.read(lastCategoryProvider.notifier).choose(category.id);
-    // Home and any open month refresh from the server.
-    ref.invalidate(financeMonthProvider(DateTime(_date.year, _date.month)));
+    container.read(lastCategoryProvider.notifier).choose(category.id);
+    // Home and any open month refresh from the server. A new repeat shows
+    // in every month.
+    container.invalidate(
+      everyMonth
+          ? financeMonthProvider
+          : financeMonthProvider(DateTime(_date.year, _date.month)),
+    );
     if (!mounted) return;
     if (!another) {
       // A split's share is the end of the split: back Home, which drops
@@ -228,6 +241,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _amount = const AmountEntry();
       _note = '';
       _location = '';
+      _everyMonth = false;
       _status = (
         text: 'Saved ${formatMoney(cents)} · ${category.name}',
         error: false,
@@ -333,7 +347,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 const _Header(),
                 _ContextChips(
                   day: dayLabel(_date, today),
-                  filled: (_location.isEmpty ? 0 : 1) + (_note.isEmpty ? 0 : 1),
+                  filled:
+                      (_location.isEmpty ? 0 : 1) +
+                      (_note.isEmpty ? 0 : 1) +
+                      (_everyMonth ? 1 : 0),
                   onDay: _pickDay,
                   onDetails: _editDetails,
                 ),
@@ -389,7 +406,7 @@ class _ContextChips extends StatelessWidget {
 
   final String day;
 
-  /// How many of location and note have text.
+  /// How many of location, note and "every month" are set.
   final int filled;
   final VoidCallback onDay, onDetails;
 
@@ -1518,9 +1535,13 @@ class DetailsSheet extends StatefulWidget {
     required this.location,
     required this.note,
     required this.onChanged,
+    required this.everyMonth,
+    required this.onEveryMonth,
   });
 
   final String location, note;
+  final bool everyMonth;
+  final ValueChanged<bool> onEveryMonth;
   final void Function(String location, String note) onChanged;
 
   @override
@@ -1535,6 +1556,7 @@ class _DetailsSheetState extends State<DetailsSheet> {
 
   late final _location = TextEditingController(text: widget.location);
   late final _note = TextEditingController(text: widget.note);
+  late var _everyMonth = widget.everyMonth;
 
   @override
   void initState() {
@@ -1607,6 +1629,13 @@ class _DetailsSheetState extends State<DetailsSheet> {
               prefixIcon: const Icon(Icons.edit_outlined),
               counterText: _counter(_note, _noteMax),
             ),
+          ),
+          EveryMonthRow.sheet(
+            on: _everyMonth,
+            onChanged: (on) {
+              widget.onEveryMonth(on);
+              setState(() => _everyMonth = on);
+            },
           ),
           const SizedBox(height: 12),
           PressScale(

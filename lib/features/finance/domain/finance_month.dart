@@ -1,4 +1,7 @@
+import 'repeating_entry.dart';
 import 'wallet_payment.dart';
+
+export 'repeating_entry.dart';
 
 /// The five groups of the monthly plan, in the owner's sheet order.
 enum BudgetGroup { income, savings, bills, expenses, debt }
@@ -71,6 +74,7 @@ class Transaction {
     this.walletKey,
     Wallet? wallet,
     this.categoryGuessed = false,
+    this.repeatingId,
     // ignore: prefer_initializing_formals (named parameters can't be private)
   }) : _wallet = wallet;
 
@@ -98,7 +102,11 @@ class Transaction {
   /// The category was a fallback guess; saving or re-filing clears it.
   final bool categoryGuessed;
 
-  /// [location] takes a function so it can be cleared to null.
+  /// The repeat this entry belongs to, or null.
+  final String? repeatingId;
+
+  /// [location] and [repeatingId] take a function so they can be cleared to
+  /// null.
   Transaction copyWith({
     String? categoryId,
     int? amountCents,
@@ -106,6 +114,7 @@ class Transaction {
     String? note,
     String? Function()? location,
     bool? categoryGuessed,
+    String? Function()? repeatingId,
   }) => Transaction(
     id: id,
     categoryId: categoryId ?? this.categoryId,
@@ -117,6 +126,7 @@ class Transaction {
     walletKey: walletKey,
     wallet: wallet,
     categoryGuessed: categoryGuessed ?? this.categoryGuessed,
+    repeatingId: repeatingId == null ? this.repeatingId : repeatingId(),
   );
 }
 
@@ -126,12 +136,16 @@ class FinanceMonth {
     required DateTime month,
     required this.categories,
     required this.transactions,
+    this.repeating = const [],
   }) : month = DateTime(month.year, month.month);
 
   /// The first day of the month.
   final DateTime month;
   final List<Category> categories;
   final List<Transaction> transactions;
+
+  /// The user's active repeats, whether or not this month has logged them.
+  final List<RepeatingEntry> repeating;
 
   late final Map<String, Category> _byId = {
     for (final c in categories) c.id: c,
@@ -247,7 +261,41 @@ class FinanceMonth {
         for (final t in transactions)
           if (!ids.contains(t.id)) t,
       ],
+      repeating: repeating,
     );
+  }
+
+  /// What a repeat is called: its place, else its note, else its category.
+  String repeatTitle(RepeatingEntry repeat) {
+    final place = repeat.location?.trim() ?? '';
+    if (place.isNotEmpty) return place;
+    final note = repeat.note.trim();
+    if (note.isNotEmpty) return note;
+    return _byId[repeat.categoryId]?.name ?? 'No category';
+  }
+
+  /// The repeats still to log for this month, by due day then title. The
+  /// current month shows each from 7 days before its day; a past month shows
+  /// all it missed, and a future month none.
+  List<RepeatingEntry> dueRepeats(DateTime today) {
+    final thisMonth = DateTime(today.year, today.month);
+    if (month.isAfter(thisMonth)) return const [];
+    final current = month == thisMonth;
+    final logged = {for (final t in transactions) ?t.repeatingId};
+    return [
+      for (final r in repeating)
+        if (month.isAfter(r.startsMonth) &&
+            _byId.containsKey(r.categoryId) &&
+            !logged.contains(r.id) &&
+            (!current || today.day >= r.dueDay(month) - 7))
+          r,
+    ]..sort((a, b) {
+      final byDay = a.dueDay(month) - b.dueDay(month);
+      if (byDay != 0) return byDay;
+      return repeatTitle(a)
+          .toLowerCase()
+          .compareTo(repeatTitle(b).toLowerCase());
+    });
   }
 
   int get length => DateTime(month.year, month.month + 1, 0).day;

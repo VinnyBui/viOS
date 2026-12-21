@@ -81,6 +81,149 @@ void main() {
     });
   });
 
+  group('dueRepeats', () {
+    RepeatingEntry repeat(
+      String id, {
+      int day = 16,
+      DateTime? starts,
+      String category = 'bills',
+      String note = '',
+      String? location,
+    }) => RepeatingEntry(
+      id: id,
+      categoryId: category,
+      amountCents: 4500,
+      note: note,
+      location: location,
+      dayOfMonth: day,
+      startsMonth: starts ?? DateTime(2026, 1),
+    );
+
+    FinanceMonth monthOf(
+      DateTime month,
+      List<RepeatingEntry> repeating, {
+      List<Transaction> transactions = const [],
+    }) => FinanceMonth(
+      month: month,
+      categories: const [
+        Category(
+          id: 'bills',
+          name: 'Bills',
+          group: BudgetGroup.bills,
+          budgetCents: 10000,
+          icon: CategoryIcon.bill,
+        ),
+      ],
+      transactions: transactions,
+      repeating: repeating,
+    );
+
+    List<String> due(FinanceMonth month, DateTime today) => [
+      for (final r in month.dueRepeats(today)) r.id,
+    ];
+
+    final october = DateTime(2026, 10);
+
+    test('shows from 7 days before the due day until the month ends', () {
+      final month = monthOf(october, [repeat('a', day: 16)]);
+      expect(due(month, DateTime(2026, 10, 8)), isEmpty);
+      expect(due(month, DateTime(2026, 10, 9)), ['a']);
+      expect(due(month, DateTime(2026, 10, 31)), ['a']);
+    });
+
+    test('a day in the first 8 shows from the 1st', () {
+      final month = monthOf(october, [repeat('a', day: 8)]);
+      expect(due(month, DateTime(2026, 10, 1)), ['a']);
+    });
+
+    test('day 31 falls on the last day of a short month', () {
+      final r = repeat('a', day: 31);
+      expect(r.dueDay(DateTime(2026, 11)), 30);
+      expect(r.dueDay(DateTime(2027, 2)), 28);
+      expect(r.dueDay(DateTime(2028, 2)), 29);
+      expect(r.dueDay(DateTime(2026, 12)), 31);
+      final november = monthOf(DateTime(2026, 11), [r]);
+      expect(due(november, DateTime(2026, 11, 22)), isEmpty);
+      expect(due(november, DateTime(2026, 11, 23)), ['a']);
+    });
+
+    test('nothing up to and including the month it started', () {
+      final month = monthOf(october, [
+        repeat('same', starts: october),
+        repeat('later', starts: DateTime(2026, 11)),
+        repeat('before', starts: DateTime(2026, 9)),
+      ]);
+      expect(due(month, DateTime(2026, 10, 20)), ['before']);
+    });
+
+    test('a past month shows what it missed, whatever the day', () {
+      final month = monthOf(DateTime(2026, 9), [repeat('a', day: 28)]);
+      expect(due(month, DateTime(2026, 10, 1)), ['a']);
+    });
+
+    test('a future month shows nothing', () {
+      final month = monthOf(DateTime(2026, 11), [repeat('a', day: 1)]);
+      expect(due(month, DateTime(2026, 10, 31)), isEmpty);
+    });
+
+    test('hides while its category is not in the plan', () {
+      final month = monthOf(october, [repeat('a', category: 'gone')]);
+      expect(due(month, DateTime(2026, 10, 20)), isEmpty);
+    });
+
+    test('is not due once logged, and is again if that is left out', () {
+      final month = monthOf(
+        october,
+        [repeat('a')],
+        transactions: [
+          Transaction(
+            id: 't',
+            categoryId: 'bills',
+            amountCents: 4500,
+            date: DateTime(2026, 10, 2),
+            repeatingId: 'a',
+          ),
+        ],
+      );
+      final today = DateTime(2026, 10, 20);
+      expect(due(month, today), isEmpty);
+      expect(due(month.without({'t'}), today), ['a']);
+    });
+
+    test('titles by place, note, category, and sorts by day then title', () {
+      final repeats = [
+        repeat('place', day: 3, location: 'Verizon', note: 'Phone'),
+        repeat('note', day: 3, note: 'gym'),
+        repeat('category', day: 3),
+        repeat('first', day: 1, note: 'Zzz'),
+        repeat('none', day: 20, category: 'gone'),
+      ];
+      final month = monthOf(october, repeats);
+      expect(
+        [for (final r in repeats) month.repeatTitle(r)],
+        ['Verizon', 'gym', 'Bills', 'Zzz', 'No category'],
+      );
+      expect(due(month, DateTime(2026, 10, 20)), [
+        'first',
+        'category',
+        'note',
+        'place',
+      ]);
+    });
+
+    test('copyWith keeps the link unless told to clear it', () {
+      final entry = Transaction(
+        id: 't',
+        categoryId: 'bills',
+        amountCents: 1,
+        date: october,
+        repeatingId: 'a',
+      );
+      expect(entry.copyWith(amountCents: 2).repeatingId, 'a');
+      expect(entry.copyWith(repeatingId: () => null).repeatingId, isNull);
+    });
+  });
+
   group('monthSummary', () {
     test('names the one category that is over', () {
       expect(

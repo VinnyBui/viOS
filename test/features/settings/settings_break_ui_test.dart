@@ -61,6 +61,9 @@ List<Override> _overrides(
   bool canOpen = true,
 }) => [
   authRepositoryProvider.overrideWithValue(auth),
+  financeRepositoryProvider.overrideWithValue(
+    fx.FixtureFinanceRepository(fx.emptyMonth),
+  ),
   walletAccessChannelProvider.overrideWithValue(_Access()),
   walletStatusStoreProvider.overrideWithValue(_Store()),
   appVersionProvider.overrideWith(
@@ -106,9 +109,6 @@ FakeAuthRepository _auth({String? nickname}) =>
 Widget _routed(FakeAuthRepository auth) => ProviderScope(
   overrides: [
     ..._overrides(auth),
-    financeRepositoryProvider.overrideWithValue(
-      fx.FixtureFinanceRepository(fx.emptyMonth),
-    ),
     fitnessRepositoryProvider.overrideWithValue(
       FakeFitnessRepository(FitnessLog.empty),
     ),

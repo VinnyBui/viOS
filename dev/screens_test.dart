@@ -214,6 +214,45 @@ final _september = FinanceMonth(
   ],
 );
 
+RepeatingEntry _repeat(
+  String id,
+  String category,
+  String title,
+  int cents,
+  int day,
+) => RepeatingEntry(
+  id: id,
+  categoryId: category,
+  amountCents: cents,
+  location: title,
+  dayOfMonth: day,
+  startsMonth: DateTime(2026, 8),
+);
+
+/// October with rent, insurance and a paycheck waiting, and one repeat
+/// already logged.
+final _repeatingMonth = FinanceMonth(
+  month: demoMonth.month,
+  categories: demoMonth.categories,
+  transactions: [
+    ...demoMonth.transactions,
+    Transaction(
+      id: 'gym-oct',
+      categoryId: 'care',
+      amountCents: 3500,
+      date: DateTime(2026, 10, 3),
+      location: 'Gym',
+      repeatingId: 'gym',
+    ),
+  ],
+  repeating: [
+    _repeat('gym', 'care', 'Gym', 3500, 3),
+    _repeat('insurance', 'insurance', 'Insurance', 26227, 25),
+    _repeat('car', 'car', 'Car loan', 50000, 28),
+    _repeat('pay', 'pay', 'Paycheck', 100000, 25),
+  ],
+);
+
 class _WalletAccess implements WalletAccess {
   _WalletAccess(this.on);
 
@@ -523,13 +562,35 @@ void main() {
         await _tap(tester, find.text('Done'));
       }
     }
-    await _shot(tester, 'first_run_own_home', {
-      1: find.byTooltip('Budget'),
-    });
+    await _shot(tester, 'first_run_own_home', {1: find.byTooltip('Budget')});
     await _tap(tester, find.byTooltip('Budget'));
-    await _shot(tester, 'first_run_own_budget', {
-      1: find.text('Income'),
-    });
+    await _shot(tester, 'first_run_own_budget', {1: find.text('Income')});
+  });
+
+  testWidgets('repeating entries', (tester) async {
+    await _app(tester, month: _repeatingMonth);
+    await _shot(tester, 'home_due', {1: find.text('2 due · 1 expected')});
+    await _tap(tester, find.text('2 due · 1 expected'));
+    await _shot(tester, 'due_sheet', {1: find.text('Log').first});
+    await _tap(tester, find.text('Log').first);
+    await _shot(tester, 'due_sheet_logged', {1: find.text('Undo')});
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+
+    await _tap(tester, find.bySemanticsLabel('Menu'));
+    await _tap(tester, find.byTooltip('Settings'));
+    await _tap(tester, find.text('Repeating entries'));
+    await _shot(tester, 'repeating', {1: find.text('Gym')});
+    await _tap(tester, find.text('Gym'));
+    await _shot(tester, 'entry_repeating', {1: find.text('Every month')});
+  });
+
+  testWidgets('repeating entries, none', (tester) async {
+    await _app(tester);
+    await _tap(tester, find.bySemanticsLabel('Menu'));
+    await _tap(tester, find.byTooltip('Settings'));
+    await _tap(tester, find.text('Repeating entries'));
+    await _shot(tester, 'repeating_empty');
   });
 
   testWidgets('wallet payments', (tester) async {
@@ -546,6 +607,7 @@ void main() {
       3: find.text('How it works'),
       4: find.text('Check for updates'),
       5: find.text('Replay intro'),
+      6: find.text('Repeating entries'),
     });
 
     await _tap(tester, find.text('Open on'));
