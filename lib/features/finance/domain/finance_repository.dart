@@ -1,3 +1,4 @@
+import 'analytics.dart';
 import 'budget_plan.dart';
 import 'finance_month.dart';
 
@@ -12,8 +13,14 @@ abstract interface class FinanceRepository {
   /// neither. Throws [FinanceFailure] with a user-facing message on failure.
   Future<DateTime?> firstDataMonth();
 
+  /// Every entry of [today]'s month and the five before, with their
+  /// categories (removed ones too), and whether anything was logged earlier.
+  /// Throws [FinanceFailure] with a user-facing message on failure.
+  Future<SpendingHistory> loadHistory(DateTime today);
+
   /// Logs [amountCents] (always positive) against [categoryId] on the day
-  /// of [date]. With [everyMonth], it also starts repeating, all or nothing.
+  /// of [date]. [items] and [splitBillId] come from the split it was logged
+  /// from. With [everyMonth], it also starts repeating. All or nothing.
   /// Throws [FinanceFailure] with a user-facing message on failure.
   Future<void> addTransaction({
     required String categoryId,
@@ -22,6 +29,8 @@ abstract interface class FinanceRepository {
     String note = '',
     String? location,
     bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
   });
 
   /// Replaces what was logged as [transaction]'s id with [transaction].
@@ -31,7 +40,8 @@ abstract interface class FinanceRepository {
   /// Throws [FinanceFailure] with a user-facing message on failure.
   Future<void> deleteTransaction(String id);
 
-  /// Puts back a deleted [transaction] as it was, id and all, for Undo.
+  /// Puts back a deleted [transaction] as it was, id, items, bill link and
+  /// all, for Undo.
   /// Throws [FinanceFailure] with a user-facing message on failure.
   Future<void> restoreTransaction(Transaction transaction);
 

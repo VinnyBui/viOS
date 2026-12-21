@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/analytics.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
@@ -28,7 +29,11 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
   static const _entryColumns =
       'id, category_id, amount_cents, occurred_on, note, location, '
-      'created_at, wallet_key, category_guessed, repeating_id';
+      'created_at, wallet_key, category_guessed, repeating_id, '
+      'split_bill_id, receipt_items(line_no, name, cents, my_cents)';
+
+  /// The most rows the API hands back at once.
+  static const _page = 1000;
 
   /// Postgres's code for a broken unique rule.
   static const _duplicate = '23505';
@@ -104,11 +109,76 @@ class SupabaseFinanceRepository implements FinanceRepository {
     walletKey: row['wallet_key'] as String?,
     categoryGuessed: row['category_guessed'] as bool? ?? false,
     repeatingId: row['repeating_id'] as String?,
+    splitBillId: row['split_bill_id'] as String?,
+    items: _items(row['receipt_items']),
     createdAt: switch (row['created_at']) {
       final String at => DateTime.parse(at),
       _ => null,
     },
   );
+
+  static List<ReceiptLine> _items(Object? rows) {
+    final sorted = [...(rows as List? ?? const []).cast<Map<String, dynamic>>()]
+      ..sort((a, b) => (a['line_no'] as num).compareTo(b['line_no'] as num));
+    return [
+      for (final row in sorted)
+        ReceiptLine(
+          name: row['name'] as String,
+          cents: (row['cents'] as num).toInt(),
+          myCents: (row['my_cents'] as num?)?.toInt(),
+        ),
+    ];
+  }
+
+  @override
+  Future<SpendingHistory> loadHistory(DateTime today) =>
+      _guard("Couldn't load your spending. Try again.", () async {
+        final start = _date(historyStart(today));
+        final next = _date(DateTime(today.year, today.month + 1));
+
+        Future<List<Transaction>> entries() async {
+          final all = <Transaction>[];
+          while (true) {
+            final rows = await _client
+                .from('transactions')
+                .select(_entryColumns)
+                .gte('occurred_on', start)
+                .lt('occurred_on', next)
+                .order('occurred_on', ascending: true)
+                .order('created_at', ascending: true)
+                // Ties would let a row slip between two pages.
+                .order('id', ascending: true)
+                .range(all.length, all.length + _page - 1);
+            all.addAll(rows.map(_transaction));
+            if (rows.length < _page) return all;
+          }
+        }
+
+        final (list, categories, earlier) = await (
+          entries(),
+          _client.from('categories').select('id, group, name, icon'),
+          _client
+              .from('transactions')
+              .select('id')
+              .lt('occurred_on', start)
+              .limit(1),
+        ).wait;
+        return SpendingHistory(
+          today: today,
+          entries: list,
+          categories: [
+            for (final row in categories)
+              Category(
+                id: row['id'] as String,
+                name: row['name'] as String,
+                group: BudgetGroup.values.byName(row['group'] as String),
+                budgetCents: 0,
+                icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
+              ),
+          ],
+          hasEarlier: earlier.isNotEmpty,
+        );
+      });
 
   @override
   Future<DateTime?> firstDataMonth() async {
@@ -145,6 +215,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
     String note = '',
     String? location,
     bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
   }) {
     final place = location?.trim() ?? '';
     final entry = {
@@ -154,19 +226,35 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'note': note.trim(),
       'location': place.isEmpty ? null : place,
     };
-    return _guard(
-      "Couldn't save it. Try again.",
-      () => everyMonth
-          ? _client.rpc<void>(
-              'add_repeating_transaction',
-              params: {
-                for (final MapEntry(:key, :value) in entry.entries)
-                  'p_$key': value,
-              },
-            )
-          : _client.from('transactions').insert(entry),
-    );
+    return _guard("Couldn't save it. Try again.", () {
+      if (items.isNotEmpty || splitBillId != null) {
+        return _saveEntry(entry, {
+          'p_items': _itemRows(items),
+          'p_split_bill_id': splitBillId,
+          'p_every_month': everyMonth,
+        });
+      }
+      return everyMonth
+          ? _client.rpc<void>('add_repeating_transaction', params: _args(entry))
+          : _client.from('transactions').insert(entry);
+    });
   }
+
+  /// An entry with items or a bill link goes through one RPC, so none of it
+  /// is saved without the rest.
+  Future<void> _saveEntry(
+    Map<String, Object?> entry,
+    Map<String, Object?> more,
+  ) => _client.rpc<void>('save_entry', params: {..._args(entry), ...more});
+
+  static Map<String, Object?> _args(Map<String, Object?> columns) => {
+    for (final MapEntry(:key, :value) in columns.entries) 'p_$key': value,
+  };
+
+  static List<Map<String, Object?>> _itemRows(List<ReceiptLine> items) => [
+    for (final item in items)
+      {'name': item.name, 'cents': item.cents, 'my_cents': item.myCents},
+  ];
 
   @override
   Future<void> updateTransaction(Transaction transaction) =>
@@ -192,20 +280,27 @@ class SupabaseFinanceRepository implements FinanceRepository {
   );
 
   @override
-  Future<void> restoreTransaction(Transaction transaction) => _guard(
-    "Couldn't put it back. Try again.",
-    () => _client.from('transactions').insert({
-      'id': transaction.id,
-      ..._row(transaction),
-      // Undo keeps the wallet mark and the guess.
-      'category_guessed': transaction.categoryGuessed,
-      'wallet_key': ?(transaction.walletKey ?? _keyFor(transaction)),
-      // And the month stays logged for its repeat.
-      'repeating_id': ?transaction.repeatingId,
-      if (transaction.createdAt case final at?)
-        'created_at': at.toUtc().toIso8601String(),
-    }),
-  );
+  Future<void> restoreTransaction(Transaction transaction) =>
+      _guard("Couldn't put it back. Try again.", () {
+        final row = {
+          'id': transaction.id,
+          ..._row(transaction),
+          // Undo keeps the wallet mark and the guess.
+          'category_guessed': transaction.categoryGuessed,
+          'wallet_key': ?(transaction.walletKey ?? _keyFor(transaction)),
+          // And the month stays logged for its repeat.
+          'repeating_id': ?transaction.repeatingId,
+          if (transaction.createdAt case final at?)
+            'created_at': at.toUtc().toIso8601String(),
+        };
+        if (transaction.items.isEmpty && transaction.splitBillId == null) {
+          return _client.from('transactions').insert(row);
+        }
+        return _saveEntry(row, {
+          'p_items': _itemRows(transaction.items),
+          'p_split_bill_id': transaction.splitBillId,
+        });
+      });
 
   @override
   Future<String> startRepeating(String transactionId) => _guard(

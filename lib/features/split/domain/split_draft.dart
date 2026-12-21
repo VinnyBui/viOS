@@ -1,3 +1,4 @@
+import '../../finance/domain/receipt_line.dart';
 import 'receipt.dart';
 import 'split_math.dart';
 
@@ -208,6 +209,23 @@ class SplitDraft {
   );
 
   List<int> get evenShares => splitEven(totalCents, people.length);
+
+  /// The items as saved with the owner's entry: their part of each, as the
+  /// result screen shows it, and nobody else's.
+  List<ReceiptLine> get receiptLines => [
+    for (final item in items)
+      ReceiptLine(
+        name: item.name.length > ReceiptLine.maxName
+            ? item.name.substring(0, ReceiptLine.maxName)
+            : item.name,
+        cents: item.cents,
+        myCents: mode == SplitMode.even
+            ? null
+            : item.owners.contains(0)
+            ? (item.cents / item.owners.length).round()
+            : 0,
+      ),
+  ];
 
   SplitDraft copyWith({
     SplitMode? mode,

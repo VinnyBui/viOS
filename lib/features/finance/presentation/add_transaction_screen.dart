@@ -45,10 +45,16 @@ class EntryPrefill {
     required this.amountCents,
     this.note = '',
     this.location = '',
+    this.items = const [],
+    this.splitBillId,
   });
 
   final int amountCents;
   final String note, location;
+
+  /// The split's items and its saved group bill, kept with the entry.
+  final List<ReceiptLine> items;
+  final String? splitBillId;
 }
 
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
@@ -68,6 +74,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late var _note = widget.prefill?.note.trim() ?? '';
   late var _location = widget.prefill?.location.trim() ?? '';
   var _everyMonth = false;
+
+  /// Saved with the next entry only.
+  late var _items = widget.prefill?.items ?? const <ReceiptLine>[];
+  late var _splitBillId = widget.prefill?.splitBillId;
   var _picking = false;
   var _saving = false;
 
@@ -200,6 +210,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             note: _note,
             location: _location.isEmpty ? null : _location,
             everyMonth: everyMonth,
+            items: _items,
+            splitBillId: _splitBillId,
           );
     } catch (e) {
       if (!mounted) return;
@@ -242,6 +254,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _note = '';
       _location = '';
       _everyMonth = false;
+      _items = const [];
+      _splitBillId = null;
       _status = (
         text: 'Saved ${formatMoney(cents)} · ${category.name}',
         error: false,

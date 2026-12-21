@@ -1,6 +1,7 @@
 // Dev-only data for the finance screens: the owner's budget sheet with a
 // realistic October, and worst cases. Used by the dev harness and tests;
 // never built into the APK.
+import 'package:vi_os/features/finance/domain/analytics.dart';
 import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
@@ -639,6 +640,22 @@ class FixtureFinanceRepository implements FinanceRepository {
   }
 
   @override
+  Future<SpendingHistory> loadHistory(DateTime today) async {
+    await hold;
+    _check(failWith);
+    final start = historyStart(today);
+    return SpendingHistory(
+      today: today,
+      entries: _all.toList(),
+      categories: {
+        for (final m in [...others.values, month])
+          for (final c in m.categories) c.id: c,
+      }.values.toList(),
+      hasEarlier: _all.any((t) => t.date.isBefore(start)),
+    );
+  }
+
+  @override
   Future<DateTime?> firstDataMonth() async {
     _check(failWith);
     return firstMonth;
@@ -652,6 +669,8 @@ class FixtureFinanceRepository implements FinanceRepository {
     String note = '',
     String? location,
     bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
   }) async {
     _check(saveFailsWith ?? failWith);
     final entry = Transaction(
@@ -661,6 +680,8 @@ class FixtureFinanceRepository implements FinanceRepository {
       date: DateTime(date.year, date.month, date.day),
       note: note,
       location: location,
+      items: items,
+      splitBillId: splitBillId,
     );
     _add(entry);
     if (everyMonth) await startRepeating(entry.id);

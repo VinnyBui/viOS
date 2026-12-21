@@ -1,6 +1,8 @@
+import 'receipt_line.dart';
 import 'repeating_entry.dart';
 import 'wallet_payment.dart';
 
+export 'receipt_line.dart';
 export 'repeating_entry.dart';
 
 /// The five groups of the monthly plan, in the owner's sheet order.
@@ -75,6 +77,8 @@ class Transaction {
     Wallet? wallet,
     this.categoryGuessed = false,
     this.repeatingId,
+    this.items = const [],
+    this.splitBillId,
     // ignore: prefer_initializing_formals (named parameters can't be private)
   }) : _wallet = wallet;
 
@@ -105,6 +109,12 @@ class Transaction {
   /// The repeat this entry belongs to, or null.
   final String? repeatingId;
 
+  /// The items of the split it was logged from, in bill order.
+  final List<ReceiptLine> items;
+
+  /// The saved group bill it was logged from, or null.
+  final String? splitBillId;
+
   /// [location] and [repeatingId] take a function so they can be cleared to
   /// null.
   Transaction copyWith({
@@ -127,6 +137,8 @@ class Transaction {
     wallet: wallet,
     categoryGuessed: categoryGuessed ?? this.categoryGuessed,
     repeatingId: repeatingId == null ? this.repeatingId : repeatingId(),
+    items: items,
+    splitBillId: splitBillId,
   );
 }
 

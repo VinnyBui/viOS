@@ -322,6 +322,8 @@ class _GroupBillFooterState extends ConsumerState<GroupBillFooter> {
                   extra: EntryPrefill(
                     amountCents: mine,
                     location: draft.place.trim(),
+                    items: draft.receiptLines,
+                    splitBillId: target.billId,
                     note:
                         'My share of ${formatMoney(draft.totalCents)}, '
                         'split ${draft.people.length} ways',

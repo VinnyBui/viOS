@@ -57,6 +57,12 @@ void main() {
     expect(await repo.newestRepeatLog('x'), isNull);
   });
 
+  test('has six months of sample spending', () async {
+    final history = await SampleFinanceRepository(now: now).loadHistory(now);
+    expect(history.monthly, hasLength(6));
+    expect(history.comparison, isNotNull);
+  });
+
   test('other months are empty', () async {
     final repo = SampleFinanceRepository(now: now);
     expect((await repo.loadMonth(DateTime(2026, 11))).transactions, isEmpty);

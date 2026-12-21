@@ -1,3 +1,4 @@
+import '../domain/analytics.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
@@ -96,6 +97,36 @@ class SampleFinanceRepository implements FinanceRepository {
     );
   }
 
+  /// The sample month, and five before it at a little more or less, so the
+  /// tour's charts have something to compare.
+  @override
+  Future<SpendingHistory> loadHistory(DateTime today) async {
+    // Percent of this month, oldest first.
+    const past = [92, 108, 97, 115, 104];
+    final current = _transactions;
+    return SpendingHistory(
+      today: _today,
+      categories: _categories,
+      entries: [
+        for (final (i, percent) in past.indexed)
+          for (final t in current)
+            Transaction(
+              id: '${t.id}-m$i',
+              categoryId: t.categoryId,
+              amountCents: (t.amountCents * percent / 100).round(),
+              date: DateTime(
+                _month.year,
+                _month.month - (past.length - i),
+                t.date.day,
+              ),
+              note: t.note,
+              location: t.location,
+            ),
+        ...current,
+      ],
+    );
+  }
+
   @override
   Future<DateTime?> firstDataMonth() async => _month;
 
@@ -111,6 +142,8 @@ class SampleFinanceRepository implements FinanceRepository {
     String note = '',
     String? location,
     bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
   }) async {}
 
   @override

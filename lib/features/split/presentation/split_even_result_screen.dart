@@ -183,6 +183,7 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
                         extra: EntryPrefill(
                           amountCents: mine,
                           location: place,
+                          items: draft.receiptLines,
                           note:
                               'My share of ${formatMoney(draft.totalCents)}, '
                               'split $n ways',
