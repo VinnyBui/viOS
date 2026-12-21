@@ -13,7 +13,7 @@ What exists today:
 
 ## What the owner wants to see
 Settled (don't reopen):
-- Trends (this month vs last, 6-month spending, biggest categories, top places) and an Ask box on one page, answering in a chat. It opens from the Analytics pill.
+- Trends (this month vs last, 6-month spending, biggest categories, top places) and an Ask box on one page, answering in a chat. It opens from an Analytics tab in the finance nav bar (owner, after the first mocks; replaces the Home pill). Layout: the Ask box docked at the bottom (mock B).
 - Ask searches entries plus all scanned receipts. Scans outside a group save their items when the bill is logged. Older non-group scans can't be recovered.
 - Only the owner has Ask for now. Others see the charts and no Ask box. It can be switched on per person from Supabase.
 
@@ -117,7 +117,7 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 - **Told in the app:** a line under the Ask box, "Questions and matching entries go to Anthropic's Claude to answer.", with "How it works" opening a sheet with the points above and "Answers can be wrong. Check the entries."
 
 ## Screens and flow
-**Analytics** (`/finance/analytics`, night theme, no cobalt, back arrow). Opens from the pill. Top to bottom: the Ask box (only with access), this month vs last, 6-month chart, biggest categories, top places. It always covers now, whatever month Home is viewing (my call). Charts follow `dataviz`; amounts are tabular and never cut off. Tapping a category or place isn't in the first version.
+**Analytics** (`/finance/analytics`, night theme, no cobalt). A tab in the finance nav bar (Home · Budget · Analytics · Split), so no back arrow; Home's Analytics pill goes. Top to bottom: the Ask box (only with access), this month vs last, 6-month chart, biggest categories, top places. It always covers now, whatever month Home is viewing (my call). Charts follow `dataviz`; amounts are tabular and never cut off. Tapping a category or place isn't in the first version.
 
 **Ask.** The box shows sample questions as chips. Sending opens the chat on the same page, with the box at the bottom and the charts a back tap away. An answer is a sentence or two, then its entries (five, then "Show all"). Each opens the existing entry screen. An unlogged group bill is marked "Split only" and opens its group.
 
@@ -190,7 +190,7 @@ One PR would hold the item saving back behind the hardest part, and mix a change
 
 ## Out of scope
 - Advice, forecasts, budget questions, bank balances, and changing entries from chat.
-- Fitness data. Voice. A screen for managing access. A separate Analytics tab (`DESIGN.md` says one joins later; the pill is the way in for now).
+- Fitness data. Voice. A screen for managing access.
 - Merging misspelled places. Recovering older non-group scans. Limits on receipt scanning.
 
 ## Open questions
