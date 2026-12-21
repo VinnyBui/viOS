@@ -117,7 +117,7 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 - **Told in the app:** a line under the Ask box, "Questions and matching entries go to Anthropic's Claude to answer.", with "How it works" opening a sheet with the points above and "Answers can be wrong. Check the entries."
 
 ## Screens and flow
-**Analytics** (`/finance/analytics`, night theme, no cobalt). A tab in the finance nav bar (Home · Budget · Analytics · Split), so no back arrow; Home's Analytics pill goes. Top to bottom: the Ask box (only with access), this month vs last, 6-month chart, biggest categories, top places. It always covers now, whatever month Home is viewing (my call). Charts follow `dataviz`; amounts are tabular and never cut off. Tapping a category or place isn't in the first version.
+**Analytics** (`/finance/analytics`, night theme, no cobalt). A tab in the finance nav bar (Home · Budget · Analytics · Split), so no back arrow; Home's Analytics pill goes. Top to bottom: the Ask box (only with access), this month vs last, 6-month chart, biggest categories, top places. It always covers now, whatever month Home is viewing (my call). Charts follow `dataviz`; amounts are tabular and never cut off. The owner picked mock B3 (the dock folds into an Ask button on scroll down; Ask ships in PR 2).
 
 **Ask.** The box shows sample questions as chips. Sending opens the chat on the same page, with the box at the bottom and the charts a back tap away. An answer is a sentence or two, then its entries (five, then "Show all"). Each opens the existing entry screen. An unlogged group bill is marked "Split only" and opens its group.
 
@@ -140,6 +140,11 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 | Access turned off | The box goes away; charts stay |
 
 Charts load on their own, so an Ask failure never hides them. The first-run tour's sample data gets sample charts and no Ask.
+
+## Added to PR 1 (owner)
+- **Drill in:** tapping a category, a top place or a month bar shows the entries behind that number, newest first; an entry opens the existing Entry screen.
+- **Budget vs actual:** each expense category in Biggest categories shows spent against this month's budget and what's left or over (seal for over). Categories with no budget show the amount only.
+- The owner tests PR 1 on their phone before the PR is opened.
 
 ## Evaluation set
 Fixture for user Anna, today = 15 Dec 2026. A second user, Ben, has entries at the same places, to catch leaks.
