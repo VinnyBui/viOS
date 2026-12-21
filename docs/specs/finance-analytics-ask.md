@@ -20,7 +20,7 @@ Settled (don't reopen):
 Similar apps: [Monarch's assistant](https://help.monarch.com/hc/en-us/articles/16116906962452-About-the-Monarch-AI-Assistant) totals, compares and charts the user's own data, suggests questions, saves chats by default with a delete option, and warns that answers can be wrong. [Copilot Money's](https://9to5mac.com/2026/10/27/copilot-money-gets-even-better-with-new-ai-powered-money-assistant/) (sponsored post) opens from anywhere and also gives advice. viOS takes the suggested questions, adds the entries behind each answer, and skips advice.
 
 ## Definitions (my calls, unless noted)
-- **Spending** = Expenses + Bills + Debt. Savings and income are never in it; each is answered on its own when asked. See open question 1. The page labels it "Spent", with the three parts under it, because Home's "spent" is Expenses only.
+- **Spending** = Expenses + Bills + Debt. Savings and income are never in it; each is answered on its own when asked. The page labels it "Spent", with the three parts under it, because Home's "spent" is Expenses only.
 - **This month vs last:** the 1st to today against the same days last month, clamped to that month's length (31 Mar compares with all of Feb). Last month's full total sits beside it as a second figure. Ask uses the same rule and states both date ranges.
 - **6-month chart:** this month plus the five before it, with the current month marked "so far". Months before the first entry are left out, not drawn as zero.
 - **Biggest categories:** this month, top 5 by spending, the rest as "Other". It includes categories since removed from the budget.
@@ -194,5 +194,5 @@ One PR would hold the item saving back behind the hardest part, and mix a change
 - Merging misspelled places. Recovering older non-group scans. Limits on receipt scanning.
 
 ## Open questions
-1. **What counts as "spending"?** (a) Expenses + Bills + Debt, with savings shown apart. (b) Expenses only, matching "spent" on Home. (c) Everything except income, matching "out" on Home, so savings count. **Pick: (a)**, since saving isn't spending but rent and loan payments are. The evaluation numbers above assume it.
-2. **Keep chats?** (a) Gone when the app closes, nothing stored. (b) Saved to the account with a delete option, which adds a table of private questions and a history screen. **Pick: (a)** for the first version.
+1. **What counts as "spending"?** Settled by the owner: Expenses + Bills + Debt, savings shown apart.
+2. **Keep chats?** Settled by the owner: gone when the app closes, nothing stored.
