@@ -224,6 +224,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
       return;
     }
     _saved = next;
+    container.invalidate(spendingHistoryProvider);
     // An edit can carry into the repeat, which every month reads.
     if (_repeatingId != null) return container.invalidate(financeMonthProvider);
     // Moving an entry to another month changes both months.

@@ -64,9 +64,9 @@ void main() {
     expect(find.text('Noodle Bar'), findsOneWidget);
     expect(find.text(r'+$1,000.00'), findsOneWidget);
     expect(find.byTooltip('Add transaction'), findsOneWidget);
-    // Budget is a tab now, so only Analytics has a pill.
+    // Budget and Analytics are tabs, so neither has a pill.
     expect(find.text('Budget'), findsNothing);
-    expect(find.text('Analytics'), findsOneWidget);
+    expect(find.text('Analytics'), findsNothing);
   });
 
   testWidgets('settles once: the total counts up to what is left', (
@@ -146,13 +146,6 @@ void main() {
     await finger.up();
     await tester.pump();
     expect(label, findsNothing);
-  });
-
-  testWidgets('Analytics says it is coming soon', (tester) async {
-    await _pump(tester, demoMonth);
-    await tester.tap(find.text('Analytics'));
-    await tester.pumpAndSettle();
-    expect(find.text('Analytics is coming soon.'), findsOneWidget);
   });
 
   testWidgets('worst case fits at 320dp and 200% text', (tester) async {

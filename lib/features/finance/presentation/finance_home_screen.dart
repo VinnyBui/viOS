@@ -21,9 +21,9 @@ import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import '../../onboarding/data/onboarding_providers.dart' show TourTargets;
 import 'category_style.dart';
+import 'delete_entry.dart';
 import 'due_sheet.dart';
 import 'month_switcher.dart';
-import 'titled_message.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
@@ -47,71 +47,24 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   }
 
   /// Deletes [t] at once and offers Undo, from a swipe or the entry's trash.
-  Future<void> _delete(Transaction t) async {
+  Future<void> _delete(Transaction t) {
     final c = ref
         .read(financeMonthProvider(_monthOf(t)))
         .value
         ?.category(t.categoryId);
-    final place = t.location?.trim() ?? '';
-    final name = place.isNotEmpty ? place : c?.name ?? 'No category';
-    final messenger = ScaffoldMessenger.of(context);
-    final repository = ref.read(financeRepositoryProvider);
-    setState(() => _hidden.add(t.id));
-    try {
-      await repository.deleteTransaction(t.id);
-    } catch (e) {
-      // A swiped row has to leave the tree before it can come back, even
-      // when the failure is instant.
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
-      setState(() => _hidden.remove(t.id));
-      _tell(
-        messenger,
-        e is FinanceFailure ? e.message : "Couldn't delete it. Try again.",
-      );
-      return;
-    }
-    if (!mounted) return;
-    ref.invalidate(financeMonthProvider(_monthOf(t)));
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: TitledMessage(
-            'Deleted ${formatMoney(t.amountCents)} · $name',
-            title: name,
-          ),
-          duration: Motion.undo,
-          // Screen reader users get as long as they need to reach Undo.
-          persist: MediaQuery.accessibleNavigationOf(context),
-          action: SnackBarAction(label: 'Undo', onPressed: () => _restore(t)),
-        ),
-      );
-  }
-
-  Future<void> _restore(Transaction t) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(financeRepositoryProvider).restoreTransaction(t);
-    } catch (e) {
-      if (!mounted) return;
-      _tell(
-        messenger,
-        e is FinanceFailure ? e.message : "Couldn't put it back. Try again.",
-      );
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _hidden.remove(t.id));
-    ref.invalidate(financeMonthProvider(_monthOf(t)));
+    return deleteEntry(
+      context,
+      t,
+      categoryName: c?.name,
+      hide: () => setState(() => _hidden.add(t.id)),
+      unhide: () {
+        if (mounted) setState(() => _hidden.remove(t.id));
+      },
+    );
   }
 
   static DateTime _monthOf(Transaction t) =>
       DateTime(t.date.year, t.date.month);
-
-  void _tell(ScaffoldMessengerState messenger, String message) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
 
   void _addEntry(String? category) {
     context.push(
@@ -175,12 +128,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
             ),
           );
     }
-  }
-
-  void _comingSoon(String what) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what is coming soon.')));
   }
 
   @override
@@ -252,7 +199,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                           onFilter: ref
                               .read(homeFilterProvider.notifier)
                               .choose,
-                          onAnalytics: () => _comingSoon('Analytics'),
                           onOpen: _open,
                           onDelete: _delete,
                         ),
@@ -304,21 +250,12 @@ class _AddButton extends StatelessWidget {
   }
 }
 
-/// A slim way into one of finance's tools.
-class _ToolPill extends StatelessWidget {
-  const _ToolPill({
-    this.icon,
-    required this.label,
-    required this.onTap,
-    this.trailing,
-  });
+/// The pill that says a filter is on, and clears it.
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({required this.label, required this.onTap});
 
-  final IconData? icon;
   final String label;
   final VoidCallback onTap;
-
-  /// A small mark after the label, like the ✕ on a filter that's on.
-  final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -331,14 +268,10 @@ class _ToolPill extends StatelessWidget {
           customBorder: const StadiumBorder(),
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
-            padding: EdgeInsets.fromLTRB(icon == null ? 16 : 14, 8, 18, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 18, 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 18, color: AppColors.ink),
-                  const SizedBox(width: 8),
-                ],
                 // Wraps rather than overflows at very large text.
                 Flexible(
                   child: Text(
@@ -347,10 +280,8 @@ class _ToolPill extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  Icon(trailing, size: 16, color: AppColors.ink),
-                ],
+                const SizedBox(width: 8),
+                const Icon(Icons.close, size: 16, color: AppColors.ink),
               ],
             ),
           ),
@@ -580,7 +511,6 @@ class _MonthBody extends StatelessWidget {
     required this.today,
     required this.filter,
     required this.onFilter,
-    required this.onAnalytics,
     required this.onOpen,
     required this.onDelete,
   });
@@ -594,7 +524,6 @@ class _MonthBody extends StatelessWidget {
   /// What Recent is narrowed to; null shows everything.
   final HomeFilter? filter;
   final ValueChanged<HomeFilter?> onFilter;
-  final VoidCallback onAnalytics;
   final ValueChanged<Transaction> onOpen, onDelete;
 
   @override
@@ -702,29 +631,7 @@ class _MonthBody extends StatelessWidget {
           month: viewed,
           closed: closed,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Rise(
-                delay: Motion.stagger * 3,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _ToolPill(
-                      icon: Icons.bar_chart_rounded,
-                      label: 'Analytics',
-                      onTap: onAnalytics,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 16),
         _Rise(
           delay: Motion.stagger * 4,
           child: _CardRow(
@@ -775,9 +682,8 @@ class _MonthBody extends StatelessWidget {
                       excludeSemantics: true,
                       button: true,
                       onTap: () => onFilter(null),
-                      child: _ToolPill(
+                      child: _FilterPill(
                         label: 'From wallet',
-                        trailing: Icons.close,
                         onTap: () => onFilter(null),
                       ),
                     ),
@@ -1027,19 +933,8 @@ class _CardRow extends StatelessWidget {
       selected: selected == filter,
       onTap: () => onSelect(filter),
       progress: _share(spent, c.budgetCents),
-      barColor: _spendColor(spent, c.budgetCents),
+      barColor: spendColor(spent, c.budgetCents),
     );
-  }
-
-  /// Grey until half the budget is gone, then a warning step at 50% and 75%,
-  /// and seal red once it's over.
-  static Color _spendColor(int spent, int budget) {
-    if (spent > budget) return AppColors.seal;
-    if (budget == 0) return AppColors.inkSoft;
-    final share = spent / budget;
-    if (share >= 0.75) return ChartColors.bills;
-    if (share >= 0.5) return AppColors.caution;
-    return AppColors.inkSoft;
   }
 
   /// Progress toward the plan. The bar stays teal; going past the plan on
@@ -1624,14 +1519,7 @@ class _LoadingBody extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 24),
             child: SkeletonBox(height: 160, radius: 14),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 20, 24, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SkeletonBox(width: 124, height: 48, radius: 9999),
-            ),
-          ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 16),
           const SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: NeverScrollableScrollPhysics(),

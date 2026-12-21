@@ -3,6 +3,7 @@
 // flow maps on the mockups canvas. Dev only; plain `flutter test` skips it.
 //
 //   flutter test dev/screens_test.dart
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -21,6 +22,8 @@ import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/domain/finance_repository.dart';
+import 'package:vi_os/features/finance/presentation/analytics_widgets.dart';
 import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/fitness/domain/fitness.dart';
@@ -136,6 +139,10 @@ Future<void> _shot(
     if (r != null) rects['$key'] = [r.left, r.top, r.width, r.height];
   }
   _rects[name] = rects;
+  await _capture(tester, name);
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
   final boundary =
       _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
@@ -286,6 +293,9 @@ Future<void> _app(
 
   /// A brand-new account: nothing saved, and the first-run flow still ahead.
   bool fresh = false,
+
+  /// In place of the usual fixtures.
+  FinanceRepository? finance,
 }) => _pump(tester, [
   walletAccessChannelProvider.overrideWithValue(_WalletAccess(walletOn)),
   walletStatusStoreProvider.overrideWithValue(
@@ -304,17 +314,18 @@ Future<void> _app(
   ),
   appVersionProvider.overrideWith((ref) async => '1.0.0 (build 142)'),
   financeRepositoryProvider.overrideWithValue(
-    FixtureFinanceRepository(
-      fresh
-          ? FinanceMonth(
-              month: DateTime(2026, 10),
-              categories: const [],
-              transactions: const [],
-            )
-          : month ?? demoMonth,
-      firstMonth: fresh ? null : DateTime(2026, 7),
-      others: {DateTime(2026, 9): _september},
-    ),
+    finance ??
+        FixtureFinanceRepository(
+          fresh
+              ? FinanceMonth(
+                  month: DateTime(2026, 10),
+                  categories: const [],
+                  transactions: const [],
+                )
+              : month ?? demoMonth,
+          firstMonth: fresh ? null : DateTime(2026, 7),
+          others: {DateTime(2026, 9): _september},
+        ),
   ),
   todayProvider.overrideWithValue(fixtureToday),
   splitGroupRepositoryProvider.overrideWithValue(
@@ -441,6 +452,7 @@ void main() {
       4: find.byTooltip('Budget'),
       5: find.byTooltip('Split'),
       6: find.byType(MonthPill),
+      7: find.byTooltip('Analytics'),
     });
 
     await _tap(tester, find.byType(MonthPill));
@@ -500,6 +512,85 @@ void main() {
     await _shot(tester, 'budget_group', {1: find.text('Car Payment')});
     await _tap(tester, find.text('Car Payment'));
     await _shot(tester, 'category_sheet');
+  });
+
+  testWidgets('analytics', (tester) async {
+    await _app(
+      tester,
+      finance: FixtureFinanceRepository(analyticsMonth, others: analyticsPast),
+    );
+    await _tap(tester, find.byTooltip('Analytics'));
+    final september = find.bySemanticsLabel(RegExp('^September, '));
+    Finder row(String title) => find.widgetWithText(AmountRow, title);
+    await _shot(tester, 'analytics', {1: september});
+
+    Future<void> scrollTo(double offset) async {
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).last)
+          .position
+          .jumpTo(offset);
+      await tester.pumpAndSettle();
+    }
+
+    await scrollTo(520);
+    await _shot(tester, 'analytics_categories', {2: row('Eat Out')});
+    final end = tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position
+        .maxScrollExtent;
+    await scrollTo(end);
+    await _shot(tester, 'analytics_places', {3: row('Corner Bistro')});
+
+    await scrollTo(0);
+    await _tap(tester, september);
+    await _shot(tester, 'analytics_month', {1: find.byType(AmountRow).first});
+    await _back(tester);
+    await _tap(tester, row('Eat Out'));
+    await _shot(tester, 'analytics_category', {
+      1: find.byType(AmountRow).first,
+    });
+    await _back(tester);
+    await _tap(tester, row('Corner Bistro'));
+    await _shot(tester, 'analytics_place', {1: find.byType(AmountRow).first});
+    await _tap(tester, find.byType(AmountRow).first);
+    await _shot(tester, 'analytics_entry');
+  });
+
+  testWidgets('analytics, nothing logged', (tester) async {
+    await _app(tester, finance: FixtureFinanceRepository(freshMonth));
+    await _tap(tester, find.byTooltip('Analytics'));
+    await _shot(tester, 'analytics_empty');
+  });
+
+  testWidgets('analytics, under two months', (tester) async {
+    await _app(tester, finance: FixtureFinanceRepository(demoMonth));
+    await _tap(tester, find.byTooltip('Analytics'));
+    await _shot(tester, 'analytics_short');
+  });
+
+  testWidgets('analytics, large amounts', (tester) async {
+    await _app(tester, finance: FixtureFinanceRepository(worstMonth));
+    await _tap(tester, find.byTooltip('Analytics'));
+    await _shot(tester, 'analytics_worst');
+  });
+
+  testWidgets('analytics, loading and failed', (tester) async {
+    final hold = Completer<void>();
+    final repository = FixtureFinanceRepository(demoMonth);
+    await _app(tester, finance: repository);
+    repository.hold = hold.future;
+    await tester.tap(find.byTooltip('Analytics'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    // Not _shot: the shimmer never settles.
+    await _capture(tester, 'analytics_loading');
+    repository
+      ..failWith = "Couldn't load your spending. Check your connection."
+      ..hold = null;
+    hold.complete();
+    await _tap(tester, find.byTooltip('Home'));
+    await _tap(tester, find.byTooltip('Analytics'));
+    await _shot(tester, 'analytics_error');
   });
 
   testWidgets('first run', (tester) async {

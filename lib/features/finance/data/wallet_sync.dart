@@ -400,6 +400,7 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
   }
 
   void _refresh() {
+    ref.invalidate(spendingHistoryProvider);
     ref.invalidate(walletStatusProvider);
     ref.invalidate(financeMonthProvider);
     ref.invalidate(firstDataMonthProvider);

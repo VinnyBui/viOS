@@ -21,6 +21,17 @@ class CategoryColors {
   Color of(Category c) => _byId[c.id] ?? NightColors.rule;
 }
 
+/// A budget bar: grey until half is gone, then a warning step at 50% and 75%,
+/// and seal red once it's over.
+Color spendColor(int spent, int budget) {
+  if (spent > budget) return AppColors.seal;
+  if (budget == 0) return AppColors.inkSoft;
+  final share = spent / budget;
+  if (share >= 0.75) return ChartColors.bills;
+  if (share >= 0.5) return AppColors.caution;
+  return AppColors.inkSoft;
+}
+
 /// A group's tile colour: the same as its slice of the budget donut, so a
 /// bill looks like a bill on every screen.
 Color groupColor(BudgetGroup group) => switch (group) {

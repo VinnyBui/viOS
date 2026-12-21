@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/compact_nav.dart';
 import '../../../core/widgets/module_sidebar.dart';
+import '../data/finance_providers.dart';
 
 class FinanceShell extends StatelessWidget {
   const FinanceShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
-  void _go(int index) {
+  /// Analytics' place among the tabs.
+  static const _analytics = 2;
+
+  void _go(BuildContext context, int index) {
+    // Entries are written elsewhere, so the page is worked out afresh each
+    // time it's opened.
+    if (index == _analytics) {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).invalidate(spendingHistoryProvider);
+    }
     if (index == shell.currentIndex) {
       // Tapping the open tab goes back to its start.
       shell.goBranch(index, initialLocation: true);
@@ -24,7 +37,7 @@ class FinanceShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // Budget or Split goes Home before it leaves the app. The sidebar
+      // Any other tab goes Home before it leaves the app. The sidebar
       // opens from a swipe inside the screen, not from system back.
       canPop: shell.currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -34,7 +47,7 @@ class FinanceShell extends StatelessWidget {
         body: ModuleSidebarSwipe(module: AppModule.finance, child: shell),
         bottomNavigationBar: FinanceNavBar(
           selectedIndex: shell.currentIndex,
-          onSelected: _go,
+          onSelected: (index) => _go(context, index),
         ),
       ),
     );
@@ -91,6 +104,12 @@ class FinanceNavBar extends StatelessWidget {
               selectedIcon: const Icon(Icons.pie_chart_rounded),
               label: 'Budget',
               tooltip: 'Budget',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart_rounded),
+              label: 'Analytics',
+              tooltip: 'Analytics',
             ),
             const NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
