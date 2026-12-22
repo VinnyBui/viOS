@@ -7,6 +7,7 @@ import '../domain/analytics.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
+import 'transaction_row.dart';
 
 class SupabaseFinanceRepository implements FinanceRepository {
   SupabaseFinanceRepository(
@@ -26,11 +27,6 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
   static const _offline = 'No connection. Check your internet and try again.';
   static const _noResponse = "Supabase didn't respond. Try again.";
-
-  static const _entryColumns =
-      'id, category_id, amount_cents, occurred_on, note, location, '
-      'created_at, wallet_key, category_guessed, repeating_id, '
-      'split_bill_id, receipt_items(line_no, name, cents, my_cents)';
 
   /// The most rows the API hands back at once.
   static const _page = 1000;
@@ -53,7 +49,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
             .lte('effective_month', _date(first)),
         _client
             .from('transactions')
-            .select(_entryColumns)
+            .select(entryColumns)
             .gte('occurred_on', _date(first))
             .lt('occurred_on', _date(next))
             // supabase-dart orders descending unless told otherwise.
@@ -83,7 +79,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     return FinanceMonth(
       month: first,
       categories: planned,
-      transactions: [for (final row in transactions) _transaction(row)],
+      transactions: [for (final row in transactions) transactionFromRow(row)],
       repeating: [
         for (final row in repeats)
           RepeatingEntry(
@@ -99,37 +95,6 @@ class SupabaseFinanceRepository implements FinanceRepository {
     );
   }
 
-  static Transaction _transaction(Map<String, dynamic> row) => Transaction(
-    id: row['id'] as String,
-    categoryId: row['category_id'] as String,
-    amountCents: (row['amount_cents'] as num).toInt(),
-    date: DateTime.parse(row['occurred_on'] as String),
-    note: row['note'] as String? ?? '',
-    location: row['location'] as String?,
-    walletKey: row['wallet_key'] as String?,
-    categoryGuessed: row['category_guessed'] as bool? ?? false,
-    repeatingId: row['repeating_id'] as String?,
-    splitBillId: row['split_bill_id'] as String?,
-    items: _items(row['receipt_items']),
-    createdAt: switch (row['created_at']) {
-      final String at => DateTime.parse(at),
-      _ => null,
-    },
-  );
-
-  static List<ReceiptLine> _items(Object? rows) {
-    final sorted = [...(rows as List? ?? const []).cast<Map<String, dynamic>>()]
-      ..sort((a, b) => (a['line_no'] as num).compareTo(b['line_no'] as num));
-    return [
-      for (final row in sorted)
-        ReceiptLine(
-          name: row['name'] as String,
-          cents: (row['cents'] as num).toInt(),
-          myCents: (row['my_cents'] as num?)?.toInt(),
-        ),
-    ];
-  }
-
   @override
   Future<SpendingHistory> loadHistory(DateTime today) =>
       _guard("Couldn't load your spending. Try again.", () async {
@@ -141,7 +106,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
           while (true) {
             final rows = await _client
                 .from('transactions')
-                .select(_entryColumns)
+                .select(entryColumns)
                 .gte('occurred_on', start)
                 .lt('occurred_on', next)
                 .order('occurred_on', ascending: true)
@@ -149,7 +114,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
                 // Ties would let a row slip between two pages.
                 .order('id', ascending: true)
                 .range(all.length, all.length + _page - 1);
-            all.addAll(rows.map(_transaction));
+            all.addAll(rows.map(transactionFromRow));
             if (rows.length < _page) return all;
           }
         }
@@ -346,9 +311,9 @@ class SupabaseFinanceRepository implements FinanceRepository {
             'location': repeat.location,
             'repeating_id': repeat.id,
           })
-          .select(_entryColumns)
+          .select(entryColumns)
           .single();
-      return _transaction(row);
+      return transactionFromRow(row);
     } on PostgrestException catch (e) {
       // Already logged this month, from another tap or phone.
       if (e.code == _duplicate) return null;
@@ -361,11 +326,11 @@ class SupabaseFinanceRepository implements FinanceRepository {
       _guard("Couldn't open it. Try again.", () async {
         final rows = await _client
             .from('transactions')
-            .select(_entryColumns)
+            .select(entryColumns)
             .eq('repeating_id', repeatingId)
             .order('occurred_on', ascending: false)
             .limit(1);
-        return rows.isEmpty ? null : _transaction(rows.first);
+        return rows.isEmpty ? null : transactionFromRow(rows.first);
       });
 
   static String? _keyFor(Transaction t) =>

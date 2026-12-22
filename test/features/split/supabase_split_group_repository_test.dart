@@ -86,4 +86,51 @@ void main() {
       ]);
     },
   );
+
+  test('a deleted bill put back is linked to its entry again', () async {
+    final calls = <String>[];
+    final repository = SupabaseSplitGroupRepository(
+      SupabaseClient(
+        'https://worst.case.supabase.co',
+        'publishable-key',
+        httpClient: MockClient((request) async {
+          final what = request.url.pathSegments.last;
+          calls.add(
+            '${request.method} $what'
+            '${request.method == 'PATCH' ? ' ${request.url.query}' : ''}',
+          );
+          return http.Response(
+            switch ((request.method, what)) {
+              ('GET', 'transactions') => '[{"id":"entry"}]',
+              ('POST', 'save_split_bill') => '"bill"',
+              _ => '',
+            },
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      ),
+    );
+    Future<void> save() => repository.saveBill(
+      id: 'bill',
+      groupId: 'group',
+      paidBy: 'me',
+      place: 'Bistro',
+      date: DateTime(2026, 12, 5),
+      shares: {'me': 100},
+      draft: {},
+    );
+
+    await repository.deleteBill('bill');
+    await save();
+    await save();
+
+    final patches = calls.where((c) => c.startsWith('PATCH')).toList();
+    // Once, only that entry, and only while it has no other bill.
+    expect(patches, hasLength(1));
+    expect(patches.single, contains('id=in.%28%22entry%22%29'));
+    expect(patches.single, contains('split_bill_id=is.null'));
+  });
 }
