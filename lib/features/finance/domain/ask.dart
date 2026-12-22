@@ -36,7 +36,6 @@ final class AskEntry extends AskResult {
 
   final Transaction transaction;
 
-  /// Its category, removed ones included; budgetCents is 0.
   final Category category;
 
   final String? matchedItem;

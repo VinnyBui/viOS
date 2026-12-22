@@ -1,6 +1,3 @@
--- Finance: Ask. Who can use it, what each question used, the search vectors,
--- and the read-only queries the model calls as tools.
-
 create extension if not exists vector with schema extensions;
 
 -- Who can use Ask. No row means no Ask. The owner adds rows in the Supabase
@@ -20,8 +17,6 @@ grant select on public.ask_access to authenticated;
 create policy "Own ask access: select" on public.ask_access
   for select to authenticated using ((select auth.uid()) = user_id);
 
--- One row per question, never the question or the answer. Written only by
--- ask_begin and ask_finish.
 create table public.ask_usage (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -87,8 +82,6 @@ begin
 end;
 $$;
 
--- Records how a question went, once. It can't add, remove or move a row, so
--- it can't change what counts towards a limit.
 create function public.ask_finish(
   p_id uuid,
   p_status text,
@@ -113,7 +106,6 @@ as $$
     and status = 'started';
 $$;
 
--- Lets search_embeddings prove an item belongs to the same user.
 alter table public.receipt_items
   add constraint receipt_items_id_user_id_key unique (id, user_id);
 
@@ -144,7 +136,6 @@ create table public.search_embeddings (
     references public.split_bills (id, user_id) on delete cascade
 );
 
--- No vector index: search is exact over one user's rows.
 create index search_embeddings_user_id_idx
   on public.search_embeddings (user_id);
 create index search_embeddings_transaction_user_idx
@@ -163,9 +154,6 @@ create policy "Own search embeddings: all" on public.search_embeddings
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
-
--- Everything below runs as the caller, so row-level security scopes every
--- row to auth.uid().
 
 -- What two spellings of a place share. Mirrors placeKey in analytics.dart.
 create function public.ask_place_key(p_place text)
@@ -264,8 +252,6 @@ as $$
   limit least(greatest(p_limit, 1), 100);
 $$;
 
--- Stores vectors, each only if its text is still what was embedded. Returns
--- how many were stored.
 create function public.ask_store_embeddings(p_rows jsonb)
 returns integer
 language plpgsql
@@ -625,7 +611,6 @@ as $$
       coalesce(s.transaction_id, i.transaction_id, b.entry_id) as entry_id,
       case when b.entry_id is null then s.bill_id end as split_id,
       s.content,
-      -- Only an item or bill line is worth naming as what matched.
       case when s.item_id is not null or s.line_no > 0 then s.content end
         as line,
       i.my_cents as line_my_cents,
@@ -648,7 +633,6 @@ as $$
     select s.*,
       array(
         select w from words
-        -- A word start, so "fish" doesn't find "catfishing".
         where lower(s.content) ~ ('\m' || w)
       ) as found
     from sources s

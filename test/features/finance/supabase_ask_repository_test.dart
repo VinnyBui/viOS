@@ -171,7 +171,19 @@ void main() {
     }).refreshSearch();
     expect(calls, 1);
 
-    await _repository((r) async => _json({'error': 'failed'}, r, 500))
-        .refreshSearch();
+    calls = 0;
+    await _repository((r) async {
+      calls++;
+      return _json({'error': 'failed'}, r, 500);
+    }).refreshSearch();
+    expect(calls, 3);
+
+    calls = 0;
+    await _repository(
+      (r) async => ++calls == 1
+          ? _json({'code': 'WORKER_LIMIT'}, r, 546)
+          : _json({'embedded': 2, 'remaining': false}, r),
+    ).refreshSearch();
+    expect(calls, 2);
   });
 }

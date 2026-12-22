@@ -330,8 +330,6 @@ class _EntryRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     var t = entry.transaction;
     var category = entry.category.name;
-    // The answer holds the entry as it was; show it as it is now. The history
-    // covers six months, so an older one that was opened is read by its month.
     final history = ref.watch(spendingHistoryProvider).value;
     var current = history?.entries.where((e) => e.id == t.id).firstOrNull;
     if (current != null) {

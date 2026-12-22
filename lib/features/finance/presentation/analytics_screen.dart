@@ -86,7 +86,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       }
     });
     final access = ref.watch(askAccessProvider);
-    // A reload keeps the last answer, so the box doesn't blink on each visit.
     final canAsk = !access.hasError && access.value?.enabled == true;
     final chat = ref.watch(askChatProvider);
     final chatOpen = canAsk && chat.open;

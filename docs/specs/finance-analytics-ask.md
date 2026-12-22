@@ -74,7 +74,7 @@ Cost doesn't decide this (2,000 texts × 20 tokens is $0.0008). Privacy and no n
 - **Backfill is the same code** on first open. People without Ask are never embedded.
 - Edits: a vector counts only while its hash matches the live text. Deletes: the cascade removes it. A write must check the hash again, so a slow refresh can't store an old text.
 - Keyword search reads live rows, so a brand-new entry is findable before it's embedded.
-- Edge Functions allow [2 s of CPU per worker](https://supabase.com/docs/guides/functions/limits). The docs don't say how much `gte-small` uses, so measure it before fixing the batch size (start at 20).
+- Edge Functions allow [2 s of CPU per worker](https://supabase.com/docs/guides/functions/limits). The docs don't say how much `gte-small` uses, and a batch of 20 went over it on the live project. A refresh call takes at most 5, stops after 500 ms and stores each vector as it is made; the app retries a call that was cut off.
 
 ## The `ask` Edge Function
 Follows `scan-receipt`: `verify_jwt = true`, one `MODEL` constant, errors as codes, no provider text shown or logged. The database client carries the [caller's JWT](https://supabase.com/docs/guides/functions/auth), so RLS isolates users. No secret or `service_role` key.

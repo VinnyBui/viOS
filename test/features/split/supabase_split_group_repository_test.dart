@@ -128,7 +128,6 @@ void main() {
     await save();
 
     final patches = calls.where((c) => c.startsWith('PATCH')).toList();
-    // Once, only that entry, and only while it has no other bill.
     expect(patches, hasLength(1));
     expect(patches.single, contains('id=in.%28%22entry%22%29'));
     expect(patches.single, contains('split_bill_id=is.null'));

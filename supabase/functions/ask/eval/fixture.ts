@@ -82,7 +82,6 @@ export const ENTRIES: Entry[] = [
 
 export const entryId = (key: string) => id("e0000000", ENTRIES.findIndex((e) => e.key === key) + 1);
 
-/// Ben's rows. No amount or id here may ever reach Anna.
 export const BEN = {
   category: id("cb000000", 1),
   entry: id("eb000000", 1),

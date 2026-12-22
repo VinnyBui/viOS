@@ -1,10 +1,5 @@
-// Answers a question about the caller's own entries with Claude, which gets
-// exact figures from read-only database functions. Called by the app's
-// Analytics page. {action: "refresh"} instead keeps search vectors up to date.
-//
-// Needs the ANTHROPIC_API_KEY secret. JWT verification stays on, and the
-// database is only ever reached with the caller's own token, so row-level
-// security scopes everything. No service role key.
+// Needs the ANTHROPIC_API_KEY secret. The database is only reached with the
+// caller's own token, so row-level security scopes everything.
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
@@ -16,15 +11,14 @@ import { rpcFor, shape, TOOLS } from "./tools.ts";
 
 const MODEL = "claude-haiku-5-5";
 
-// Vectors embedded per refresh call. An Edge Function worker gets 2 s of CPU;
-// lower this if refresh is cut off.
-const REFRESH_BATCH = 20;
+// Supabase stops an Edge Function at 2 s of CPU, and embedding is nearly all
+// CPU. A refresh call stops starting new vectors after REFRESH_MS.
+const REFRESH_BATCH = 5;
+const REFRESH_MS = 500;
 
-// Search cut-offs, tuned on the evaluation set.
 const STRONG = 0.8;
 const FLOOR = 0.75;
 
-// The whole question, so the app never waits on a stuck one.
 const DEADLINE_MS = 50_000;
 
 declare const Supabase: {
@@ -62,18 +56,23 @@ async function refresh(db: SupabaseClient): Promise<Response> {
   const rows = stale.data as Record<string, unknown>[];
   if (rows.length === 0) return json({ embedded: 0, remaining: false });
 
-  const embedded = [];
+  let embedded = 0;
+  let done = 0;
+  const started = performance.now();
   try {
     for (const { content, ...row } of rows) {
-      embedded.push({ ...row, embedding: await embed(content as string) });
+      const embedding = await embed(content as string);
+      const stored = await db.rpc("ask_store_embeddings", { p_rows: [{ ...row, embedding }] });
+      if (stored.error) return fail("failed", 500);
+      embedded += stored.data as number;
+      done++;
+      if (performance.now() - started > REFRESH_MS) break;
     }
   } catch {
     console.error("embedding failed");
     return fail("failed", 500);
   }
-  const stored = await db.rpc("ask_store_embeddings", { p_rows: embedded });
-  if (stored.error) return fail("failed", 500);
-  return json({ embedded: stored.data, remaining: rows.length === REFRESH_BATCH });
+  return json({ embedded, remaining: done < rows.length || rows.length === REFRESH_BATCH });
 }
 
 Deno.serve(async (req) => {
@@ -106,7 +105,6 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return fail("not_configured", 503);
 
-  // Read before ask_begin, so a failure here doesn't use up a question.
   const categories = await db.from("categories").select("name, group").limit(100);
   if (categories.error) return fail("failed", 500);
 
@@ -116,12 +114,10 @@ Deno.serve(async (req) => {
   if (error) return fail(error, error === "access_off" ? 403 : 429);
 
   const system = systemPrompt(request.today, categories.data as { name: string; group: string }[]);
-  // No retries, so a failure can't multiply calls.
   const client = new Anthropic({ apiKey, maxRetries: 0 });
   const signal = AbortSignal.timeout(DEADLINE_MS);
-  // Kept outside the loop, so a question that dies halfway still records what
-  // it used.
   const used = { calls: 0, input: 0, output: 0 };
+  const ms = { model: 0, tools: 0 };
   const finish = async (status: string) => {
     const saved = await db.rpc("ask_finish", {
       p_id: id,
@@ -132,12 +128,14 @@ Deno.serve(async (req) => {
       p_output_tokens: used.output,
     });
     if (saved.error) console.error("usage not saved");
+    console.info("ask timing", status, used.calls, Math.round(ms.model), Math.round(ms.tools));
   };
 
   try {
     const result = await answer(
       {
         async create(messages) {
+          const started = performance.now();
           const message = await client.messages.create({
             model: MODEL,
             max_tokens: MAX_OUTPUT_TOKENS,
@@ -147,6 +145,7 @@ Deno.serve(async (req) => {
             tools: TOOLS,
             messages: messages as Anthropic.MessageParam[],
           }, { signal });
+          ms.model += performance.now() - started;
           used.calls++;
           used.input += message.usage.input_tokens + (message.usage.cache_creation_input_tokens ?? 0) +
             (message.usage.cache_read_input_tokens ?? 0);
@@ -154,9 +153,9 @@ Deno.serve(async (req) => {
           return message as unknown as Reply;
         },
         async runTool(name, input) {
+          const started = performance.now();
           const call = rpcFor(name, input, request.today);
           if (call.fn === "ask_search_log") {
-            // Without a vector, search still matches by keyword.
             const vector = await embed(call.args.p_query as string).catch(() => null);
             Object.assign(call.args, { p_embedding: vector, p_strong: STRONG, p_floor: FLOOR });
           }
@@ -165,6 +164,7 @@ Deno.serve(async (req) => {
             console.error("tool failed", call.fn, error.code);
             throw new Error("That lookup failed.");
           }
+          ms.tools += performance.now() - started;
           return shape(name, data);
         },
       },
@@ -177,7 +177,6 @@ Deno.serve(async (req) => {
     return json({ answer: result.answer, match: result.match, entries: result.refs });
   } catch (e) {
     await finish("failed");
-    // Log the status only; the app gets a code, never the provider's text.
     console.error("anthropic error", e instanceof Anthropic.APIError ? e.status : "network");
     if (e instanceof Anthropic.AuthenticationError) return fail("key_rejected", 503);
     if (e instanceof Anthropic.RateLimitError) return fail("busy", 429);

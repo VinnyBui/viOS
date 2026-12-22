@@ -1,4 +1,3 @@
-
 export const MAX_QUESTION = 500;
 const MAX_ANSWER = 2000;
 
@@ -8,8 +7,6 @@ export type Request =
   | { action: "refresh" }
   | { action: "ask"; question: string; today: string; history: Exchange[] };
 
-/// The request, or null when it isn't one. "Today" is the phone's date, taken
-/// only within a day of the server's own.
 export function parseRequest(body: unknown, now: Date): Request | null {
   if (body === null || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;

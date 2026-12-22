@@ -1,7 +1,3 @@
-// The model and tools loop, its limits, and the check on the answer. The
-// model call and the tool call are passed in, so this runs in tests without
-// either.
-
 import type { Exchange } from "./input.ts";
 import { amountsIn, plainText, unverifiedAmounts } from "./money.ts";
 import { type Ref, type ToolOutcome, TOOLS } from "./tools.ts";
@@ -31,7 +27,6 @@ export type Turn = { role: "user" | "assistant"; content: unknown };
 
 export type Deps = {
   create(messages: Turn[]): Promise<Reply>;
-  /// Throws with a message safe to hand back to the model.
   runTool(name: string, input: unknown): Promise<ToolOutcome>;
 };
 
@@ -40,7 +35,6 @@ export type Usage = { calls: number; inputTokens: number; outputTokens: number }
 export type Result =
   | {
     status: "answered" | "unverified";
-    /// Null when the amounts couldn't be checked: the entries show alone.
     answer: string | null;
     match: "exact" | "closest" | "none";
     refs: Ref[];
@@ -63,15 +57,12 @@ export async function answer(
   ];
   const usage: Usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
   const allowed = new Set<number>(amountsIn(question));
-  // What the latest round of tools found, which is what the answer rests on.
   let found: ToolOutcome[] = [];
   let retried = false;
   const items = new Map<string, string>();
 
   const fixedSize = system.length + JSON.stringify(TOOLS).length;
   while (usage.calls < MAX_CALLS) {
-    // A rough count of what the next call would send, to stop before the
-    // budget rather than after it.
     const next = Math.ceil((fixedSize + JSON.stringify(messages).length) / 4);
     if (usage.inputTokens + next > MAX_INPUT_TOKENS) break;
 
@@ -130,7 +121,6 @@ function unverified(found: ToolOutcome[], items: Map<string, string>, usage: Usa
   return list.refs.length === 0 ? { status: "failed", usage } : { status: "unverified", answer: null, ...list, usage };
 }
 
-/// Entries come only from tool results. Good matches push close ones out.
 function listed(found: ToolOutcome[], items: Map<string, string>): { match: "exact" | "closest" | "none"; refs: Ref[] } {
   const good = found.filter((o) => !o.weak && o.refs.length > 0);
   const use = good.length > 0 ? good : found;

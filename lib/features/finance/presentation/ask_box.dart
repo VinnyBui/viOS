@@ -110,8 +110,6 @@ class AskDock extends StatelessWidget {
         border: Border(top: BorderSide(color: NightColors.rule)),
       ),
       child: SingleChildScrollView(
-        // With very large text, the field stays in view and the samples
-        // scroll off the top.
         reverse: true,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(

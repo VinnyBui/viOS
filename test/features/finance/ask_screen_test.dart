@@ -160,7 +160,6 @@ void main() {
       find.bySemanticsLabel('Looking through your entries'),
       findsOneWidget,
     );
-    // A slow answer isn't reported as a bad connection.
     await tester.pump(const Duration(seconds: 6));
     expect(find.textContaining('Still loading'), findsNothing);
     ask.hold = null;
@@ -259,7 +258,6 @@ void main() {
       tester.element(find.byType(ViosApp)),
     );
 
-    // A token refresh keeps it.
     auth.emit(true);
     await tester.pump();
     expect(container.read(askChatProvider).turns, hasLength(1));
@@ -272,7 +270,6 @@ void main() {
     await tester.pump();
     expect(container.read(askChatProvider).turns, isEmpty);
 
-    // The answer still on its way goes nowhere.
     hold.complete();
     await tester.pumpAndSettle();
     expect(container.read(askChatProvider).turns, isEmpty);

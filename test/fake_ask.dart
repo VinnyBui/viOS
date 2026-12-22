@@ -1,9 +1,6 @@
 import 'package:vi_os/features/finance/domain/ask.dart';
 import 'package:vi_os/features/finance/domain/ask_repository.dart';
 
-/// Ask in memory. Set [next] to what it should answer, [failWith] to make
-/// every call fail that way (refresh just does nothing), and [hold] to keep a
-/// question waiting.
 class FakeAskRepository implements AskRepository {
   FakeAskRepository({
     this.enabled = true,

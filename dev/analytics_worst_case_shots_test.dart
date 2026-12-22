@@ -62,7 +62,6 @@ Future<void> _capture(WidgetTester tester, String name) async {
 }
 
 Future<void> _scrollShots(WidgetTester tester, String name) async {
-  // The charts page sits above the Ask dock, which scrolls too.
   final page = find.byKey(const PageStorageKey('page'));
   final position = tester
       .state<ScrollableState>(

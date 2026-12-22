@@ -16,7 +16,6 @@ for f in "$here"/../migrations/*.sql; do
 done
 run -f "$here/ask_test.sql"
 
-# Parallel questions can't pass a limit: 20 at once against a limit of 5.
 run -c "insert into auth.users values ('00000000-0000-0000-0000-0000000000cc');
   insert into public.ask_access (user_id, enabled, daily_limit)
   values ('00000000-0000-0000-0000-0000000000cc', true, 5);"

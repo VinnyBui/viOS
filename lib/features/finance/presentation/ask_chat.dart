@@ -54,7 +54,6 @@ class AskChatState {
 final askChatProvider = NotifierProvider<AskChat, AskChatState>(AskChat.new);
 
 class AskChat extends Notifier<AskChatState> {
-  /// Counts conversations, so a late answer can't land in the next one.
   int _conversation = 0;
 
   @override
@@ -76,8 +75,6 @@ class AskChat extends Notifier<AskChatState> {
     state = const AskChatState();
   }
 
-  /// Returns why there's no answer, or null when there is
-  /// one or the conversation has since been dropped.
   Future<AskError?> send(String question) async {
     if (state.sending) return null;
     final conversation = _conversation;

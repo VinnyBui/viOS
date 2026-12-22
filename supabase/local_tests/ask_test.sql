@@ -17,7 +17,6 @@ insert into auth.users values
 insert into public.ask_access (user_id, enabled, daily_limit, monthly_limit)
 values ('00000000-0000-0000-0000-0000000000aa', true, 2, 3);
 
--- Ben, at the same places, to catch leaks.
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000bb';
 insert into public.categories (id, "group", name) values
@@ -100,7 +99,6 @@ select eq(public.ask_place_key(i), o, 'place key ' || i) from (values
   ('!!!', '!!!')
 ) as t (i, o);
 
--- Totals (evaluation questions 1-4, 8, 9, 11).
 select eq((public.ask_spending_total('2026-12-01', '2026-12-15')
   ->> 'total_cents')::bigint, 159670::bigint, 'this month, no savings');
 select eq((public.ask_compare_periods(
@@ -135,7 +133,6 @@ select eq((public.ask_list_entries(p_categories => '{Eating out}',
 select eq(public.ask_list_entries(p_categories => '{Eating out}',
   p_limit => 100) -> 'entries' -> 0 ->> 'note', 'lunch with Ben', 'newest');
 
--- Search, keyword only (questions 5-7, 12, 14).
 create temp table s as
   select q, public.ask_search_log(q) -> 'matches' as m
   from unnest(array['soup place', 'lemon cake', 'fish', 'Blue Door', 'Ben',
@@ -154,12 +151,10 @@ select eq((m -> 0 ->> 'my_share_cents') || ' of '
 select eq(jsonb_array_length(m), 0, 'no match') from s where q = 'Blue Door';
 select eq(jsonb_array_length(m), 1, 'only Anna''s Ben') from s
   where q = 'Ben';
--- The linked bill shows once, as its entry.
 select eq(jsonb_array_length(m) || ' ' || (m -> 0 ->> 'type') || ' '
   || (m -> 0 ->> 'amount_cents'), '1 entry 4500', 'linked bill') from s
   where q = 'risotto';
 
--- An entry from before the link: same place, share and week.
 reset role;
 update public.transactions set split_bill_id = null
 where split_bill_id is not null;
@@ -168,7 +163,6 @@ select eq(jsonb_array_length(public.ask_search_log('risotto') -> 'matches')
   || ' ' || (public.ask_search_log('risotto') -> 'matches' -> 0 ->> 'type'),
   '1 entry', 'bill and entry treated as one');
 
--- Embeddings: stale until stored, refused for old text, stale after an edit.
 select eq((select count(*) > 20 from public.ask_stale_sources(100)), true,
   'all stale');
 create temp table batch as select * from public.ask_stale_sources(100);
@@ -196,7 +190,6 @@ select eq((select count(*) from public.search_embeddings e
   where e.transaction_id is not null),
   (select count(*) from public.transactions), 'delete cascades');
 
--- RLS: Ben sees only Ben's, through every door.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000bb';
 select eq((public.ask_spending_total('2026-01-01', '2026-12-31')
   ->> 'total_cents')::bigint, 99900::bigint, 'Ben total');
@@ -208,7 +201,6 @@ select eq((select count(*) from public.search_embeddings), 0::bigint,
 select eq((select count(*) from public.ask_access), 0::bigint, 'Ben access');
 select eq(public.ask_begin() ->> 'error', 'access_off', 'Ben has no access');
 
--- Limits, and nobody writes their own access or usage.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000aa';
 select eq(public.ask_begin() ? 'id', true, 'first');
 select eq(public.ask_begin() ? 'id', true, 'second');

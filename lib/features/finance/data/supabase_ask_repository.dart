@@ -21,7 +21,6 @@ class SupabaseAskRepository implements AskRepository {
 
   static const _function = 'ask';
 
-  /// Ids per request, to keep the query string short enough.
   static const _page = 100;
 
   static const _maxBatches = 200;
@@ -63,7 +62,6 @@ class SupabaseAskRepository implements AskRepository {
       (data['entries'] as List? ?? const []).cast<Map<String, dynamic>>(),
     );
     final text = data['answer'] as String?;
-    // Entries deleted since can leave nothing behind an unchecked answer.
     if (text == null && results.isEmpty) {
       throw const AskFailure(AskError.failed);
     }
@@ -81,13 +79,22 @@ class SupabaseAskRepository implements AskRepository {
     if (_refreshing) return;
     _refreshing = true;
     try {
+      var failures = 0;
       for (var i = 0; i < _maxBatches; i++) {
-        final response = await _client.functions
-            .invoke(_function, body: {'action': 'refresh'})
-            .timeout(timeout);
-        final data = response.data;
+        final Object? data;
+        try {
+          final response = await _client.functions
+              .invoke(_function, body: {'action': 'refresh'})
+              .timeout(timeout);
+          data = response.data;
+          failures = 0;
+        } on FunctionException {
+          // Supabase can stop a worker at its CPU limit partway. What it had
+          // stored is kept, so the next call carries on from there.
+          if (++failures == 3) return;
+          continue;
+        }
         if (data is! Map || data['remaining'] != true) return;
-        // Nothing stored means the next call would find the same rows.
         if ((data['embedded'] as num? ?? 0) == 0) return;
       }
     } catch (_) {
@@ -152,8 +159,6 @@ class SupabaseAskRepository implements AskRepository {
     ];
   }
 
-  /// The function answers errors with `{"error": "<code>"}`; anything else is
-  /// never shown as is.
   static AskError _error(int status, Object? details) {
     final code = details is Map ? details['error'] : null;
     return switch ((status, code)) {

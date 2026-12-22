@@ -115,8 +115,6 @@ function strings(v: unknown): string[] {
   return (v as string[]).map((x) => x.slice(0, 100));
 }
 
-/// The database call for a tool the model asked for. Ranges end at [today]:
-/// like Analytics, a total never counts an entry dated ahead.
 export function rpcFor(name: string, input: unknown, today: string): { fn: string; args: Record<string, unknown> } {
   const i = (input ?? {}) as Record<string, unknown>;
   const upTo = (v: string) => v > today ? today : v;
@@ -172,7 +170,6 @@ export type ToolOutcome = {
   content: string;
   cents: number[];
   refs: Ref[];
-  /// True when those are only close matches.
   weak: boolean;
 };
 
@@ -235,7 +232,5 @@ export function shape(name: string, result: unknown): ToolOutcome {
       }),
     );
   };
-  // Everything a user typed reaches the model only under this key, which the
-  // instructions call data.
   return { content: JSON.stringify({ data: written(shown) }), cents, refs, weak };
 }

@@ -215,12 +215,10 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
           .from('transactions')
           .update({'split_bill_id': billId})
           .inFilter('id', entries)
-          // Not one that has been linked to another bill since.
           .isFilter('split_bill_id', null)
           .timeout(timeout);
       _unlinked.remove(billId);
     } catch (_) {
-      // Kept, so another save of the bill tries again.
     }
   }
 

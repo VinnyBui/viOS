@@ -9,15 +9,12 @@ export function formatCents(cents: number): string {
 const AMOUNT =
   /\$\s?-?\s?(\d[\d,]*(?:\.\d+)?)(\s?(?:k|m|thousand|million|grand)\b)?|(\d[\d,]*(?:\.\d+)?)\s?(?:dollars?|bucks|usd)\b|(?<![\d.,])(\d[\d,]*\.\d{2})(?![\d%]|\.\d|\s?%)/gi;
 
-/// Cents written in [text], so an answer can repeat "more than $100".
 export function amountsIn(text: string): number[] {
   return [...text.matchAll(AMOUNT)]
     .filter((m) => m[2] === undefined)
     .map((m) => Math.round(Number((m[1] ?? m[3] ?? m[4]).replace(/,/g, "")) * 100));
 }
 
-/// The amounts written in [text] that aren't any of [allowed] (cents, sign
-/// ignored: "$53.20 less" is a difference of -5320).
 export function unverifiedAmounts(text: string, allowed: Set<number>): string[] {
   const known = new Set([...allowed].map(Math.abs));
   const bad: string[] = [];

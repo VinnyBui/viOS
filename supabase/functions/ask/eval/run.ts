@@ -8,7 +8,6 @@ import { BEN, BILLS, CATEGORIES, ENTRIES, entryId, TODAY } from "./fixture.ts";
 import { type Question, QUESTIONS, type Response, score } from "./score.ts";
 
 const RUNS = 3;
-// Haiku 5.5, dollars per token.
 const IN = 0.10 / 1e6;
 const OUT = 0.50 / 1e6;
 
@@ -26,8 +25,6 @@ if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, need("SUPABASE_SERVICE_ROLE_KEY"), options);
 
-// The data of a call that worked. The client's own result types are unions this
-// script has no use for.
 // deno-lint-ignore no-explicit-any
 function ok(result: { data: any; error: unknown }): any {
   if (result.error) throw result.error;
@@ -37,9 +34,7 @@ function ok(result: { data: any; error: unknown }): any {
 async function signIn(email: string): Promise<{ db: SupabaseClient; id: string }> {
   const password = crypto.randomUUID();
   const { users } = ok(await admin.auth.admin.listUsers());
-  // Deleting a user takes their rows along, so every run starts clean.
   for (const u of users.filter((u: { email?: string }) => u.email === email)) {
-    // Categories and people are protected from deletion while used.
     for (const t of ["transactions", "split_bills", "split_groups", "categories"]) {
       ok(await admin.from(t).delete().eq("user_id", u.id));
     }
