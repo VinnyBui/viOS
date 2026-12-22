@@ -200,15 +200,6 @@ void main() {
     expect(payments.guesses, [false]);
   });
 
-  test('a digit in the wallet matches the number typed as a word', () async {
-    payments.known.add((location: 'Seven Leaves', fromWallet: false));
-    inbox.items
-      ..clear()
-      ..add(_n('4', 'SQ *CH-7 LEAVES CAFE', r'$6.25 with Visa'));
-    await importer.run();
-    expect(payments.added.single.$1.merchant, 'Seven Leaves');
-  });
-
   test('still learns from an entry saved under the raw name', () async {
     final eatOut = demoMonth.expenses.last.id;
     payments.learned['tst* night owl'] = eatOut;

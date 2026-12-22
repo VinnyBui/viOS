@@ -71,26 +71,12 @@ final _storeCode = RegExp(r'^\d{3,}$');
 bool _isGeneric(String token) =>
     _generic.contains(token) || _storeCode.hasMatch(token);
 
-const _numberWords = {
-  'one': '1',
-  'two': '2',
-  'three': '3',
-  'four': '4',
-  'five': '5',
-  'six': '6',
-  'seven': '7',
-  'eight': '8',
-  'nine': '9',
-  'ten': '10',
-};
-
 List<String> _tokens(String name) =>
     cleanMerchant(name)
         .toLowerCase()
         .replaceAll(RegExp("['’‘`]"), '')
         .split(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true))
         .where((t) => t.isNotEmpty)
-        .map((t) => _numberWords[t] ?? t)
         .toList();
 
 bool _samePlace(List<String> a, List<String> b) {
