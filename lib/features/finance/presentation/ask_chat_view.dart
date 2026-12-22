@@ -344,6 +344,7 @@ class _EntryRow extends ConsumerWidget {
         _day(t.date, ref.watch(todayProvider)),
         if (place.isEmpty && note.isNotEmpty) note,
       ].join(' · '),
+      below: _MatchedItem.of(entry.matchedItem),
       cents: t.amountCents,
       minHeight: 64,
       onTap: () => _open(context, ref, t, category),
@@ -383,20 +384,28 @@ class _SplitRow extends ConsumerWidget {
       subtitle:
           '${_day(split.date, ref.watch(todayProvider))} · your share of '
           '${formatMoney(split.billTotalCents)} · Split only',
-      below: switch (split.matchedItem) {
-        final item? => Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            'Receipt item: $item',
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: NightColors.note),
-          ),
-        ),
-        null => null,
-      },
+      below: _MatchedItem.of(split.matchedItem),
       cents: split.myShareCents,
       minHeight: 64,
       onTap: () => context.push(Routes.splitGroup(split.groupId)),
     );
   }
+}
+
+class _MatchedItem extends StatelessWidget {
+  const _MatchedItem(this.item);
+
+  static Widget? of(String? item) => item == null ? null : _MatchedItem(item);
+
+  final String item;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Text(
+      'Receipt item: $item',
+      style: Theme.of(context).textTheme.labelMedium
+          ?.copyWith(color: NightColors.note),
+    ),
+  );
 }

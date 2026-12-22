@@ -670,10 +670,14 @@ as $$
       max(similarity) as similarity,
       (array_agg(line order by
         cardinality(found) desc, similarity desc nulls last
-      ) filter (where line is not null))[1] as matched,
+      ) filter (where line is not null and (
+        cardinality(found) > 0 or coalesce(similarity >= p_floor, false)
+      )))[1] as matched,
       (array_agg(line_my_cents order by
         cardinality(found) desc, similarity desc nulls last
-      ) filter (where line is not null))[1] as matched_my_cents
+      ) filter (where line is not null and (
+        cardinality(found) > 0 or coalesce(similarity >= p_floor, false)
+      )))[1] as matched_my_cents
     from hits h
     left join keywords k on k.result_id = h.result_id
     group by h.entry_id, h.split_id

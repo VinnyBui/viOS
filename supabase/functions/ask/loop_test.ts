@@ -109,7 +109,19 @@ Deno.test("close matches are marked, and pushed out by good ones", () => {
   assertEquals(weak.weak, true);
   const mixed = shape("search_log", { matches: [match("a", "weak"), match("b", "strong")] });
   assertEquals(mixed.weak, false);
-  assertEquals(mixed.refs, [{ type: "entry", id: "b" }]);
+  assertEquals(mixed.refs, [{ type: "entry", id: "b", matched_item: null }]);
+});
+
+Deno.test("a matched receipt item survives a later lookup of the same entry", async () => {
+  const { d } = deps([calls("search_log"), calls("list_entries"), says("Noodle House.")]);
+  d.runTool = (name) =>
+    Promise.resolve({
+      ...total,
+      refs: [{ type: "entry", id: "e1", ...(name === "search_log" && { matched_item: "Tonkotsu ramen" }) }],
+    });
+  const result = await answer(d, "q", [], "s");
+  assert(result.status === "answered");
+  assertEquals(result.refs, [{ type: "entry", id: "e1", matched_item: "Tonkotsu ramen" }]);
 });
 
 Deno.test("the model sees money written out and no ids", () => {

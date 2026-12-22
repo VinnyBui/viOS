@@ -106,6 +106,9 @@ class SupabaseAskRepository implements AskRepository {
       for (final r in refs)
         if (r['type'] == 'entry') r['id'] as String,
     ];
+    final matched = {
+      for (final r in refs) r['id'] as String: r['matched_item'] as String?,
+    };
     final entries = <String, AskEntry>{};
     if (ids.isNotEmpty) {
       final categories = {
@@ -127,7 +130,11 @@ class SupabaseAskRepository implements AskRepository {
         for (final row in rows) {
           final t = transactionFromRow(row);
           if (categories[t.categoryId] case final category?) {
-            entries[t.id] = AskEntry(transaction: t, category: category);
+            entries[t.id] = AskEntry(
+              transaction: t,
+              category: category,
+              matchedItem: matched[t.id],
+            );
           }
         }
       }

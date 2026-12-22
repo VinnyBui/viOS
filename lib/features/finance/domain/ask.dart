@@ -42,12 +42,18 @@ sealed class AskResult {
 
 /// A logged entry; it opens the Entry screen.
 final class AskEntry extends AskResult {
-  const AskEntry({required this.transaction, required this.category});
+  const AskEntry({
+    required this.transaction,
+    required this.category,
+    this.matchedItem,
+  });
 
   final Transaction transaction;
 
   /// Its category, removed ones included; budgetCents is 0.
   final Category category;
+
+  final String? matchedItem;
 }
 
 /// A group bill that was split but never logged ("Split only"); it opens its

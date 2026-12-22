@@ -144,6 +144,8 @@ select eq(m -> 0 ->> 'date', '2026-12-05', 'soup') from s
   where q = 'soup place';
 select eq(m -> 0 ->> 'matched_item', 'Lemon cake', 'cake') from s
   where q = 'lemon cake';
+select eq((public.ask_search_log('harbor cafe') -> 'matches' -> 0)
+  ? 'matched_item', false, 'a place match names no item');
 select eq(m -> 0 ->> 'type', 'split', 'unlogged bill') from s
   where q = 'fish';
 select eq((m -> 0 ->> 'my_share_cents') || ' of '

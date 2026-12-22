@@ -66,6 +66,7 @@ export async function answer(
   // What the latest round of tools found, which is what the answer rests on.
   let found: ToolOutcome[] = [];
   let retried = false;
+  const items = new Map<string, string>();
 
   const fixedSize = system.length + JSON.stringify(TOOLS).length;
   while (usage.calls < MAX_CALLS) {
@@ -99,6 +100,7 @@ export async function answer(
         }
       }));
       for (const o of round) o.cents.forEach((c) => allowed.add(c));
+      for (const r of round.flatMap((o) => o.refs)) if (r.matched_item) items.set(r.id, r.matched_item);
       if (round.some((o) => o.refs.length > 0)) found = round;
       // The reply goes back whole: thinking blocks must stay as they were.
       messages.push({ role: "assistant", content: reply.content }, { role: "user", content: results });
@@ -111,8 +113,8 @@ export async function answer(
     );
     if (!text) break;
     const bad = unverifiedAmounts(text, allowed);
-    if (bad.length === 0) return { status: "answered", answer: text, ...listed(found), usage };
-    if (retried || usage.calls >= MAX_CALLS) return unverified(found, usage);
+    if (bad.length === 0) return { status: "answered", answer: text, ...listed(found, items), usage };
+    if (retried || usage.calls >= MAX_CALLS) return unverified(found, items, usage);
     retried = true;
     messages.push({ role: "assistant", content: reply.content }, {
       role: "user",
@@ -121,19 +123,21 @@ export async function answer(
     });
   }
   // Out of calls or budget, or a reply that can't be used.
-  return retried ? unverified(found, usage) : { status: "failed", usage };
+  return retried ? unverified(found, items, usage) : { status: "failed", usage };
 }
 
-function unverified(found: ToolOutcome[], usage: Usage): Result {
-  const list = listed(found);
+function unverified(found: ToolOutcome[], items: Map<string, string>, usage: Usage): Result {
+  const list = listed(found, items);
   return list.refs.length === 0 ? { status: "failed", usage } : { status: "unverified", answer: null, ...list, usage };
 }
 
 /// Entries come only from tool results. Good matches push close ones out.
-function listed(found: ToolOutcome[]): { match: "exact" | "closest" | "none"; refs: Ref[] } {
+function listed(found: ToolOutcome[], items: Map<string, string>): { match: "exact" | "closest" | "none"; refs: Ref[] } {
   const good = found.filter((o) => !o.weak && o.refs.length > 0);
   const use = good.length > 0 ? good : found;
   const unique = new Map(use.flatMap((o) => o.refs).map((r) => [`${r.type}:${r.id}`, r]));
-  const refs = [...unique.values()].slice(0, MAX_REFS);
+  const refs = [...unique.values()].slice(0, MAX_REFS).map((r) =>
+    items.has(r.id) ? { ...r, matched_item: items.get(r.id) as string } : r
+  );
   return { match: refs.length === 0 ? "none" : good.length > 0 ? "exact" : "closest", refs };
 }

@@ -61,7 +61,7 @@ void main() {
                 'bill_total_cents': 9600,
                 'matched_item': 'Grilled fish',
               },
-              {'type': 'entry', 'id': 'e1'},
+              {'type': 'entry', 'id': 'e1', 'matched_item': 'Tomato soup'},
             ],
           }, r);
         case 'categories':
@@ -101,7 +101,9 @@ void main() {
     expect(answer.text, r'$28.50');
     expect(answer.results, hasLength(2));
     expect((answer.results[0] as AskSplit).myShareCents, 3200);
-    expect((answer.results[1] as AskEntry).transaction.amountCents, 2850);
+    final entry = answer.results[1] as AskEntry;
+    expect(entry.transaction.amountCents, 2850);
+    expect(entry.matchedItem, 'Tomato soup');
   });
 
   test('an answer that could not be checked shows what was found', () async {

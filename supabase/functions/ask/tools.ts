@@ -4,7 +4,7 @@
 import { formatCents } from "./money.ts";
 
 export type Ref =
-  | { type: "entry"; id: string }
+  | { type: "entry"; id: string; matched_item?: string | null }
   | {
     type: "split";
     id: string;
@@ -207,7 +207,11 @@ export function shape(name: string, result: unknown): ToolOutcome {
           bill_total_cents: (m.bill_total_cents as number | undefined) ?? 0,
           matched_item: (m.matched_item as string | undefined) ?? null,
         }
-        : { type: "entry", id: m.id as string }
+        : {
+          type: "entry",
+          id: m.id as string,
+          matched_item: (m.matched_item as string | undefined) ?? null,
+        }
     );
     shown = {
       matches: matches.map(({ id: _id, group_id: _group, similarity: _s, type, ...m }) => ({
