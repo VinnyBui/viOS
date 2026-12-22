@@ -224,26 +224,80 @@ void main() {
     });
   });
 
-  group('monthSummary', () {
-    test('names the one category that is over', () {
-      expect(
-        monthSummary(demoMonth, fixtureToday),
-        r'7 days to go. Eat Out is $18.40 over, the rest is on track.',
-      );
+  group('trouble order', () {
+    FinanceMonth monthOf(Map<String, (int, int)> plan) => FinanceMonth(
+      month: DateTime(2026, 10),
+      categories: [
+        for (final MapEntry(:key, :value) in plan.entries)
+          Category(
+            id: key,
+            name: key,
+            group: BudgetGroup.expenses,
+            budgetCents: value.$1,
+            icon: CategoryIcon.misc,
+          ),
+      ],
+      transactions: [
+        for (final MapEntry(:key, :value) in plan.entries)
+          if (value.$2 > 0)
+            Transaction(
+              id: 't $key',
+              categoryId: key,
+              amountCents: value.$2,
+              date: DateTime(2026, 10, 2),
+            ),
+      ],
+    );
+
+    List<String> names(List<Category> list) => [for (final c in list) c.name];
+
+    test('over by dollars, then share; the rest by share, then left', () {
+      final month = monthOf({
+        'none': (0, 0),
+        'idle': (500, 0),
+        'half big': (1000, 500),
+        'over small share': (2000, 2100),
+        'half small': (200, 100),
+        'full': (300, 300),
+        'over big share': (100, 200),
+        'over most': (1000, 1900),
+        'no budget': (0, 100),
+      });
+      expect(names(month.expensesByTrouble), [
+        'over most',
+        'no budget',
+        'over big share',
+        'over small share',
+        'full',
+        'half small',
+        'half big',
+        'idle',
+        'none',
+      ]);
+      expect(names(month.expensesOverFirst), [
+        'over most',
+        'no budget',
+        'over big share',
+        'over small share',
+        'none',
+        'idle',
+        'half big',
+        'half small',
+        'full',
+      ]);
     });
 
-    test('says when everything is on track', () {
-      expect(
-        monthSummary(freshMonth, DateTime(2026, 10, 30)),
-        '1 day to go. Everything is on track.',
-      );
+    test('full ties keep plan order', () {
+      final month = monthOf({'b': (100, 50), 'a': (100, 50)});
+      expect(names(month.expensesByTrouble), ['b', 'a']);
     });
 
-    test('counts several over and the last day', () {
-      expect(
-        monthSummary(worstMonth, DateTime(2026, 10, 31)),
-        'Last day of the month. 4 categories are over budget.',
-      );
+    test('percent used rounds down', () {
+      final month = monthOf({'most': (1000, 999), 'full': (100, 100)});
+      final [most, full] = month.expenses;
+      expect(month.usedPercent(most), 99);
+      expect(month.usedPercent(full), 100);
+      expect(month.overBudget, isEmpty);
     });
   });
 

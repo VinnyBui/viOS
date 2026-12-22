@@ -71,7 +71,7 @@ void main() {
 
     await _release(tester, gate);
     expect(find.byType(Skeleton), findsNothing);
-    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text('Left overall'), findsOneWidget);
     expect(find.byTooltip('Add transaction'), findsOneWidget);
   });
 

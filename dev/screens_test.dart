@@ -479,11 +479,17 @@ void main() {
     await _shot(tester, 'home', {
       1: find.bySemanticsLabel('Menu'),
       2: find.byTooltip('Add transaction'),
+      3: find.byKey(const ValueKey('home header')),
       4: find.byTooltip('Budget'),
       5: find.byTooltip('Split'),
       6: find.byType(MonthPill),
       7: find.byTooltip('Analytics'),
     });
+
+    await _tap(tester, find.byKey(const ValueKey('home header')));
+    await _shot(tester, 'breakdown_sheet');
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
 
     await _tap(tester, find.byType(MonthPill));
     await _shot(tester, 'month_sheet', {1: find.text('September 2026')});
