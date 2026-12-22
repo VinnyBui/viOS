@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
+import 'package:vi_os/features/finance/domain/merchant_name.dart';
 import 'package:vi_os/features/finance/domain/wallet_import.dart';
 import 'package:vi_os/features/finance/domain/wallet_payment.dart';
 
@@ -23,11 +24,23 @@ class _Payments implements WalletPaymentRepository {
   final added = <(WalletPayment, String)>[];
   final guesses = <bool>[];
   final learned = <String, String>{};
+  final known = <KnownMerchant>[];
+  final asked = <String>[];
+  int knownLoads = 0;
   bool offline = false;
 
   @override
-  Future<String?> categoryAt(String merchant) async =>
-      learned[merchant.toLowerCase()];
+  Future<String?> categoryAt(String merchant) async {
+    asked.add(merchant);
+    return learned[merchant.toLowerCase()];
+  }
+
+  @override
+  Future<List<KnownMerchant>> knownMerchants() async {
+    if (offline) throw const FinanceFailure('offline');
+    knownLoads++;
+    return [...known];
+  }
 
   @override
   Future<bool> add(
@@ -169,5 +182,46 @@ void main() {
     );
     await importer.run();
     expect(payments.added.map((a) => a.$1.merchant), contains('Edge Place'));
+  });
+
+  test('saves a raw name as the user already types it', () async {
+    final eatOut = demoMonth.expenses.last.id;
+    payments.known.add((location: 'Seven Leaves', fromWallet: false));
+    payments.learned['seven leaves'] = eatOut;
+    inbox.items
+      ..clear()
+      ..add(_n('4', 'SQ *CH-SEVEN LEAVES CAFE', r'$6.25 with Visa'));
+    await importer.run();
+    final (payment, category) = payments.added.single;
+    expect(payment.merchant, 'Seven Leaves');
+    expect(payment.key, 'google:4');
+    expect(category, eatOut);
+    expect(payments.asked, ['Seven Leaves']);
+    expect(payments.guesses, [false]);
+  });
+
+  test('still learns from an entry saved under the raw name', () async {
+    final eatOut = demoMonth.expenses.last.id;
+    payments.learned['tst* night owl'] = eatOut;
+    inbox.items
+      ..clear()
+      ..add(_n('4', 'TST* NIGHT OWL', r'$6.25 with Visa'));
+    await importer.run();
+    expect(payments.added.single.$1.merchant, 'Night Owl');
+    expect(payments.added.single.$2, eatOut);
+  });
+
+  test('a new place is saved cleaned', () async {
+    inbox.items
+      ..clear()
+      ..add(_n('4', 'TST* NIGHT OWL #12', r'$6.25 with Visa'));
+    await importer.run();
+    expect(payments.added.single.$1.merchant, 'Night Owl');
+  });
+
+  test('loads known names once per run', () async {
+    inbox.items.add(_n('3', 'Deli', r'$5.00 with Visa'));
+    await importer.run();
+    expect(payments.knownLoads, 1);
   });
 }
