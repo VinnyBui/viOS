@@ -174,7 +174,10 @@ Deno.serve(async (req) => {
     );
     await finish(result.status);
     if (result.status === "failed") return fail("failed", 502);
-    return json({ answer: result.answer, match: result.match, entries: result.refs });
+    // Haiku still writes this year now and then, though the prompt says not to.
+    const thisYear = new RegExp(`\\b([A-Z][a-z]{2} \\d{1,2}), ${request.today.slice(0, 4)}\\b`, "g");
+    const text = result.answer?.replace(thisYear, "$1") ?? result.answer;
+    return json({ answer: text, match: result.match, entries: result.refs });
   } catch (e) {
     await finish("failed");
     console.error("anthropic error", e instanceof Anthropic.APIError ? e.status : "network");
