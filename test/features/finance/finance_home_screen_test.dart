@@ -42,23 +42,28 @@ Future<FixtureFinanceRepository> _pump(
   return repository;
 }
 
+final _header = find.byKey(const ValueKey('home header'));
+
+Finder _inHeader(Finder finder) =>
+    find.descendant(of: _header, matching: finder);
+
 void main() {
-  testWidgets('shows what is left, the summary and the category cards', (
+  testWidgets('shows the category to watch, what is left and the cards', (
     tester,
   ) async {
     await _pump(tester, demoMonth);
 
     expect(find.text('Oct 2026'), findsOneWidget);
-    expect(find.text('Left to spend'), findsOneWidget);
+    expect(_inHeader(find.textContaining('Eat Out')), findsOneWidget);
+    expect(_inHeader(find.text(r'$18.40 over')), findsOneWidget);
+    expect(_inHeader(find.textContaining('more')), findsNothing);
+    expect(find.text('Left overall'), findsOneWidget);
     expect(find.text(r'$192.54'), findsOneWidget);
-    expect(
-      find.text(r'7 days to go. Eat Out is $18.40 over, the rest is on track.'),
-      findsOneWidget,
-    );
+    expect(find.text('7 days to go'), findsOneWidget);
     expect(find.text('All transactions'), findsOneWidget);
     expect(find.text('16 this month'), findsOneWidget);
     expect(find.text(r'−$1,802.72 out'), findsOneWidget);
-    expect(find.text(r'$18.40 over'), findsOneWidget);
+    expect(find.text(r'$18.40 over'), findsNWidgets(2));
     expect(find.text(r'$7.13 left of $150.00'), findsOneWidget);
     expect(find.text('This week · −\$172.87 out'), findsOneWidget);
     expect(find.text('Noodle Bar'), findsOneWidget);
@@ -69,9 +74,7 @@ void main() {
     expect(find.text('Analytics'), findsNothing);
   });
 
-  testWidgets('settles once: the total counts up to what is left', (
-    tester,
-  ) async {
+  testWidgets('settles once: the overage counts up', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures();
     HomeSettle.played = false;
@@ -95,10 +98,10 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text(r'$192.54'), findsNothing);
+    expect(_inHeader(find.text(r'$18.40 over')), findsNothing);
 
     await tester.pump(Motion.settle);
-    expect(find.text(r'$192.54'), findsOneWidget);
+    expect(_inHeader(find.text(r'$18.40 over')), findsOneWidget);
     expect(HomeSettle.played, isTrue);
   });
 
@@ -153,8 +156,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     // Amounts are never cut short.
-    expect(find.text(r'−$111,861.10'), findsOneWidget);
-    expect(find.text('Over budget'), findsOneWidget);
+    expect(find.text(r'$111,861.10'), findsOneWidget);
+    expect(find.text('Over budget overall'), findsOneWidget);
     // Location leads with the category under it; without one the category
     // stands alone.
     expect(
@@ -172,8 +175,101 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('several over: the biggest, and how many more', (tester) async {
+    await _pump(tester, worstMonth);
+
+    expect(
+      _inHeader(
+        find.textContaining(
+          'Groceries and household supplies for the whole apartment',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(_inHeader(find.text('+3 more')), findsOneWidget);
+  });
+
+  testWidgets('none over: the closest to its limit, by share', (tester) async {
+    final eatOut = demoMonth.expenses.first;
+    await _pump(
+      tester,
+      FinanceMonth(
+        month: demoMonth.month,
+        categories: demoMonth.categories,
+        transactions: [
+          Transaction(
+            id: 'full',
+            categoryId: eatOut.id,
+            amountCents: eatOut.budgetCents,
+            date: fixtureToday,
+          ),
+        ],
+      ),
+    );
+
+    expect(_inHeader(find.textContaining(eatOut.name)), findsOneWidget);
+    expect(_inHeader(find.text('100% used')), findsOneWidget);
+    expect(_inHeader(find.text(r'$0.00 left')), findsOneWidget);
+  });
+
+  testWidgets('tapping the header opens every category', (tester) async {
+    await _pump(tester, demoMonth);
+    await tester.tap(_header);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Expense categories'), findsOneWidget);
+    expect(find.text(r'$7.13 left'), findsOneWidget);
+    expect(
+      find.byType(LinearProgressIndicator).hitTestable(),
+      findsNWidgets(demoMonth.expenses.length),
+    );
+  });
+
+  testWidgets('over tiles lead the row, with a red edge', (tester) async {
+    final last = demoMonth.expenses.last;
+    await _pump(
+      tester,
+      FinanceMonth(
+        month: demoMonth.month,
+        categories: demoMonth.categories,
+        transactions: [
+          Transaction(
+            id: 'over',
+            categoryId: last.id,
+            amountCents: last.budgetCents + 100,
+            date: fixtureToday,
+          ),
+        ],
+      ),
+    );
+
+    Finder card(String name) => find.ancestor(
+      of: find.text(name),
+      matching: find.byWidgetPredicate(
+        (w) => w is AnimatedContainer && w.foregroundDecoration != null,
+      ),
+    );
+    BorderSide edge(String name) {
+      final box = tester.widget<AnimatedContainer>(card(name).first);
+      final border = box.foregroundDecoration! as BoxDecoration;
+      return (border.border! as Border).top;
+    }
+
+    final first = demoMonth.expenses.first.name;
+    expect(
+      tester.getTopLeft(card(last.name).first).dx,
+      lessThan(tester.getTopLeft(card(first).first).dx),
+    );
+    expect(edge(last.name).color, AppColors.seal);
+    expect(edge(last.name).width, 1);
+    expect(edge(first).color, Colors.transparent);
+  });
+
   testWidgets('nothing logged yet', (tester) async {
     await _pump(tester, freshMonth);
+
+    expect(find.text('Left to spend'), findsOneWidget);
+    expect(_header, findsNothing);
 
     expect(find.text(r'$770.00'), findsOneWidget);
     expect(find.text('0 this month'), findsOneWidget);

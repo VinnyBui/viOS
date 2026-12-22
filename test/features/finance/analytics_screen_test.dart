@@ -117,7 +117,7 @@ void main() {
     await _back(tester);
     expect(_text('Top places'), findsOneWidget);
     await _back(tester);
-    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text('Left overall'), findsOneWidget);
   });
 
   testWidgets('an edit on Entry shows in the list and the totals', (

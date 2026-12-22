@@ -44,8 +44,8 @@ class _Stop {
 final _stops = [
   _Stop(
     caption:
-        "Left to spend is what's left of your month. The line under it "
-        'follows what you spend each day.',
+        "The top shows the category to watch and what's left overall. The "
+        'line under it follows what you spend each day.',
     targets: (t) => [t.leftToSpend, t.spendLine],
   ),
   _Stop(
