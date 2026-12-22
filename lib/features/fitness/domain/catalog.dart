@@ -32,7 +32,6 @@ enum Muscle {
     return null;
   }
 
-  /// The group this muscle belongs to.
   BodyGroup get group =>
       BodyGroup.values.firstWhere((g) => g.muscles.contains(this));
 }
@@ -60,8 +59,7 @@ enum MusclePart {
   }
 }
 
-/// The six tiles the exercise picker opens on. An exercise belongs to a group
-/// when one of its primary muscles is in it.
+/// An exercise belongs to a group when one of its primary muscles is in it.
 enum BodyGroup {
   back('Back', [
     Muscle.lats,
@@ -88,7 +86,6 @@ enum BodyGroup {
   final List<Muscle> muscles;
 }
 
-/// One entry of the bundled exercise library.
 class CatalogExercise {
   const CatalogExercise({
     required this.id,
@@ -101,7 +98,6 @@ class CatalogExercise {
 
   final String id;
 
-  /// The library's name, Title Case ("Wide-Grip Lat Pulldown").
   final String name;
   final List<Muscle> primary;
   final List<Muscle> secondary;
@@ -112,7 +108,6 @@ class CatalogExercise {
   /// Set for chest and shoulder exercises only.
   final MusclePart? part;
 
-  /// "Barbell", "EZ bar", "Body weight"…; null when there's no equipment.
   String? get equipmentLabel => switch (equipment) {
     'barbell' => 'Barbell',
     'dumbbell' => 'Dumbbell',
@@ -141,7 +136,6 @@ class CatalogExercise {
   }
 }
 
-/// The bundled exercise library: the same read-only list for every user.
 class ExerciseCatalog {
   ExerciseCatalog(Iterable<CatalogExercise> entries)
     : all = List.unmodifiable(
@@ -173,10 +167,8 @@ class ExerciseCatalog {
 
   CatalogExercise? byId(String id) => _byId[id];
 
-  /// The entry called [name], ignoring case and edge spaces.
   CatalogExercise? byName(String name) => _byName[name.trim().toLowerCase()];
 
-  /// Entries with a primary muscle in [group] (or exactly [only]), A–Z.
   List<CatalogExercise> inGroup(BodyGroup group, {Muscle? only}) => [
     for (final e in all)
       if (e.primary.any(

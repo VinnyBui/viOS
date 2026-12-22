@@ -57,7 +57,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final later = await _strip(tester, key);
 
-    // The band lightens a different part of the block each time.
     expect(early, isNot(later));
     final base = NightColors.card.r * 255;
     expect(early.any((v) => v > base + 4), isTrue);

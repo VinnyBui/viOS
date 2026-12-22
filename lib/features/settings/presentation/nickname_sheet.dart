@@ -9,7 +9,7 @@ import '../../auth/domain/auth_repository.dart';
 
 const _maxLength = 40;
 
-/// Edits the nickname. Closes itself once the save has gone through.
+/// Closes itself once the save has gone through.
 Future<void> showNicknameSheet(BuildContext context) => showSettingsSheet<void>(
   context,
   title: 'Nickname',

@@ -13,7 +13,6 @@ class FinanceShell extends StatelessWidget {
 
   final StatefulNavigationShell shell;
 
-  /// Analytics' place among the tabs.
   static const _analytics = 2;
 
   void _go(BuildContext context, int index) {

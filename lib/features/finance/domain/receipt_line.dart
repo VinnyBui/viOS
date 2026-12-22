@@ -1,4 +1,3 @@
-/// One item of the bill an entry was logged from.
 class ReceiptLine {
   const ReceiptLine({required this.name, required this.cents, this.myCents});
 

@@ -32,7 +32,6 @@ List<int> splitEven(int total, int people) {
   return [total - each * (people - 1), for (var i = 1; i < people; i++) each];
 }
 
-/// One person's part of an itemised bill.
 class Share {
   const Share({
     required this.itemsCents,
@@ -92,7 +91,6 @@ List<Share> splitByItem({
   ];
 }
 
-/// The tip on [baseCents] at [percent], to the nearest cent.
 int tipAt(int baseCents, int percent) => (baseCents * percent / 100).round();
 
 /// The shortest initials that still tell everyone apart: Anna and Alex

@@ -70,7 +70,7 @@ void main() {
     await _pump(tester);
     await _openFitness(tester);
 
-    expect(find.text('Nothing yet'), findsOneWidget); // this week
+    expect(find.text('Nothing yet'), findsOneWidget);
     expect(find.text('Shoulders'), findsOneWidget);
     expect(find.text('Chest day'), findsNWidgets(2));
     expect(find.text('THU 12 NOV'), findsOneWidget);
@@ -376,7 +376,6 @@ void main() {
     await _tap(tester, find.text('Undo'));
     expect(find.text('Bench press'), findsOneWidget);
 
-    // Cancel keeps it.
     await tester.enterText(find.byType(TextField), 'cable side');
     await tester.pumpAndSettle();
     await tester.drag(find.text('Cable side delts'), const Offset(-500, 0));

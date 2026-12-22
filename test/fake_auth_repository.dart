@@ -9,7 +9,6 @@ class FakeAuthRepository implements AuthRepository {
   String email = 'alex.morgan@example.com';
   final _changes = StreamController<bool>.broadcast();
 
-  /// Set to make the next [signIn] fail with this message.
   String? failWith;
 
   /// Completes [signIn]; replace to hold it in flight.
@@ -37,7 +36,6 @@ class FakeAuthRepository implements AuthRepository {
 
   HomeModule home = HomeModule.finance;
 
-  /// Set to make the next save fail with this message.
   String? saveFailWith;
 
   @override

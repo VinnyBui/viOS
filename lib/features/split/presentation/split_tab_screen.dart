@@ -39,7 +39,6 @@ final receiptPhotoProvider = Provider<Future<Uint8List?> Function(bool camera)>(
   },
 );
 
-/// Takes the receipt photo, saying so when the phone won't allow it.
 Future<Uint8List?> pickReceipt(
   BuildContext context,
   WidgetRef ref, {
@@ -205,7 +204,6 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
   }
 }
 
-/// One way to add a bill: icon tile, title and a one-line note.
 class _AddRow extends StatelessWidget {
   const _AddRow({
     required this.icon,

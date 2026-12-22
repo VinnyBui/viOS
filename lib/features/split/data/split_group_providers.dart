@@ -24,7 +24,7 @@ final deletingGroupsProvider = NotifierProvider<DeletingGroups, Set<String>>(
   DeletingGroups.new,
 );
 
-/// Every group. Refresh with `ref.invalidate` after any change.
+/// Refresh with `ref.invalidate` after any change.
 final splitGroupsProvider = FutureProvider.autoDispose<List<SplitGroup>>(
   (ref) => ref.watch(splitGroupRepositoryProvider).loadGroups(),
 );

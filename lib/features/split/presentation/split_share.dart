@@ -10,10 +10,9 @@ import '../../finance/domain/money.dart';
 import '../domain/split_draft.dart';
 import 'split_widgets.dart';
 
-/// One person on the shared image.
 typedef ShareLine = ({int person, String name, String detail, int cents});
 
-/// The lines for the image: everyone else first, the owner last and quiet.
+/// Everyone else first, the owner last and quiet.
 List<ShareLine> shareLines(SplitDraft draft) {
   final names = draft.names;
   final lines = <ShareLine>[];
@@ -226,7 +225,6 @@ Future<bool> shareCard(GlobalKey boundary, String text) async {
   }
 }
 
-/// "Mon 26 Oct", for the image.
 String shareDate(DateTime d) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const months = [
@@ -236,7 +234,6 @@ String shareDate(DateTime d) {
   return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
 
-/// The same totals in words: "Corner Bistro: Anna $32.93, Alex $26.81".
 String shareText(SplitDraft draft) {
   final place = draft.place.trim();
   final people = [

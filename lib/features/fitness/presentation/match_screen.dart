@@ -12,8 +12,6 @@ import 'fitness_widgets.dart';
 import 'library_widgets.dart';
 import 'tag_sheet.dart';
 
-/// "Lat pulldown and Wide lat pulldown become Wide-Grip Lat Pulldown. Their
-/// 48 sets join one history."
 String mergeSentence(
   FitnessLog log,
   Exercise a,
@@ -25,7 +23,6 @@ String mergeSentence(
       'Their ${plural(sets, 'set')} join one history.';
 }
 
-/// Runs [action], saying a failure in a snackbar instead of throwing.
 Future<void> runGuarded(
   BuildContext context,
   Future<void> Function() action,
@@ -146,9 +143,7 @@ Future<void> pickAndLink(
   if (context.mounted) await linkExercise(context, ref, e, c);
 }
 
-/// Every exercise the user has, to match to the library. To do lists the
-/// ones neither matched nor marked custom, most used first; Done keeps the
-/// rest so a wrong pick can be changed.
+/// Done keeps the matched and custom ones so a wrong pick can be changed.
 class MatchScreen extends ConsumerWidget {
   const MatchScreen({super.key});
 
@@ -419,7 +414,6 @@ class _ListState extends ConsumerState<_List> {
   }
 }
 
-/// What can be done with one exercise: take the suggestion, pick another, or
 /// call it the user's own.
 class _Choices extends StatelessWidget {
   const _Choices({

@@ -1,14 +1,12 @@
 import 'package:vi_os/features/split/domain/split_group.dart';
 import 'package:vi_os/features/split/domain/split_group_repository.dart';
 
-/// Keeps groups in memory, the way the tables would.
 class FakeSplitGroupRepository implements SplitGroupRepository {
   FakeSplitGroupRepository([List<SplitGroup> groups = const []])
     : groups = [...groups];
 
   List<SplitGroup> groups;
 
-  /// Set to make every call fail with this message.
   String? failWith;
 
   var _next = 0;

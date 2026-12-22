@@ -1,7 +1,6 @@
 import 'package:vi_os/features/fitness/domain/fitness.dart';
 import 'package:vi_os/features/fitness/domain/fitness_repository.dart';
 
-/// Keeps workouts in memory, the way the tables would.
 class FakeFitnessRepository implements FitnessRepository {
   FakeFitnessRepository([FitnessLog log = FitnessLog.empty])
     : exercises = [...log.exercises],
@@ -12,7 +11,6 @@ class FakeFitnessRepository implements FitnessRepository {
   List<Workout> workouts;
   Map<String, int> colours;
 
-  /// Set to make every call fail with this message, like being offline.
   String? failWith;
 
   var saves = 0;
@@ -253,7 +251,6 @@ const delts = Exercise(id: 'delts', name: 'Cable side delts');
 SetEntry set(String id, double weight, int reps) =>
     SetEntry(id: id, weight: weight, reps: reps);
 
-/// Two "Chest day" workouts and a "Shoulders", newest first.
 FitnessLog sampleLog() => FitnessLog(
   exercises: const [bench, incline, delts],
   sessions: [

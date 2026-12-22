@@ -8,7 +8,6 @@ import 'month_switcher.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/// "Mon 30 Nov".
 String shortDay(DateTime d) =>
     '${_weekdays[d.weekday - 1]} ${d.day} '
     '${monthLong(d).substring(0, 3)}';
@@ -17,7 +16,6 @@ String shortDay(DateTime d) =>
 String monthSoFar(DateTime to) =>
     '${to.day == 1 ? '1' : '1–${to.day}'} ${monthLong(to)}';
 
-/// Spent against the month's budget: a bar, then what's left or over.
 class BudgetLine extends StatelessWidget {
   const BudgetLine({
     super.key,
@@ -59,8 +57,7 @@ class BudgetLine extends StatelessWidget {
   }
 }
 
-/// A ruled row with a name, an amount and, when it opens something, a
-/// chevron. The amount moves under the name rather than squeeze it.
+/// The amount moves under the name rather than squeeze it.
 class AmountRow extends StatelessWidget {
   const AmountRow({
     super.key,
@@ -77,7 +74,6 @@ class AmountRow extends StatelessWidget {
   final int cents;
   final String? subtitle;
 
-  /// Runs the row's full width under the name and amount.
   final Widget? below;
   final VoidCallback? onTap;
   final FontWeight? titleWeight;

@@ -52,7 +52,6 @@ enum Wallet {
   }
 }
 
-/// A purchase read off a wallet notification.
 class WalletPayment {
   const WalletPayment({
     required this.key,
@@ -67,7 +66,6 @@ class WalletPayment {
   final Wallet wallet;
   final int amountCents;
 
-  /// Where it was spent, or null when the notification doesn't say.
   final String? merchant;
   final DateTime date;
 }

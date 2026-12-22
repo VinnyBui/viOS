@@ -148,7 +148,6 @@ class SettingsSheetPrimary extends StatelessWidget {
   }
 }
 
-/// The soft text button under the primary action.
 class SettingsSheetSecondary extends StatelessWidget {
   const SettingsSheetSecondary({
     super.key,

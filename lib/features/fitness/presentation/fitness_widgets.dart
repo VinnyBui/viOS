@@ -8,7 +8,6 @@ import '../domain/fitness.dart';
 
 export '../../../core/widgets/section_label.dart';
 
-/// The red dot that means a workout is being recorded.
 class RecordingDot extends StatelessWidget {
   const RecordingDot({super.key, this.size = 8});
 
@@ -27,7 +26,6 @@ class RecordingDot extends StatelessWidget {
   );
 }
 
-/// A rounded square in a workout's colour with a dumbbell on it.
 class WorkoutTile extends StatelessWidget {
   const WorkoutTile({
     super.key,
@@ -130,11 +128,9 @@ class _DayPainter extends CustomPainter {
       old.ringRadius != ringRadius;
 }
 
-/// The colour [name] has in [log].
 Color workoutColour(FitnessLog log, String name) =>
     FitnessColors.workout[log.colourOf(name) % FitnessColors.workout.length];
 
-/// A label over a figure: "Time" over "1h 12m".
 class Stat extends StatelessWidget {
   const Stat({super.key, required this.label, required this.value});
 
@@ -159,8 +155,7 @@ class Stat extends StatelessWidget {
   }
 }
 
-/// The caption over a list of sets: "SET   LBS × REPS". Units are said here
-/// once, so each row is only numbers.
+/// Units are said here once, so each row is only numbers.
 class SetColumnsHeader extends StatelessWidget {
   const SetColumnsHeader({
     super.key,
@@ -205,11 +200,9 @@ class SetColumnsHeader extends StatelessWidget {
   }
 }
 
-/// The type of a set line: bigger than a row title, tabular like all numbers.
 TextStyle? setLineStyle(ThemeData theme) =>
     theme.textTheme.titleMedium?.copyWith(fontSize: 22);
 
-/// "130 × 10", "Body weight × 12". The × is soft; the numbers carry.
 InlineSpan setSpan(SetEntry s, TextStyle? style, {Color? ink}) {
   final soft = style?.copyWith(
     color: AppColors.inkMuted,
@@ -225,7 +218,6 @@ InlineSpan setSpan(SetEntry s, TextStyle? style, {Color? ink}) {
   );
 }
 
-/// One exercise's name, then a row per set: "1   140 × 10".
 class ExerciseSetRows extends StatelessWidget {
   const ExerciseSetRows({
     super.key,
@@ -306,8 +298,6 @@ class ExerciseSetRows extends StatelessWidget {
   }
 }
 
-/// An exercise on a past workout: a closed row of its name and set count;
-/// tapping opens a row per set under it and turns the chevron.
 class ExerciseDisclosure extends StatefulWidget {
   const ExerciseDisclosure({
     super.key,
@@ -399,7 +389,6 @@ class _ExerciseDisclosureState extends State<ExerciseDisclosure>
     return lines;
   }
 
-  /// Each set row fades in a beat after the one above, the first few only.
   Widget _row(int i, Widget row) =>
       FadeTransition(opacity: _fades[i.clamp(0, _steps)], child: row);
 
@@ -528,9 +517,6 @@ class _ExerciseDisclosureState extends State<ExerciseDisclosure>
   }
 }
 
-/// One set with its units, so the numbers can't be mixed up:
-/// "140 lbs × 10 reps", "Body weight × 12 reps". Numbers in [style], units
-/// in soft ink.
 class SetSummary extends StatelessWidget {
   const SetSummary(this.set, {super.key, this.style});
 
@@ -563,7 +549,6 @@ class SetSummary extends StatelessWidget {
   }
 }
 
-/// "48m", "1h 12m".
 String shortLength(Duration d) {
   final m = d.inMinutes.clamp(0, 24 * 60);
   if (m < 60) return '${m}m';
@@ -597,20 +582,16 @@ const _months = [
 
 String weekday(DateTime d) => _weekdays[d.weekday - 1];
 
-/// "Nov 12".
 String shortDate(DateTime d) => '${_months[d.month - 1]} ${d.day}';
 
-/// "Mon 16 Nov".
 String dayDate(DateTime d) => '${weekday(d)} ${d.day} ${_months[d.month - 1]}';
 
-/// "6:10 pm".
 String clockTime(DateTime d) {
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   return '$h:${d.minute.toString().padLeft(2, '0')} '
       '${d.hour < 12 ? 'am' : 'pm'}';
 }
 
-/// "24 min", "1 h 12 min".
 String duration(DateTime from, DateTime to) {
   final m = to.difference(from).inMinutes.clamp(0, 24 * 60);
   if (m < 60) return '$m min';
@@ -619,7 +600,6 @@ String duration(DateTime from, DateTime to) {
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// "Today", "Yesterday", "4 days ago", "3 weeks ago".
 String ago(DateTime then, DateTime now) {
   final days = dateOnly(now).difference(dateOnly(then)).inDays;
   if (days <= 0) return 'Today';

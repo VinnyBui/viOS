@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// A small caps label over a section ("LAST SESSIONS").
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key});
 

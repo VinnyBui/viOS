@@ -100,7 +100,6 @@ void main() {
         expect(find.text(t), findsOneWidget);
         expect(tester.getRect(find.text(t)).right, lessThanOrEqualTo(320));
       }
-      // Sheet closes and the FAB is usable again.
       await tester.tap(find.text('Type it in'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

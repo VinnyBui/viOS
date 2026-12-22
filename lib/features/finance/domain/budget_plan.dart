@@ -1,6 +1,5 @@
 import 'finance_month.dart';
 
-/// One category as the plan has it for a month.
 class PlanCategory {
   const PlanCategory({
     this.id,
@@ -19,7 +18,6 @@ class PlanCategory {
   final CategoryIcon icon;
   final int amountCents;
 
-  /// Day of the month a bill or debt payment is due.
   final int? dueDay;
 
   /// Leaves the plan from this month on. Only categories that already
@@ -45,18 +43,15 @@ class PlanCategory {
   );
 }
 
-/// The month's plan: what comes in, and the job each dollar has.
 class BudgetPlan {
   BudgetPlan({required DateTime month, required this.categories})
     : month = DateTime(month.year, month.month);
 
-  /// The first day of the month the plan applies from.
   final DateTime month;
 
   /// In each group's order, removed ones included.
   final List<PlanCategory> categories;
 
-  /// The groups money goes out to, in the sheet's order.
   static const outGroups = [
     BudgetGroup.savings,
     BudgetGroup.bills,
@@ -85,7 +80,6 @@ class BudgetPlan {
 bool sameName(String a, String b) =>
     a.trim().toLowerCase() == b.trim().toLowerCase();
 
-/// What one save sends for a category.
 class PlanEdit {
   const PlanEdit({
     required this.category,
@@ -97,10 +91,8 @@ class PlanEdit {
   final PlanCategory category;
   final int sortOrder;
 
-  /// Name or order changed.
   final bool detailsChanged;
 
-  /// Amount, due day or removed changed.
   final bool budgetChanged;
 }
 

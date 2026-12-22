@@ -1,7 +1,6 @@
-/// The math of a group of bills. Whole cents, like the rest of the split.
+/// Whole cents, like the rest of the split.
 library;
 
-/// One bill in a group: who fronted it and what each person's part is.
 class GroupBillShares {
   const GroupBillShares({required this.paidBy, required this.shares});
 
@@ -13,7 +12,6 @@ class GroupBillShares {
   int get totalCents => shares.values.fold(0, (a, b) => a + b);
 }
 
-/// One payment that settles part of a group.
 class Transfer {
   const Transfer({required this.from, required this.to, required this.cents});
 

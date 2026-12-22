@@ -113,7 +113,6 @@ void main() {
     await _tap(tester, _row('Corner Bistro'));
     expect(find.text('7 visits · last 6 months'), findsOneWidget);
 
-    // System back: to Analytics, then Home.
     await _back(tester);
     expect(_text('Top places'), findsOneWidget);
     await _back(tester);

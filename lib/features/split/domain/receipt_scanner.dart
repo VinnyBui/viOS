@@ -2,8 +2,6 @@ import 'dart:typed_data';
 
 import 'receipt.dart';
 
-/// Reads a receipt photo.
-///
 /// Screens depend on this interface, not on the service behind it.
 abstract interface class ReceiptScanner {
   /// [jpeg] is the photo, already shrunk for upload. Throws [ScanFailure]

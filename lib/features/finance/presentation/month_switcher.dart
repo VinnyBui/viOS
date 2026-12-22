@@ -16,17 +16,13 @@ const _monthNames = [
   'August', 'September', 'October', 'November', 'December',
 ];
 
-/// "October".
 String monthLong(DateTime month) => _monthNames[month.month - 1];
 
-/// "October 2026".
 String monthName(DateTime month) => '${monthLong(month)} ${month.year}';
 
-/// "Oct 2026".
 String monthShort(DateTime month) =>
     '${monthLong(month).substring(0, 3)} ${month.year}';
 
-/// Asks before [changes] unsaved budget edits are thrown away.
 Future<bool> confirmDiscard(BuildContext context, int changes) async {
   final discard = await showDialog<bool>(
     context: context,
@@ -188,7 +184,6 @@ class _MonthPillState extends ConsumerState<MonthPill> {
   }
 }
 
-/// Under the header on a past month: says so, and goes back.
 class PastMonthRow extends ConsumerWidget {
   const PastMonthRow({super.key, this.enabled = true});
 
@@ -274,7 +269,6 @@ class MonthTurn extends StatefulWidget {
 
   final DateTime month;
 
-  /// False while [month] is still loading.
   final bool ready;
 
   final Widget child;
@@ -329,7 +323,6 @@ class _MonthTurnState extends State<MonthTurn>
   }
 }
 
-/// Every month with something in it, newest first, three at a time.
 class _MonthSheet extends ConsumerStatefulWidget {
   const _MonthSheet();
 
@@ -344,7 +337,6 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
 
   ScrollController? _scroll;
 
-  /// The row just tapped, on show until the sheet closes.
   DateTime? _picked;
 
   /// The pause before closing. It's a wait, not movement, so reduced motion
@@ -486,7 +478,6 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
   }
 }
 
-/// Three [_MonthRow]s' worth of placeholder, so the sheet keeps its height.
 class _MonthsSkeleton extends StatelessWidget {
   const _MonthsSkeleton({
     super.key,

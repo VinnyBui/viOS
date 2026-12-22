@@ -272,7 +272,6 @@ class _TourScreenState extends ConsumerState<TourScreen>
   }
 }
 
-/// The real screens behind the spotlight.
 class _Stage extends StatelessWidget {
   const _Stage({required this.stop, required this.targets});
 
@@ -315,7 +314,6 @@ class _Stage extends StatelessWidget {
   }
 }
 
-/// "Sample data · End tour", always on top.
 class _Strip extends StatelessWidget {
   const _Strip({required this.onEnd});
 
@@ -348,8 +346,7 @@ class _Strip extends StatelessWidget {
   }
 }
 
-/// The dimmed scrim with a rounded hole around [spot], and the caption.
-/// It takes every tap that isn't on Back or Next.
+/// Takes every tap that isn't on Back or Next.
 class _Spotlight extends StatelessWidget {
   const _Spotlight({
     required this.spot,

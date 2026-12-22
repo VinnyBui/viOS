@@ -13,8 +13,7 @@ import 'split_controller.dart';
 import 'split_share.dart';
 import 'split_widgets.dart';
 
-/// Who owes what, split evenly: the total owed to the owner and each
-/// person's part. Names are optional and go in here, by tapping someone.
+/// Names are optional and go in here, by tapping someone.
 class SplitEvenResultScreen extends ConsumerStatefulWidget {
   const SplitEvenResultScreen({super.key});
 
@@ -199,7 +198,6 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
   }
 }
 
-/// One person and what they pay. Someone not named yet says so.
 class _PersonRow extends StatelessWidget {
   const _PersonRow({
     required this.person,

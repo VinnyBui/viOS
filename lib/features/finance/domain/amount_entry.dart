@@ -5,7 +5,6 @@
 class AmountEntry {
   const AmountEntry([this.text = '']);
 
-  /// The raw keys, e.g. `18.4` while typing $18.40.
   final String text;
 
   /// $99,999.99: past this it's a typo, not a purchase.
@@ -21,7 +20,6 @@ class AmountEntry {
         int.parse(fraction.padRight(2, '0'));
   }
 
-  /// [key] is `0`–`9` or `.`.
   AmountEntry press(String key) {
     final String next;
     if (key == '.') {
@@ -41,8 +39,6 @@ class AmountEntry {
       ? this
       : AmountEntry(text == '0.' ? '' : text.substring(0, text.length - 1));
 
-  /// The amount as it's being typed, with thousands grouped: `1,234.5`.
-  /// Empty shows `0`.
   String get display {
     if (text.isEmpty) return '0';
     final dot = text.indexOf('.');

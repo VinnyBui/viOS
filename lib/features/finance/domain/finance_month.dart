@@ -25,7 +25,7 @@ enum CategoryIcon {
   bill,
   loan;
 
-  /// The ones any category can pick. The rest are each group's default.
+  /// The rest are each group's default.
   static const everyday = [
     food,
     groceries,
@@ -59,7 +59,6 @@ class Category {
   final String name;
   final BudgetGroup group;
 
-  /// This month's planned amount.
   final int budgetCents;
   final CategoryIcon icon;
 }
@@ -142,7 +141,6 @@ class Transaction {
   );
 }
 
-/// One month of the plan and everything logged against it.
 class FinanceMonth {
   FinanceMonth({
     required DateTime month,
@@ -151,7 +149,6 @@ class FinanceMonth {
     this.repeating = const [],
   }) : month = DateTime(month.year, month.month);
 
-  /// The first day of the month.
   final DateTime month;
   final List<Category> categories;
   final List<Transaction> transactions;
@@ -184,11 +181,9 @@ class FinanceMonth {
 
   List<Category> get expenses => inGroup(BudgetGroup.expenses);
 
-  /// What [group] plans for this month.
   int plannedCents(BudgetGroup group) =>
       inGroup(group).fold(0, (s, c) => s + c.budgetCents);
 
-  /// What has gone to (or, for income, come in from) [group] so far.
   int loggedCents(BudgetGroup group) =>
       inGroup(group).fold(0, (s, c) => s + spentCents(c.id));
 
@@ -227,7 +222,6 @@ class FinanceMonth {
     return [for (final (_, t) in indexed) t];
   }
 
-  /// The entry logged most recently, whatever day it's dated.
   Transaction? get lastLogged {
     Transaction? last;
     for (final t in transactions) {
@@ -238,7 +232,6 @@ class FinanceMonth {
     return last ?? newestFirst.firstOrNull;
   }
 
-  /// Money out since Monday of [today]'s week.
   int outThisWeekCents(DateTime today) {
     final day = DateTime(today.year, today.month, today.day);
     final monday = day.subtract(Duration(days: day.weekday - 1));
@@ -277,7 +270,6 @@ class FinanceMonth {
     );
   }
 
-  /// What a repeat is called: its place, else its note, else its category.
   String repeatTitle(RepeatingEntry repeat) {
     final place = repeat.location?.trim() ?? '';
     if (place.isNotEmpty) return place;

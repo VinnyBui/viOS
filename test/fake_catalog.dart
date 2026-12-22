@@ -8,7 +8,6 @@ import 'package:vi_os/features/fitness/domain/catalog.dart';
 /// bundled asset leaves it out because its equipment is "other".
 final fakeCatalog = ExerciseCatalog.fromJson(_json);
 
-/// Use in `overrides:` so screens get [fakeCatalog] at once.
 final fakeCatalogOverride = exerciseCatalogProvider.overrideWithValue(
   AsyncData(fakeCatalog),
 );

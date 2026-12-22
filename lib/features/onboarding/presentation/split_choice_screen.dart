@@ -11,7 +11,6 @@ import '../../finance/presentation/category_style.dart';
 import '../data/onboarding_providers.dart';
 import 'onboarding_widgets.dart';
 
-/// First run, step 2: which starting split of income to begin from.
 class SplitChoiceScreen extends ConsumerStatefulWidget {
   const SplitChoiceScreen({super.key});
 

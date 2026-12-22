@@ -35,7 +35,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   /// The plan as loaded, and the owner's edits on top of it.
   BudgetPlan? _saved, _draft;
 
-  /// The group being edited; null is the overview.
+  /// Null is the overview.
   BudgetGroup? _group;
   bool _reordering = false;
   bool _saving = false;
@@ -199,7 +199,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     // Keeps the count alive for as long as this screen is.
     ref.watch(budgetChangesProvider);
     final data = ref.watch(budgetPlanProvider(month));
-    // A fresh load (another month, or after saving) starts a new draft.
     if (data.value case final loaded? when !identical(loaded, _saved)) {
       _saved = _draft = loaded;
     }
@@ -334,14 +333,12 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   }
 }
 
-/// Back from a group, and the month being planned.
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.onBack, required this.enabled});
 
-  /// Back to the overview, from a group; null on the overview.
+  /// Null on the overview.
   final VoidCallback? onBack;
 
-  /// False while saving.
   final bool enabled;
 
   @override
@@ -370,7 +367,6 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Fades between the overview and a group; the group also rises a little.
 class _Switch extends StatelessWidget {
   const _Switch({required this.child});
 
@@ -472,7 +468,6 @@ class _Overview extends ConsumerWidget {
   }
 }
 
-/// A quiet one-line hint under the donut; the text wraps, never cuts.
 class _GroupHint extends StatelessWidget {
   const _GroupHint({required this.show, required this.onClose});
 
@@ -532,14 +527,11 @@ class _GroupHint extends StatelessWidget {
   }
 }
 
-/// The overview's shape while the plan loads: the empty donut track with
-/// its figure, and one row per group.
 class _OverviewSkeleton extends StatelessWidget {
   const _OverviewSkeleton({required this.onRetry});
 
   final VoidCallback onRetry;
 
-  /// Name and amount widths for each group row.
   static const _rows = [
     (64.0, 84.0),
     (80.0, 72.0),
@@ -659,7 +651,7 @@ class _GroupView extends StatelessWidget {
   final bool reordering;
   final VoidCallback onToggleReorder;
 
-  /// Opens a category to edit; null adds a new one.
+  /// Null adds a new category.
   final ValueChanged<PlanCategory?> onOpen;
   final void Function(int from, int to) onReorder;
 
@@ -775,7 +767,6 @@ class _GroupView extends StatelessWidget {
   }
 }
 
-/// A ledger row: colour key, name and detail, amount, and a way in.
 class _Row extends StatelessWidget {
   const _Row({
     super.key,
@@ -793,7 +784,6 @@ class _Row extends StatelessWidget {
   final String amount;
   final VoidCallback? onTap;
 
-  /// Replaces the chevron, e.g. with a drag handle.
   final Widget? trailing;
 
   @override
@@ -920,8 +910,8 @@ class _SpinInState extends State<_SpinIn> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => widget.builder(_controller);
 }
 
-/// A ring of slices with a figure in the middle. Tapping a slice runs its
-/// [onTap]; the rows below do the same for anyone who can't hit a sliver.
+/// The rows below do the same as tapping a slice, for anyone who can't hit a
+/// sliver.
 class _Donut extends StatelessWidget {
   const _Donut({
     required this.label,
@@ -986,7 +976,6 @@ class _Donut extends StatelessWidget {
         final size = math.min(280.0, constraints.maxWidth);
         final stroke = size * 22 / 240;
         final hole = size - 2 * (size * 80 / 240 + stroke / 2);
-        // The ring sits inside the box with the same margin as the mock.
         final radius = size * 80 / 240;
 
         return Center(
@@ -1135,7 +1124,6 @@ class _DonutPainter extends CustomPainter {
   /// How much of the ring is drawn, clockwise from 12 o'clock; null is all.
   final Animation<double>? reveal;
 
-  /// Ground showing between neighbouring slices, in logical px.
   static const _gap = 3.0;
 
   @override
@@ -1190,7 +1178,6 @@ class _DonutPainter extends CustomPainter {
       Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 }
 
-/// Any save error, and the one action.
 class _Footer extends StatelessWidget {
   const _Footer({
     super.key,
@@ -1294,7 +1281,6 @@ class _Removed extends _SheetResult {
   const _Removed();
 }
 
-/// Edits one category, or adds one when [category] is null.
 class _CategorySheet extends StatefulWidget {
   const _CategorySheet({
     required this.group,
@@ -1309,7 +1295,7 @@ class _CategorySheet extends StatefulWidget {
   final DateTime month;
   final bool past;
 
-  /// The names already in this group, so a second one can't be added.
+  /// So a second one with the same name can't be added.
   final List<String> others;
 
   @override
@@ -1397,7 +1383,6 @@ class _CategorySheetState extends State<_CategorySheet> {
     );
   }
 
-  /// The amount field in [style], at most [maxWidth] wide, and its pencil.
   Widget _amountRow(TextStyle style, double maxWidth) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -1817,8 +1802,6 @@ class _IconChoice extends StatelessWidget {
   }
 }
 
-/// One labelled line of the category sheet: the label on the left, the
-/// value typed on the right, over a hairline.
 class _SheetField extends StatelessWidget {
   const _SheetField({
     required this.label,
@@ -1896,7 +1879,6 @@ class _SheetField extends StatelessWidget {
   }
 }
 
-/// A group's categories are lighter shades of its colour, in order.
 Color categoryShade(BudgetGroup group, int index) {
   const steps = [0.0, 0.22, 0.4, 0.55, 0.66, 0.74, 0.8, 0.85];
   final t = steps[math.min(index, steps.length - 1)];

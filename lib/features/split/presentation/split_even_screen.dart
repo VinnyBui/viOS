@@ -10,7 +10,6 @@ import '../domain/split_draft.dart';
 import 'split_controller.dart';
 import 'split_widgets.dart';
 
-/// Everyone pays the same: the bill, the tip, and how many.
 class SplitEvenScreen extends ConsumerStatefulWidget {
   const SplitEvenScreen({super.key});
 

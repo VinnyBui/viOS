@@ -27,7 +27,6 @@ class AnalyticsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final thisMonth = ref.watch(thisMonthProvider);
     final history = ref.watch(spendingHistoryProvider);
-    // For this month's budgets.
     final month = ref.watch(financeMonthProvider(thisMonth));
     final failed = [
       history,
@@ -193,8 +192,6 @@ class _Page extends StatelessWidget {
   }
 }
 
-/// This month so far, against last month, in its three parts, and what was
-/// saved.
 class _Totals extends StatelessWidget {
   const _Totals({required this.history});
 
@@ -288,7 +285,6 @@ class _Totals extends StatelessWidget {
   }
 }
 
-/// "$135.15 more than 1–21 November, $2,087.30."
 @visibleForTesting
 String comparisonLine(Comparison c) {
   final last = '${monthSoFar(c.lastTo)}, ${formatMoney(c.lastCents)}.';

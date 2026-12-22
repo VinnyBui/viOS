@@ -14,7 +14,6 @@ import '../../fake_fitness.dart';
 
 final _now = DateTime(2026, 11, 18, 12);
 
-/// Holds [load] until [gate] completes.
 class _SlowRepository extends FakeFitnessRepository {
   _SlowRepository(super.log, this.gate);
 

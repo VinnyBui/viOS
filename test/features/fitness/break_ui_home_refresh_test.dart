@@ -180,13 +180,11 @@ void main() {
       await _pump(t, _record(), size: size, textScale: scale);
       await _openRecord(t);
       expect(t.takeException(), isNull, reason: 'Record');
-      // Scroll through the whole grid.
       for (var i = 0; i < 12; i++) {
         await t.drag(find.byType(ListView).last, const Offset(0, -300));
         await t.pump();
         expect(t.takeException(), isNull, reason: 'scroll $i');
       }
-      // Every card stays inside the screen: no clipped or overflowing card.
       _expectInside(t, find.byType(InkWell), size.width);
       // A colour tile per visible card, all ten colours used by 12 names.
       final log = _record();

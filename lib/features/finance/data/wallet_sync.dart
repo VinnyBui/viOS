@@ -114,7 +114,7 @@ class PrefsWalletStatusStore implements WalletStatusStore {
   }
 }
 
-/// Saves what a run did. Never throws: the status line is a convenience.
+/// Never throws: the status line is a convenience.
 Future<void> recordWalletRun(
   WalletStatusStore store,
   WalletImportResult result, {
@@ -137,7 +137,6 @@ Future<void> setWalletSignedIn(bool signedIn) async {
   } on PlatformException {
     // No listener on this build.
   } on MissingPluginException {
-    // Same.
   }
 }
 
@@ -245,7 +244,6 @@ final walletStatusStoreProvider = Provider<WalletStatusStore>(
   (ref) => const PrefsWalletStatusStore(),
 );
 
-/// What the Wallet payments screen shows: payments added and waiting.
 final walletStatusProvider = FutureProvider<WalletStatus>((ref) async {
   try {
     return await ref.watch(walletStatusStoreProvider).read();
@@ -369,7 +367,6 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
     } on PlatformException {
       // No listener on this build (tests, a non-Android device).
     } on MissingPluginException {
-      // Same.
     } on Object {
       // A bad status read or the like: the payments wait for the next sync.
     } finally {
@@ -383,7 +380,6 @@ class _WalletSyncState extends ConsumerState<WalletSync> {
     }
   }
 
-  /// Remembers that access is on, and says once if it has gone off.
   Future<void> _checkAccess() async {
     ref.invalidate(walletAccessProvider);
     ref.invalidate(walletStatusProvider);

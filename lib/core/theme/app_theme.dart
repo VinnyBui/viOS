@@ -35,7 +35,6 @@ abstract final class AppColors {
 abstract final class NightColors {
   static const ground = Color(0xFF111111);
 
-  /// Cards and tiles that sit on the ground.
   static const card = Color(0xFF1C1C1C);
 
   /// Ruled lines, tracks, and the lifted "All transactions" card.
@@ -43,10 +42,8 @@ abstract final class NightColors {
 
   static const pressed = Color(0xFF080808);
 
-  /// The month's plain-language summary under the big number.
   static const note = Color(0xFFD5DDF2);
 
-  /// The two lights that drift slowly across cobalt.
   static const lightBright = Color(0xFF1A5BD6);
   static const lightDeep = Color(0xFF00429E);
 
@@ -58,7 +55,7 @@ abstract final class NightColors {
   static const slate = Color(0xFF53709A);
   static const tiles = [azure, periwinkle, steel, iris, slate];
 
-  /// Income tiles: the darker teal keeps an ink icon readable.
+  /// The darker teal keeps an ink icon readable.
   static const incomeTile = Color(0xFF1B6F63);
 
   /// Home's spend line, over a dotted fill in [lightBright].
@@ -120,10 +117,8 @@ abstract final class FitnessColors {
 }
 
 abstract final class AppFonts {
-  /// Playfair Display: headings, screen titles, the wordmark.
   static const serif = 'PlayfairDisplay';
 
-  /// Geist: everything else, and every number.
   static const sans = 'Geist';
 
   /// Geist's digits are proportional by default; amounts need them equal
@@ -137,7 +132,6 @@ abstract final class AppFonts {
   static const entryTracking = -2.0;
 }
 
-/// The colour roles one theme is built from.
 class _Palette {
   const _Palette({
     required this.brightness,
@@ -163,13 +157,11 @@ class _Palette {
   final Color ground, band, bandInk, page, rule, outline;
   final Color ink, inkSoft, inkMuted, action, onAction, accent, seal, teal;
 
-  /// A text field's underline at rest and while focused.
   final Color fieldLine, fieldFocus;
 }
 
 abstract final class AppTheme {
-  /// Screens that hold data: finance, later gym and runs. Also the app's
-  /// default, so anything outside a route reads as night too.
+  /// Also the app's default, so anything outside a route reads as night too.
   static ThemeData night() => _build(_night());
 
   /// Night, with fitness's red in every role finance gives its blue:
@@ -445,7 +437,6 @@ abstract final class AppTheme {
     );
 
     return base.copyWith(
-      // Totals.
       displayLarge: sans(
         base.displayLarge,
         FontWeight.w700,
@@ -458,12 +449,10 @@ abstract final class AppTheme {
         -2,
       )?.copyWith(fontSize: 88, height: 0.95),
       displaySmall: sans(base.displaySmall, FontWeight.w700, -1.2),
-      // Screen titles and section heads.
       headlineLarge: serif(base.headlineLarge, FontWeight.w800, -0.5),
       headlineMedium: serif(base.headlineMedium, FontWeight.w700, -0.3),
       headlineSmall: serif(base.headlineSmall, FontWeight.w700, -0.2),
       titleLarge: serif(base.titleLarge, FontWeight.w700),
-      // Row titles, card names, amounts and buttons in sans.
       titleMedium: sans(base.titleMedium, FontWeight.w600, -0.3),
       titleSmall: sans(base.titleSmall, FontWeight.w500, -0.1),
       bodyLarge: sans(base.bodyLarge, FontWeight.w400, -0.15),

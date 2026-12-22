@@ -8,26 +8,21 @@ import '../domain/catalog.dart';
 import '../domain/fitness.dart';
 import 'fitness_widgets.dart';
 
-/// The groups [e] trains: its primary muscles, the user's own if they set
-/// any. With no catalogue yet, only the user's own muscles count.
+/// With no catalogue yet, only the user's own muscles count.
 List<Muscle> musclesOf(FitnessLog log, ExerciseCatalog? catalog, Exercise e) {
   if (catalog != null) return log.primaryMuscles(e, catalog);
   return [for (final id in e.muscles) ?Muscle.byId(id)];
 }
 
-/// "Lats, Traps": labels, in the order given.
 String muscleLabels(Iterable<Muscle> muscles) =>
     muscles.map((m) => m.label).join(', ');
 
-/// "last Tue" within a week, otherwise "last Mon 30 Nov".
 String lastLabel(DateTime done, DateTime now) {
   final days = dateOnly(now).difference(dateOnly(done)).inDays;
   if (days <= 0) return 'done today';
   return days <= 6 ? 'last ${weekday(done)}' : 'last ${dayDate(done)}';
 }
 
-/// The soft second line of an exercise row: "Lats · Cable", with "· last
-/// Tue" on the user's own. Empty when there is nothing to say.
 String exerciseDetail({
   required FitnessLog log,
   required ExerciseCatalog? catalog,
@@ -47,14 +42,11 @@ String exerciseDetail({
   ].where((s) => s.isNotEmpty).join(' · ');
 }
 
-/// The soft second line of a library row: "Lats · Cable".
 String catalogDetail(CatalogExercise c) => [
   muscleLabels(c.primary),
   c.equipmentLabel ?? '',
 ].where((s) => s.isNotEmpty).join(' · ');
 
-/// A row of the exercise lists: an 8px column holding a dot when the
-/// exercise is the user's own, then the name over a soft second line.
 class ExerciseListRow extends StatelessWidget {
   const ExerciseListRow({
     super.key,
@@ -149,8 +141,6 @@ class ExerciseListRow extends StatelessWidget {
 
 const catalogErrorMessage = "Couldn't load the exercise library. Try again.";
 
-/// Stands in for what needs the exercise library while there is none: a quiet
-/// spinner while it loads, and what happened with a Retry if it couldn't.
 class CatalogPending extends ConsumerWidget {
   const CatalogPending({
     super.key,
@@ -240,7 +230,6 @@ class TapTarget extends StatelessWidget {
 void leave(BuildContext context, String fallback) =>
     context.canPop() ? context.pop() : context.go(fallback);
 
-/// A screen's top bar: a back arrow on the 48px target, nothing else.
 class BackBar extends StatelessWidget {
   const BackBar({super.key, required this.onBack, this.tooltip = 'Back'});
 
@@ -261,13 +250,11 @@ class BackBar extends StatelessWidget {
   );
 }
 
-/// "12 of 30 matched".
 String matchedLine(FitnessLog log) {
   final total = log.exercises.length;
   return '${total - log.unmatched.length} of $total matched';
 }
 
-/// A modal sheet in the app's style: night card, drag handle, 24px sides.
 Future<T?> showNightSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(
       context: context,
@@ -288,8 +275,6 @@ Future<T?> showNightSheet<T>(BuildContext context, WidgetBuilder builder) =>
       ),
     );
 
-/// A one-line note in a snackbar, the way the other fitness screens say what
-/// went wrong.
 void sayFailure(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

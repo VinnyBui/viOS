@@ -11,14 +11,11 @@ const spendingGroups = [
   BudgetGroup.debt,
 ];
 
-/// How many months the history covers, the current one included.
 const historyMonths = 6;
 
-/// The first month of the history that ends with [today]'s.
 DateTime historyStart(DateTime today) =>
     DateTime(today.year, today.month - (historyMonths - 1));
 
-/// A spending total and its three parts.
 class Spending {
   const Spending({
     this.expensesCents = 0,
@@ -43,15 +40,12 @@ class Comparison {
     required this.lastFullCents,
   });
 
-  /// This month's range, both days included.
   final DateTime from, to;
   final int cents;
 
-  /// Last month's matching range, clamped to that month's length.
   final DateTime lastFrom, lastTo;
   final int lastCents;
 
-  /// All of last month.
   final int lastFullCents;
 
   /// Positive when more has been spent this time.
@@ -68,7 +62,6 @@ class MonthSpend {
   final DateTime month;
   final int cents;
 
-  /// The current month, which isn't over.
   final bool soFar;
 }
 
@@ -101,10 +94,8 @@ class CategorySpend {
 class CategoryBreakdown {
   const CategoryBreakdown({required this.top, required this.otherCents});
 
-  /// Largest first.
   final List<CategorySpend> top;
 
-  /// Everything past [top].
   final int otherCents;
 }
 
@@ -119,7 +110,6 @@ class PlaceSpend {
   /// What [placeKey] gives for every spelling of it.
   final String key;
 
-  /// The newest spelling.
   final String name;
   final int cents;
   final int visits;
@@ -134,29 +124,24 @@ class TopPlaces {
   final int unplacedCount;
 }
 
-/// Which number to list the entries behind.
 sealed class DrillIn {
   const DrillIn();
 }
 
-/// A category in Biggest categories, this month.
 final class DrillCategory extends DrillIn {
   const DrillCategory(this.categoryId);
   final String categoryId;
 }
 
-/// "Other": this month's categories past the top ones.
 final class DrillOther extends DrillIn {
   const DrillOther();
 }
 
-/// A top place, over the whole history.
 final class DrillPlace extends DrillIn {
   const DrillPlace(this.key);
   final String key;
 }
 
-/// A bar of the monthly chart.
 final class DrillMonth extends DrillIn {
   const DrillMonth(this.month);
   final DateTime month;
@@ -205,7 +190,6 @@ class SpendingHistory {
   /// Oldest first, nothing dated after [today].
   final List<Transaction> entries;
 
-  /// By id, including ones since removed from the budget.
   final Map<String, Category> categories;
 
   /// Something was logged before the six months.
@@ -213,7 +197,6 @@ class SpendingHistory {
 
   DateTime get thisMonth => DateTime(today.year, today.month);
 
-  /// Nothing to chart at all.
   bool get isEmpty => entries.isEmpty && !hasEarlier;
 
   bool _isSpending(Transaction t) =>
@@ -230,7 +213,6 @@ class SpendingHistory {
   static int _sum(Iterable<Transaction> list) =>
       list.fold(0, (s, t) => s + t.amountCents);
 
-  /// This month so far.
   Spending get spending {
     int of(BudgetGroup group) => _sum(
       _spendingIn(thisMonth)
@@ -277,7 +259,7 @@ class SpendingHistory {
     );
   }
 
-  /// Oldest first; months before the first entry are left out.
+  /// Months before the first entry are left out.
   List<MonthSpend> get monthly {
     final first = _firstMonth;
     if (first == null) return const [];
@@ -293,7 +275,6 @@ class SpendingHistory {
     ];
   }
 
-  /// This month's categories by spending, largest first.
   List<CategorySpend> get _ranked {
     final totals = <String, int>{};
     for (final t in _spendingIn(thisMonth)) {
@@ -361,7 +342,6 @@ class SpendingHistory {
     );
   }
 
-  /// The entries behind a number, newest first.
   List<Transaction> drillIn(DrillIn filter) {
     final Iterable<Transaction> found;
     switch (filter) {

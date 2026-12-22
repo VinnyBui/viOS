@@ -1,7 +1,6 @@
 import 'budget_plan.dart';
 import 'finance_month.dart';
 
-/// The two starter splits of income, in whole percents per out-group.
 enum StarterSplit {
   fiftyThirtyTwenty({
     BudgetGroup.bills: 50,

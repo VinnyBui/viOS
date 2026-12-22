@@ -31,7 +31,6 @@ abstract interface class WalletPaymentRepository {
 /// Why payments are still in the inbox after a run.
 enum WalletWaiting { none, noBudget, offline }
 
-/// What one [WalletImporter.run] logged, and what it left waiting.
 class WalletImportResult {
   const WalletImportResult({
     this.byWallet = const {},
@@ -39,10 +38,8 @@ class WalletImportResult {
     this.reason = WalletWaiting.none,
   });
 
-  /// Entries added, per wallet.
   final Map<Wallet, int> byWallet;
 
-  /// Payments left in the inbox, and why.
   final int waiting;
   final WalletWaiting reason;
 
@@ -53,7 +50,6 @@ class WalletImportResult {
 /// that hasn't opened viOS in months doesn't backfill closed months.
 const walletMaxAge = Duration(days: 60);
 
-/// Logs what's in the [inbox] as transactions.
 class WalletImporter {
   WalletImporter({
     required this.inbox,

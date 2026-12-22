@@ -231,7 +231,6 @@ Transaction _spend(
   note: note,
 );
 
-/// The demo month with places on it, for Analytics.
 final analyticsMonth = FinanceMonth(
   month: _october,
   categories: _sheetCategories,
@@ -251,7 +250,6 @@ final analyticsMonth = FinanceMonth(
   ],
 );
 
-/// The five months before it, each a little different.
 final analyticsPast = {
   for (final (i, percent) in [92, 108, 84, 115, 104].indexed)
     DateTime(2026, 5 + i): FinanceMonth(
@@ -340,7 +338,6 @@ final dueMonth = FinanceMonth(
   ],
 );
 
-/// The demo month with a Claude bill higher than planned: bills go over.
 final billsOverMonth = FinanceMonth(
   month: _october,
   categories: _sheetCategories,
@@ -553,7 +550,6 @@ const _dueDays = {
   'Student Loan': 17,
 };
 
-/// [month]'s categories as the budget screen edits them.
 BudgetPlan planOf(FinanceMonth month) => BudgetPlan(
   month: month.month,
   categories: [
@@ -659,7 +655,6 @@ class FixtureFinanceRepository implements FinanceRepository {
 
   FinanceMonth month;
 
-  /// How far back the month sheet goes.
   DateTime? firstMonth;
 
   /// Months with their own data; any other month gets [month].
@@ -668,7 +663,6 @@ class FixtureFinanceRepository implements FinanceRepository {
   /// Every repeat, stopped ones included; seeded from the months' `repeating`.
   final List<RepeatingEntry> repeats;
 
-  /// The ids of the repeats that are turned off.
   final Set<String> stopped = {};
 
   int _logged = 0;
@@ -676,7 +670,6 @@ class FixtureFinanceRepository implements FinanceRepository {
   /// The plan the budget screen edits; by default, [month]'s categories.
   BudgetPlan? plan;
 
-  /// What the last plan save sent.
   List<PlanEdit>? savedEdits;
   String? failWith;
 
@@ -885,7 +878,6 @@ class FixtureFinanceRepository implements FinanceRepository {
     if (failure != null) throw FinanceFailure(failure);
   }
 
-  /// Every month's entries, once each.
   Iterable<Transaction> get _all => {
     for (final m in [month, ...others.values])
       for (final t in m.transactions) t.id: t,

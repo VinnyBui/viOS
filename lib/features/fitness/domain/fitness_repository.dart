@@ -4,16 +4,13 @@ abstract interface class FitnessRepository {
   /// Every exercise and the recent finished workouts, newest first.
   Future<FitnessLog> load();
 
-  /// Saves a finished workout and any new exercises in it. Safe to call
-  /// again for the same workout.
+  /// Safe to call again for the same workout.
   Future<void> save(Workout session, List<Exercise> exercises);
 
   Future<void> rename(String workoutId, String name);
 
-  /// Stores the colour [paletteIndex] for workouts named [nameKey].
   Future<void> saveColour(String nameKey, int paletteIndex);
 
-  /// Deletes a workout and its sets.
   Future<void> delete(String workoutId);
 
   /// Deletes an exercise, its sets, and any workout left with none.
@@ -25,8 +22,7 @@ abstract interface class FitnessRepository {
   /// Returns the id that was kept, which may be the other one's.
   Future<String> link(String exerciseId, String catalogId, String name);
 
-  /// Renames the user's own exercise [exerciseId]. Fails when another of
-  /// theirs already has that name.
+  /// Fails when another of the user's exercises already has that name.
   Future<void> renameExercise(String exerciseId, String name);
 
   /// Merges [fromId] into the user's own exercise [intoId]: its sets join
