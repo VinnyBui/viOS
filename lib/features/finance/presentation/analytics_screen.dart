@@ -152,8 +152,6 @@ class _Page extends StatelessWidget {
                     c.category.name,
                   ),
                 ),
-              if (categories.otherCents > 0)
-                AmountRow(title: 'Other', cents: categories.otherCents),
             ],
           ),
         ),

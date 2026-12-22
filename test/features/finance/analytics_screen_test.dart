@@ -85,7 +85,7 @@ void main() {
     expect(_text('6 months'), findsOneWidget);
     expect(find.byType(SpendingChart), findsOneWidget);
     expect(_text('Biggest categories'), findsOneWidget);
-    expect(_text('Other'), findsOneWidget);
+    expect(_text('Other'), findsNothing);
     expect(_text('Top places'), findsOneWidget);
     expect(_row('Corner Bistro'), findsOneWidget);
     expect(
@@ -117,13 +117,6 @@ void main() {
     expect(_text('Top places'), findsOneWidget);
     await _back(tester);
     expect(find.text('Left to spend'), findsOneWidget);
-  });
-
-  testWidgets('Other opens nothing', (tester) async {
-    await _open(tester, _repository());
-    await _tap(tester, _row('Other'));
-    expect(_text('Top places'), findsOneWidget);
-    expect(find.byTooltip('Back'), findsNothing);
   });
 
   testWidgets('an edit on Entry shows in the list and the totals', (
