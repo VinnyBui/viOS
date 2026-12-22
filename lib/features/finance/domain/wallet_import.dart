@@ -105,7 +105,7 @@ class WalletImporter {
           final cleaned = cleanMerchant(raw);
           known ??= await payments.knownMerchants();
           final name = matchKnownMerchant(cleaned, known) ?? cleaned;
-          known.add((location: name, fromWallet: true));
+          known.insert(0, (location: name, fromWallet: true));
           payment = payment.withMerchant(name);
         }
         final pick = await _categoryFor(payment, month, raw: raw);
