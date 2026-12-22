@@ -218,8 +218,7 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
           .isFilter('split_bill_id', null)
           .timeout(timeout);
       _unlinked.remove(billId);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   @override
