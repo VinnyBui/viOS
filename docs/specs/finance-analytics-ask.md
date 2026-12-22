@@ -74,7 +74,7 @@ Cost doesn't decide this (2,000 texts × 20 tokens is $0.0008). Privacy and no n
 - **Backfill is the same code** on first open. People without Ask are never embedded.
 - Edits: a vector counts only while its hash matches the live text. Deletes: the cascade removes it. A write must check the hash again, so a slow refresh can't store an old text.
 - Keyword search reads live rows, so a brand-new entry is findable before it's embedded.
-- Edge Functions allow [2 s of CPU per worker](https://supabase.com/docs/guides/functions/limits). The docs don't say how much `gte-small` uses, so measure it before fixing the batch size (start at 20).
+- Edge Functions allow [2 s of CPU per worker](https://supabase.com/docs/guides/functions/limits). The docs don't say how much `gte-small` uses, and a batch of 20 went over it on the live project. A refresh call takes at most 5, stops after 500 ms and stores each vector as it is made; the app retries a call that was cut off.
 
 ## The `ask` Edge Function
 Follows `scan-receipt`: `verify_jwt = true`, one `MODEL` constant, errors as codes, no provider text shown or logged. The database client carries the [caller's JWT](https://supabase.com/docs/guides/functions/auth), so RLS isolates users. No secret or `service_role` key.
@@ -98,7 +98,7 @@ Follows `scan-receipt`: `verify_jwt = true`, one `MODEL` constant, errors as cod
 - What really limits harm: every tool is read-only, limited to the caller's rows, and there is no web, email or write tool. The worst case is a wrong sentence, next to the real entries.
 - Answers render as plain text: no links, images or markdown.
 
-**Follow-ups:** the app sends the last three questions and answers as text, so "and last month?" works. The tools run again each time, so old numbers are never reused.
+**Follow-ups:** the app sends the last five questions and answers as text, so "and last month?" works. The tools run again each time, so old numbers are never reused.
 
 ### Cost per question
 [Prices](https://platform.claude.com/docs/en/about-claude/pricing) per 1M tokens: Haiku 5.5 is $0.10 in and $0.50 out (prompts up to 100K); Sonnet 5.6 is $2 and $10. Token counts are estimates until measured.
@@ -111,7 +111,7 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 **Runaway guard:** 500-character questions, at most 5 model calls, 2,000 output tokens per call, 60,000 input tokens per question, 50 questions a day and 500 a month. The worst case on Haiku is 60,000 × $0.10/1M + 10,000 × $0.50/1M = $0.011 a question, or **$5.50 a month** per person. SDK retries are off, so a failure can't multiply calls. The owner should also set a [spend limit in the Claude Console](https://platform.claude.com/docs/en/api/rate-limits); if both functions share a key, reaching it stops receipt scanning too.
 
 ### What goes to Anthropic
-- **Sent:** the question, the last three exchanges, today's date, category names, and the entries, places, notes, items and totals the tools return.
+- **Sent:** the question, the last five exchanges, today's date, category names, and the entries, places, notes, items and totals the tools return.
 - **Not sent:** the user's name, email or account id, receipt photos, other people's names from the split, or the whole history. A name typed into a note can be sent.
 - **Kept:** API inputs and outputs are [deleted within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), except where law or usage-policy enforcement needs longer, and are [not used for training without permission](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
 - **Told in the app:** a line under the Ask box, "Questions and matching entries go to Anthropic's Claude to answer.", with "How it works" opening a sheet with the points above and "Answers can be wrong. Check the entries."
@@ -123,9 +123,8 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 
 **Sample questions**, limited to what the tools can answer:
 - "How much did I spend this month compared with last?"
-- "What did I spend most on in the last 6 months?"
+- "What did I spend most on in the last 3 months?"
 - "When did I last go to <top place>?" (from the user's own data; hidden when there's none)
-- "What did I order last time I ate out?"
 
 | State | What shows |
 |---|---|

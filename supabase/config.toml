@@ -411,3 +411,8 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # the API key lives in its secrets (supabase secrets set ANTHROPIC_API_KEY).
 [functions.scan-receipt]
 verify_jwt = true
+
+# Answers questions about the caller's own entries with Claude. Only a
+# signed-in user may call it; it also needs the ANTHROPIC_API_KEY secret.
+[functions.ask]
+verify_jwt = true
