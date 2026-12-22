@@ -123,9 +123,8 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 
 **Sample questions**, limited to what the tools can answer:
 - "How much did I spend this month compared with last?"
-- "What did I spend most on in the last 6 months?"
+- "What did I spend most on in the last 3 months?"
 - "When did I last go to <top place>?" (from the user's own data; hidden when there's none)
-- "What did I order last time I ate out?"
 
 | State | What shows |
 |---|---|
