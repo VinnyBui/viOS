@@ -112,6 +112,12 @@ Deno.test("close matches are marked, and pushed out by good ones", () => {
   assertEquals(mixed.refs, [{ type: "entry", id: "b", matched_item: null }]);
 });
 
+Deno.test("an amount from the question may be repeated", async () => {
+  const { d } = deps([calls(), says("Nothing over $100.")]);
+  const result = await answer(d, "Anything over $100?", [], "s");
+  assertEquals(result.status, "answered");
+});
+
 Deno.test("a matched receipt item survives a later lookup of the same entry", async () => {
   const { d } = deps([calls("search_log"), calls("list_entries"), says("Noodle House.")]);
   d.runTool = (name) =>

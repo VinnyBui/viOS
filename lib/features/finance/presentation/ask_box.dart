@@ -5,7 +5,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/press_in.dart';
 import '../domain/ask.dart';
 
-// Limited to what Ask can answer.
 List<String> sampleQuestions(String? topPlace) => [
   'How much did I spend this month compared with last?',
   'What did I spend most on in the last 6 months?',
@@ -27,7 +26,6 @@ class AskField extends StatelessWidget {
   final FocusNode focus;
   final String hint;
 
-  /// Null while a question is being answered.
   final ValueChanged<String>? onSend;
   final bool failed;
 

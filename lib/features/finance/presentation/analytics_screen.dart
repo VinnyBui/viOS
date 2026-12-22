@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -105,83 +106,87 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final loaded = history.value;
     final box = canAsk && loaded != null && month.hasValue && !loaded.isEmpty;
 
-    final charts = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Align(alignment: Alignment.centerLeft, child: ModuleTitle()),
-        ),
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: NotificationListener<UserScrollNotification>(
-                  onNotification: _onScroll,
-                  child: AnimatedSwitcher(
-                    duration: Motion.fast,
-                    reverseDuration: Motion.exit,
-                    switchInCurve: Motion.easeOut,
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: Alignment.topCenter,
-                      children: [...previous, ?current],
-                    ),
-                    child: switch ((history.value, month.value)) {
-                      (final history?, final month?) => SingleChildScrollView(
-                        key: const PageStorageKey('page'),
-                        // Room for the Ask button under the last line.
-                        padding: EdgeInsets.only(bottom: box ? 56 : 0),
-                        child: history.isEmpty
-                            ? const _Empty()
-                            : _Page(history: history, month: month),
+    final charts = LayoutBuilder(
+      builder: (context, available) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Align(alignment: Alignment.centerLeft, child: ModuleTitle()),
+          ),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: NotificationListener<UserScrollNotification>(
+                    onNotification: _onScroll,
+                    child: AnimatedSwitcher(
+                      duration: Motion.fast,
+                      reverseDuration: Motion.exit,
+                      switchInCurve: Motion.easeOut,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previous, ?current],
                       ),
-                      _ when failed != null => SingleChildScrollView(
-                        key: const ValueKey('error'),
-                        child: _Error(
-                          message: switch (failed.error) {
-                            final FinanceFailure e => e.message,
-                            _ => "Couldn't load your spending. Try again.",
-                          },
-                          onRetry: retry,
+                      child: switch ((history.value, month.value)) {
+                        (final history?, final month?) => SingleChildScrollView(
+                          key: const PageStorageKey('page'),
+                          padding: EdgeInsets.only(bottom: box ? 56 : 0),
+                          child: history.isEmpty
+                              ? const _Empty()
+                              : _Page(history: history, month: month),
                         ),
-                      ),
-                      _ => SingleChildScrollView(
-                        key: const ValueKey('loading'),
-                        child: _Loading(onRetry: retry),
-                      ),
-                    },
+                        _ when failed != null => SingleChildScrollView(
+                          key: const ValueKey('error'),
+                          child: _Error(
+                            message: switch (failed.error) {
+                              final FinanceFailure e => e.message,
+                              _ => "Couldn't load your spending. Try again.",
+                            },
+                            onRetry: retry,
+                          ),
+                        ),
+                        _ => SingleChildScrollView(
+                          key: const ValueKey('loading'),
+                          child: _Loading(onRetry: retry),
+                        ),
+                      },
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                right: 16,
-                bottom: 16,
-                child: _AskButton(show: box && _folded, onTap: _unfold),
-              ),
-            ],
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: _AskButton(show: box && _folded, onTap: _unfold),
+                ),
+              ],
+            ),
           ),
-        ),
-        _Fold(
-          child: box && !_folded
-              ? ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-                  ),
-                  child: AskDock(
-                    controller: _question,
-                    focus: _focus,
-                    questions: sampleQuestions(
-                      loaded.topPlaces().places.firstOrNull?.name,
+          _Fold(
+            child: box && !_folded
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: math.min(
+                        MediaQuery.sizeOf(context).height * 0.45,
+                        available.maxHeight * 0.55,
+                      ),
                     ),
-                    onSend: chat.sending ? null : _send,
-                    onBackToChat: chat.turns.isEmpty
-                        ? null
-                        : ref.read(askChatProvider.notifier).show,
-                  ),
-                )
-              : null,
-        ),
-      ],
+                    child: AskDock(
+                      controller: _question,
+                      focus: _focus,
+                      questions: sampleQuestions(
+                        loaded.topPlaces().places.firstOrNull?.name,
+                      ),
+                      onSend: chat.sending ? null : _send,
+                      onBackToChat: chat.turns.isEmpty
+                          ? null
+                          : ref.read(askChatProvider.notifier).show,
+                    ),
+                  )
+                : null,
+          ),
+        ],
+      ),
     );
 
     return PopScope(

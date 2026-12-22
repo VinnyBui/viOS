@@ -32,7 +32,6 @@ class AskChatState {
 
   final Set<String> deleted;
 
-  /// Entries opened from the chat, which may have been edited there.
   final Set<String> opened;
 
   bool get sending => turns.isNotEmpty && turns.last.answer == null;
@@ -52,7 +51,6 @@ class AskChatState {
   );
 }
 
-/// The conversation, kept in memory only and dropped with the account.
 final askChatProvider = NotifierProvider<AskChat, AskChatState>(AskChat.new);
 
 class AskChat extends Notifier<AskChatState> {

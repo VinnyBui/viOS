@@ -1,7 +1,6 @@
 import 'ask.dart';
 
 abstract interface class AskRepository {
-  /// Whether this user has Ask. Throws [AskFailure].
   Future<AskAccess> loadAccess();
 
   /// Answers [question], at most [maxQuestion] characters. [today] is the

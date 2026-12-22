@@ -1,6 +1,3 @@
-// Dev-only answers for the Ask screens: a normal one, close matches, a split
-// that was never logged, and the worst case. Used by the dev harness and
-// tests; never built into the APK.
 import 'package:vi_os/features/finance/domain/ask.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 

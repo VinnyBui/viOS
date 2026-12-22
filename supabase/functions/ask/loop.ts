@@ -3,7 +3,7 @@
 // either.
 
 import type { Exchange } from "./input.ts";
-import { plainText, unverifiedAmounts } from "./money.ts";
+import { amountsIn, plainText, unverifiedAmounts } from "./money.ts";
 import { type Ref, type ToolOutcome, TOOLS } from "./tools.ts";
 
 export const MAX_CALLS = 5;
@@ -62,7 +62,7 @@ export async function answer(
     { role: "user", content: question },
   ];
   const usage: Usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
-  const allowed = new Set<number>();
+  const allowed = new Set<number>(amountsIn(question));
   // What the latest round of tools found, which is what the answer rests on.
   let found: ToolOutcome[] = [];
   let retried = false;
@@ -122,7 +122,6 @@ export async function answer(
         "using only amounts copied exactly from tool results. Call a tool if you need another figure.",
     });
   }
-  // Out of calls or budget, or a reply that can't be used.
   return retried ? unverified(found, items, usage) : { status: "failed", usage };
 }
 

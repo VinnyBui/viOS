@@ -68,64 +68,78 @@ class _AskChatViewState extends ConsumerState<AskChatView> {
     final error = chat.error;
     final limited =
         error == AskError.dailyLimit || error == AskError.monthlyLimit;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                color: AppColors.ink,
-                icon: const Icon(Icons.arrow_back),
-                onPressed: ref.read(askChatProvider.notifier).close,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Ask',
-                    style: Theme.of(context).textTheme.headlineSmall,
+    return LayoutBuilder(
+      builder: (context, available) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  color: AppColors.ink,
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: ref.read(askChatProvider.notifier).close,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Ask',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, turn) in chat.turns.indexed)
-                  Padding(
-                    key: i == chat.turns.length - 1 ? _latest : null,
-                    padding: EdgeInsets.only(top: i == 0 ? 0 : 24),
-                    child: _Turn(index: i, turn: turn),
-                  ),
               ],
             ),
           ),
-        ),
-        if (error != null) _Notice(message: error.message, isError: !limited),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: AskField(
-            controller: widget.controller,
-            focus: widget.focus,
-            hint: limited
-                ? 'Ask'
-                : chat.turns.isEmpty
-                ? 'Ask about your money'
-                : 'Ask a follow-up',
-            failed: error != null && !limited,
-            onSend: chat.sending ? null : widget.onSend,
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, turn) in chat.turns.indexed)
+                    Padding(
+                      key: i == chat.turns.length - 1 ? _latest : null,
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 24),
+                      child: _Turn(index: i, turn: turn),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ],
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: available.maxHeight * 0.55),
+            child: SingleChildScrollView(
+              reverse: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (error != null)
+                    _Notice(message: error.message, isError: !limited),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: AskField(
+                      controller: widget.controller,
+                      focus: widget.focus,
+                      hint: limited
+                          ? 'Ask'
+                          : chat.turns.isEmpty
+                          ? 'Ask about your money'
+                          : 'Ask a follow-up',
+                      failed: error != null && !limited,
+                      onSend: chat.sending ? null : widget.onSend,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

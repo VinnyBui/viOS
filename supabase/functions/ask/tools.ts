@@ -1,6 +1,3 @@
-// The five tools the model can call. Each is a read-only database function;
-// this file says what the model may pass and what it gets back.
-
 import { formatCents } from "./money.ts";
 
 export type Ref =
@@ -172,17 +169,13 @@ export function rpcFor(name: string, input: unknown, today: string): { fn: strin
 }
 
 export type ToolOutcome = {
-  /// What the model reads: no ids, money already written out.
   content: string;
-  /// Every amount it may quote.
   cents: number[];
-  /// What to list under an answer that rests on this result.
   refs: Ref[];
   /// True when those are only close matches.
   weak: boolean;
 };
 
-/// Splits a database result into what the model reads and what the app lists.
 export function shape(name: string, result: unknown): ToolOutcome {
   const data = (result ?? {}) as Record<string, unknown>;
   let refs: Ref[] = [];
@@ -193,7 +186,6 @@ export function shape(name: string, result: unknown): ToolOutcome {
     let matches = (data.matches ?? []) as Record<string, unknown>[];
     const strong = matches.filter((m) => m.strength === "strong");
     weak = strong.length === 0 && matches.length > 0;
-    // Close matches are only offered when nothing fits well.
     if (strong.length > 0) matches = strong;
     refs = matches.map((m): Ref =>
       m.type === "split"

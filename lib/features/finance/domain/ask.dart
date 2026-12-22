@@ -4,11 +4,8 @@ import 'finance_month.dart';
 
 const maxQuestion = 500;
 
-/// How many earlier questions and answers go along with a new one.
 const askHistory = 3;
 
-/// Whether this user has Ask. Without it the box isn't shown; the server
-/// checks again on every question.
 class AskAccess {
   const AskAccess({required this.enabled});
 
@@ -17,7 +14,6 @@ class AskAccess {
   final bool enabled;
 }
 
-/// An earlier question and its answer, so "and last month?" works.
 class AskExchange {
   const AskExchange({required this.question, required this.answer});
 
@@ -25,22 +21,12 @@ class AskExchange {
   final String answer;
 }
 
-/// How well what's listed matches the question.
-enum AskMatch {
-  /// What the answer rests on.
-  exact,
-
-  /// Nothing matched well: offer these as "Closest matches".
-  closest,
-
-  none,
-}
+enum AskMatch { exact, closest, none }
 
 sealed class AskResult {
   const AskResult();
 }
 
-/// A logged entry; it opens the Entry screen.
 final class AskEntry extends AskResult {
   const AskEntry({
     required this.transaction,
@@ -72,7 +58,6 @@ final class AskSplit extends AskResult {
   final String billId;
   final String groupId;
 
-  /// Empty when the bill has none.
   final String place;
   final DateTime date;
   final int myShareCents;
@@ -88,10 +73,8 @@ class AskAnswer {
     this.match = AskMatch.none,
   });
 
-  /// What to show when the answer's amounts couldn't be checked.
   static const unchecked = "Here's what I found";
 
-  /// Plain text. Never markdown or links.
   final String text;
 
   final List<AskResult> results;

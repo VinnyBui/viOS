@@ -15,7 +15,6 @@ class FakeAskRepository implements AskRepository {
   AskError? failWith;
   Future<void>? hold;
 
-  /// Every question asked, with the history sent along.
   final asked =
       <({String question, DateTime today, List<AskExchange> history})>[];
   int refreshes = 0;

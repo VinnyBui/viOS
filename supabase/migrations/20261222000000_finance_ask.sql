@@ -155,7 +155,7 @@ create index search_embeddings_bill_user_idx
   on public.search_embeddings (bill_id, user_id);
 
 alter table public.search_embeddings enable row level security;
-revoke all on public.search_embeddings from anon;
+revoke all on public.search_embeddings from anon, authenticated;
 grant select, insert, update, delete on public.search_embeddings
   to authenticated;
 
@@ -236,7 +236,6 @@ as $$
   where btrim(coalesce(s.content, '')) <> '';
 $$;
 
--- Sources with no vector, or one made from older text.
 create function public.ask_stale_sources(p_limit integer default 20)
 returns table (
   transaction_id uuid,
@@ -307,7 +306,6 @@ begin
 end;
 $$;
 
--- The entries a tool works on. An empty or null filter means no filter.
 create function public.ask_entries(
   p_from date,
   p_to date,
@@ -468,7 +466,6 @@ as $$
   ),
   totals as (
     select k,
-      -- A place shows its newest spelling.
       case when p_by = 'place'
         then (array_agg(place order by occurred_on desc, created_at desc))[1]
         else k
@@ -510,7 +507,6 @@ as $$
   );
 $$;
 
--- At most 25 entries with their items, and how many there are in all.
 create function public.ask_list_entries(
   p_from date default null,
   p_to date default null,

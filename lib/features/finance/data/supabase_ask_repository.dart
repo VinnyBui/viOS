@@ -8,8 +8,6 @@ import '../domain/ask_repository.dart';
 import '../domain/finance_month.dart';
 import 'transaction_row.dart';
 
-/// Asks through the `ask` edge function, which answers with the ids of the
-/// entries behind the answer; they're read here, as the user.
 class SupabaseAskRepository implements AskRepository {
   SupabaseAskRepository(
     this._client, {
@@ -26,7 +24,6 @@ class SupabaseAskRepository implements AskRepository {
   /// Ids per request, to keep the query string short enough.
   static const _page = 100;
 
-  /// Refresh calls per opening, so it can't loop for ever.
   static const _maxBatches = 200;
 
   bool _refreshing = false;
@@ -100,7 +97,6 @@ class SupabaseAskRepository implements AskRepository {
     }
   }
 
-  /// [refs] in the order given. An entry deleted in the meantime is left out.
   Future<List<AskResult>> _results(List<Map<String, dynamic>> refs) async {
     final ids = [
       for (final r in refs)

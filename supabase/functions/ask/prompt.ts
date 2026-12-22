@@ -1,5 +1,3 @@
-// The instructions, with the dates worked out so the model never has to.
-
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const day = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d));
 

@@ -17,7 +17,7 @@ export function parseRequest(body: unknown, now: Date): Request | null {
   if (b.action !== "ask") return null;
 
   const question = typeof b.question === "string" ? b.question.trim() : "";
-  if (!question || question.length > MAX_QUESTION) return null;
+  if (!question || [...question].length > MAX_QUESTION) return null;
 
   const today = b.today;
   if (typeof today !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
