@@ -190,7 +190,7 @@ void main() {
     await _tap(tester, find.byTooltip('Analytics'));
     expect(find.text('Back to your chat'), findsOneWidget);
     await _back(tester);
-    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home header')), findsOneWidget);
   });
 
   testWidgets('five results, then all, and an entry opens', (tester) async {
