@@ -9,6 +9,8 @@ import '../../features/auth/domain/auth_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/finance/data/finance_providers.dart';
 import '../../features/finance/presentation/add_transaction_screen.dart';
+import '../../features/finance/presentation/analytics_entries_screen.dart';
+import '../../features/finance/presentation/analytics_screen.dart';
 import '../../features/finance/domain/finance_month.dart';
 import '../../features/finance/presentation/budget_screen.dart';
 import '../../features/finance/presentation/entry_screen.dart';
@@ -53,10 +55,15 @@ abstract final class Routes {
   static const welcomeBudget = '/welcome/budget';
   static const welcomeTour = '/welcome/tour';
 
-  /// Finance's tabs: Home, Budget and Split.
+  /// Finance's tabs: Home, Budget, Analytics and Split.
   static const finance = '/finance';
   static const budget = '/budget';
   static const split = '/split';
+  static const analytics = '/finance/analytics';
+
+  /// The entries behind a number on Analytics; takes an [AnalyticsDrill] as
+  /// `extra`.
+  static const analyticsEntries = '/finance/analytics/entries';
 
   /// Takes an optional [EntryPrefill] as `extra`.
   static const addTransaction = '/finance/add';
@@ -443,6 +450,32 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: Routes.budget,
                 pageBuilder: (context, state) =>
                     tab(state, const BudgetScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.analytics,
+                pageBuilder: (context, state) =>
+                    tab(state, const AnalyticsScreen()),
+                routes: [
+                  GoRoute(
+                    path: 'entries',
+                    redirect: (context, state) =>
+                        state.extra is AnalyticsDrill ? null : Routes.analytics,
+                    pageBuilder: (context, state) => _fadePage(
+                      state,
+                      Theme(
+                        data: night,
+                        child: AnalyticsEntriesScreen(
+                          drill: state.extra! as AnalyticsDrill,
+                        ),
+                      ),
+                      Motion.medium,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

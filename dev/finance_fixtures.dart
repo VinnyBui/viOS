@@ -1,6 +1,7 @@
 // Dev-only data for the finance screens: the owner's budget sheet with a
 // realistic October, and worst cases. Used by the dev harness and tests;
 // never built into the APK.
+import 'package:vi_os/features/finance/domain/analytics.dart';
 import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
@@ -213,6 +214,70 @@ final demoMonth = FinanceMonth(
     ),
   ],
 );
+
+Transaction _spend(
+  String id,
+  String category,
+  int cents,
+  DateTime date, [
+  String? place,
+  String note = '',
+]) => Transaction(
+  id: id,
+  categoryId: category,
+  amountCents: cents,
+  date: date,
+  location: place,
+  note: note,
+);
+
+/// The demo month with places on it, for Analytics.
+final analyticsMonth = FinanceMonth(
+  month: _october,
+  categories: _sheetCategories,
+  transactions: [
+    ...demoMonth.transactions,
+    _spend('an1', 'eat', 3100, _oct(19), 'Corner Bistro'),
+    _spend('an2', 'eat', 2850, _oct(9), 'corner bistro #12'),
+    _spend(
+      'an3',
+      'shopping',
+      6435,
+      _oct(20),
+      'Green Market Neighborhood Grocery & Deli',
+    ),
+    _spend('an4', 'charging', 4200, _oct(7), 'Fuel Stop'),
+    _spend('an5', 'misc', 1800, _oct(12), null, 'lunch with Ben'),
+  ],
+);
+
+/// The five months before it, each a little different.
+final analyticsPast = {
+  for (final (i, percent) in [92, 108, 84, 115, 104].indexed)
+    DateTime(2026, 5 + i): FinanceMonth(
+      month: DateTime(2026, 5 + i),
+      categories: _sheetCategories,
+      transactions: [
+        for (final (j, (category, cents, place)) in const [
+          ('car', 50000, null),
+          ('insurance', 26227, null),
+          ('discover', 18000, null),
+          ('shopping', 41280, 'Green Market Neighborhood Grocery & Deli'),
+          ('eat', 8250, 'Corner Bistro'),
+          ('eat', 3720, 'Harbor Cafe'),
+          ('charging', 9600, 'Fuel Stop'),
+          ('shopping', 5975, 'Hardware Depot'),
+        ].indexed)
+          _spend(
+            'p$i-$j',
+            category,
+            cents * percent ~/ 100,
+            DateTime(2026, 5 + i, 2 + j * 3),
+            place,
+          ),
+      ],
+    ),
+};
 
 /// The demo month plus three entries a wallet added: a long place, a big
 /// amount, and one whose category was a guess.
@@ -639,6 +704,22 @@ class FixtureFinanceRepository implements FinanceRepository {
   }
 
   @override
+  Future<SpendingHistory> loadHistory(DateTime today) async {
+    await hold;
+    _check(failWith);
+    final start = historyStart(today);
+    return SpendingHistory(
+      today: today,
+      entries: _all.toList(),
+      categories: {
+        for (final m in [...others.values, month])
+          for (final c in m.categories) c.id: c,
+      }.values.toList(),
+      hasEarlier: _all.any((t) => t.date.isBefore(start)),
+    );
+  }
+
+  @override
   Future<DateTime?> firstDataMonth() async {
     _check(failWith);
     return firstMonth;
@@ -652,6 +733,8 @@ class FixtureFinanceRepository implements FinanceRepository {
     String note = '',
     String? location,
     bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
   }) async {
     _check(saveFailsWith ?? failWith);
     final entry = Transaction(
@@ -661,6 +744,8 @@ class FixtureFinanceRepository implements FinanceRepository {
       date: DateTime(date.year, date.month, date.day),
       note: note,
       location: location,
+      items: items,
+      splitBillId: splitBillId,
     );
     _add(entry);
     if (everyMonth) await startRepeating(entry.id);

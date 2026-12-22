@@ -758,4 +758,130 @@ void main() {
       );
     });
   });
+
+  group('receipt items', () {
+    const items = [
+      ReceiptLine(name: 'Soup', cents: 900, myCents: 450),
+      ReceiptLine(name: 'Bread', cents: 300),
+    ];
+    const sentItems = [
+      {'name': 'Soup', 'cents': 900, 'my_cents': 450},
+      {'name': 'Bread', 'cents': 300, 'my_cents': null},
+    ];
+
+    Future<List<http.Request>> sentBy(
+      Future<void> Function(SupabaseFinanceRepository repo) call,
+    ) async {
+      final sent = <http.Request>[];
+      await call(
+        _repo((request) async {
+          sent.add(request);
+          return _json('id');
+        }),
+      );
+      return sent;
+    }
+
+    test('an entry with items and a bill saves in one call', () async {
+      final sent = await sentBy(
+        (repo) => repo.addTransaction(
+          categoryId: 'eat',
+          amountCents: 450,
+          date: DateTime(2026, 10, 5),
+          items: items,
+          splitBillId: 'b1',
+          everyMonth: true,
+        ),
+      );
+      expect(sent.single.url.path, '/rest/v1/rpc/save_entry');
+      expect(jsonDecode(sent.single.body), {
+        'p_category_id': 'eat',
+        'p_amount_cents': 450,
+        'p_occurred_on': '2026-10-05',
+        'p_note': '',
+        'p_location': null,
+        'p_items': sentItems,
+        'p_split_bill_id': 'b1',
+        'p_every_month': true,
+      });
+    });
+
+    test('Undo sends the items and the link back', () async {
+      final sent = await sentBy(
+        (repo) => repo.restoreTransaction(
+          Transaction(
+            id: 'abc',
+            categoryId: 'eat',
+            amountCents: 450,
+            date: DateTime(2026, 10, 5),
+            items: items,
+            splitBillId: 'b1',
+          ),
+        ),
+      );
+      expect(sent.single.url.path, '/rest/v1/rpc/save_entry');
+      final body = jsonDecode(sent.single.body) as Map;
+      expect(body['p_id'], 'abc');
+      expect(body['p_items'], sentItems);
+      expect(body['p_split_bill_id'], 'b1');
+    });
+
+    test('loads them with the entry, in bill order', () async {
+      final history = await _repo((request) async {
+        if (request.url.pathSegments.last == 'categories') {
+          return _json([_category('eat', 'expenses', 'Eating out', 0)]);
+        }
+        if (request.url.queryParameters['select'] == 'id') return _json([]);
+        return _json([
+          {
+            'id': 'abc',
+            'category_id': 'eat',
+            'amount_cents': 450,
+            'occurred_on': '2026-10-05',
+            'split_bill_id': 'b1',
+            'receipt_items': [
+              {'line_no': 2, 'name': 'Bread', 'cents': 300, 'my_cents': null},
+              {'line_no': 1, 'name': 'Soup', 'cents': 900, 'my_cents': 450},
+            ],
+          },
+        ]);
+      }).loadHistory(DateTime(2026, 10, 15));
+      expect(history.entries.single.items, items);
+      expect(history.entries.single.splitBillId, 'b1');
+      expect(history.hasEarlier, isFalse);
+      expect(history.spending.totalCents, 450);
+    });
+
+    test('history reads six months, page by page', () async {
+      final requests = <Uri>[];
+      final history = await _repo((request) async {
+        requests.add(request.url);
+        if (request.url.pathSegments.last == 'categories') return _json([]);
+        if (request.url.queryParameters['select'] == 'id') {
+          return _json([
+            {'id': 'old'},
+          ]);
+        }
+        final offset = int.parse(request.url.queryParameters['offset'] ?? '0');
+        return _json([
+          for (var i = offset; i < 1001 && i < offset + 1000; i++)
+            {
+              'id': '$i',
+              'category_id': 'eat',
+              'amount_cents': 1,
+              'occurred_on': '2026-10-05',
+            },
+        ]);
+      }).loadHistory(DateTime(2026, 10, 15));
+      expect(history.entries, hasLength(1001));
+      expect(history.hasEarlier, isTrue);
+      final first = requests.firstWhere(
+        (u) => u.pathSegments.last == 'transactions',
+      );
+      expect(first.queryParametersAll['occurred_on'], [
+        'gte.2026-05-01',
+        'lt.2026-11-01',
+      ]);
+    });
+  });
 }

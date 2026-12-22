@@ -201,6 +201,11 @@ void main() {
     expect(added.location, 'Corner Bistro');
     expect(added.note, contains('split 2 ways'));
     expect(added.amountCents, greaterThan(2000));
+    expect(
+      [for (final i in added.items) (i.name, i.cents, i.myCents)],
+      [('Cheeseburger', 1695, 1695), ('Loaded fries', 850, 425)],
+    );
+    expect(added.splitBillId, isNull);
     // Back Home, with the split behind it gone.
     expect(find.text('Left to spend'), findsOneWidget);
   });
@@ -395,6 +400,24 @@ void main() {
     await _tap(tester, find.widgetWithText(FilledButton, 'Add item'));
     expect(find.text('1 item. Tap one to change it.'), findsOneWidget);
     expect(find.text('Fries'), findsOneWidget);
+  });
+
+  testWidgets('the items go with the first entry only', (tester) async {
+    final repository = await _pump(tester);
+    await _addBill(tester, 'Scan receipt');
+    await _tap(tester, find.text('Next: check the 2 items'));
+    await _tap(tester, find.text('Split evenly'));
+    await _tap(tester, find.text('Next: who owes what'));
+    await _tap(tester, find.textContaining('to expenses'));
+    await _tap(tester, find.text('Save and add another'));
+    final first = repository.month.transactions.last;
+    expect([for (final i in first.items) i.myCents], [null, null]);
+
+    await tester.tap(find.bySemanticsLabel('7'));
+    await tester.pump();
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(repository.month.transactions.last.amountCents, 700);
+    expect(repository.month.transactions.last.items, isEmpty);
   });
 
   testWidgets('evenly: the owner covers the odd cent', (tester) async {

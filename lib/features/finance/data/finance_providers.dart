@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_providers.dart';
+import '../domain/analytics.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
@@ -27,6 +28,14 @@ final budgetPlanProvider = FutureProvider.autoDispose
     .family<BudgetPlan, DateTime>(
       (ref, month) => ref.watch(financeRepositoryProvider).loadPlan(month),
     );
+
+/// What Analytics is worked out from. It always covers now, whatever month
+/// Home is viewing. Invalidate it after entries change.
+final spendingHistoryProvider = FutureProvider.autoDispose<SpendingHistory>(
+  (ref) => ref
+      .watch(financeRepositoryProvider)
+      .loadHistory(ref.watch(todayProvider)),
+);
 
 final thisMonthProvider = Provider<DateTime>((ref) {
   final today = ref.watch(todayProvider);

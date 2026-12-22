@@ -169,6 +169,7 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
                               extra: EntryPrefill(
                                 amountCents: mine,
                                 location: place,
+                                items: draft.receiptLines,
                                 note:
                                     'My share of '
                                     '${formatMoney(draft.totalCents)}, '
