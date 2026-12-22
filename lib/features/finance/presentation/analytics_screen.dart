@@ -284,33 +284,6 @@ class _Totals extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: NightColors.card,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: MergeSemantics(
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                children: [
-                  Text(
-                    'Saved this month',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.inkSoft,
-                    ),
-                  ),
-                  Text(
-                    formatMoney(history.savedCents),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );

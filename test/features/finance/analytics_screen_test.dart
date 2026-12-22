@@ -81,7 +81,6 @@ void main() {
     await _open(tester, repository);
 
     expect(find.text('Spent, 1–24 October'), findsOneWidget);
-    expect(find.text('Saved this month'), findsOneWidget);
     expect(find.text(comparisonLine(history.comparison!)), findsOneWidget);
     expect(_text('6 months'), findsOneWidget);
     expect(find.byType(SpendingChart), findsOneWidget);
