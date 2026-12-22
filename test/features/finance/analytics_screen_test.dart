@@ -9,6 +9,7 @@ import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/analytics.dart';
 import 'package:vi_os/features/finance/presentation/analytics_screen.dart';
+import 'package:vi_os/features/finance/domain/money.dart';
 import 'package:vi_os/features/finance/presentation/analytics_widgets.dart';
 import 'package:vi_os/features/finance/presentation/spending_chart.dart';
 
@@ -151,17 +152,20 @@ void main() {
 
   testWidgets('reopening the tab reads the entries again', (tester) async {
     final repository = _repository();
+    final history = await repository.loadHistory(fixtureToday);
+    final spent = history.spending.totalCents;
     await _open(tester, repository);
+    expect(find.text(formatMoney(spent)), findsOneWidget);
     await tester.tap(find.byTooltip('Home'));
     await tester.pumpAndSettle();
     await repository.addTransaction(
-      categoryId: 'roth',
+      categoryId: 'eat',
       amountCents: 12345,
       date: fixtureToday,
     );
     await tester.tap(find.byTooltip('Analytics'));
     await tester.pumpAndSettle();
-    expect(find.text(r'$323.45'), findsOneWidget);
+    expect(find.text(formatMoney(spent + 12345)), findsOneWidget);
   });
 
   testWidgets('nothing logged says so', (tester) async {

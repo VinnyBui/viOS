@@ -66,7 +66,6 @@ void main() {
     expect(history.spending.billsCents, 120000);
     expect(history.spending.debtCents, 25000);
     expect(history.spending.expensesCents, 14670);
-    expect(history.savedCents, 30000);
   });
 
   test('compares the same days of last month', () {

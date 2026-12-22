@@ -243,15 +243,6 @@ class SpendingHistory {
     );
   }
 
-  /// Put into savings this month; never part of [spending].
-  int get savedCents => _sum(
-    entries.where(
-      (t) =>
-          _inMonth(t, thisMonth) &&
-          categories[t.categoryId]?.group == BudgetGroup.savings,
-    ),
-  );
-
   /// The month of the first entry, no earlier than the history's start; null
   /// with nothing logged.
   DateTime? get _firstMonth {
