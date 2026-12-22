@@ -201,8 +201,46 @@ class FinanceMonth {
   int get leftToSpendCents =>
       expenses.fold(0, (s, c) => s + c.budgetCents - spentCents(c.id));
 
+  /// Negative while the category is within its budget.
+  int overCents(Category c) => spentCents(c.id) - c.budgetCents;
+
+  int usedPercent(Category c) => c.budgetCents == 0
+      ? (spentCents(c.id) > 0 ? 100 : 0)
+      : spentCents(c.id) * 100 ~/ c.budgetCents;
+
+  List<Category> get expensesByTrouble {
+    double share(Category c) {
+      final spent = spentCents(c.id);
+      if (c.budgetCents > 0) return spent / c.budgetCents;
+      // With no budget, any spending outranks every share and none ranks last.
+      return spent > 0 ? double.infinity : -1;
+    }
+
+    // Indexed so ties keep plan order: List.sort isn't stable.
+    final indexed = expenses.indexed.toList()
+      ..sort((a, b) {
+        final overA = overCents(a.$2);
+        final overB = overCents(b.$2);
+        if ((overA > 0) != (overB > 0)) return overA > 0 ? -1 : 1;
+        final byShare = share(b.$2).compareTo(share(a.$2));
+        final int result;
+        if (overA > 0) {
+          result = overA != overB ? overB - overA : byShare;
+        } else {
+          result = byShare != 0 ? byShare : overB - overA;
+        }
+        return result != 0 ? result : a.$1 - b.$1;
+      });
+    return [for (final (_, c) in indexed) c];
+  }
+
   List<Category> get overBudget =>
-      expenses.where((c) => spentCents(c.id) > c.budgetCents).toList();
+      expensesByTrouble.where((c) => overCents(c) > 0).toList();
+
+  List<Category> get expensesOverFirst => [
+    ...overBudget,
+    ...expenses.where((c) => overCents(c) <= 0),
+  ];
 
   bool isIncome(Transaction t) =>
       _byId[t.categoryId]?.group == BudgetGroup.income;

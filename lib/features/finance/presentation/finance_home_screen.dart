@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import '../../onboarding/data/onboarding_providers.dart' show TourTargets;
+import 'breakdown_sheet.dart';
 import 'category_style.dart';
 import 'delete_entry.dart';
 import 'due_sheet.dart';
@@ -27,6 +29,8 @@ import 'month_switcher.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
+/// The month at a glance: the category to watch, what's left overall, each
+/// expense category and the latest transactions.
 class FinanceHomeScreen extends ConsumerStatefulWidget {
   const FinanceHomeScreen({super.key});
 
@@ -410,15 +414,16 @@ class _Rise extends StatelessWidget {
 }
 
 class _CountUp extends StatelessWidget {
-  const _CountUp({required this.cents, required this.style});
+  const _CountUp({required this.cents, required this.style, this.suffix = ''});
 
   final int cents;
   final TextStyle? style;
+  final String suffix;
 
   @override
   Widget build(BuildContext context) {
     final scope = _SettleScope.of(context);
-    final text = formatMoney(cents);
+    final text = '${formatMoney(cents)}$suffix';
     if (scope == null || scope.reduced) return Text(text, style: style);
     final start = Motion.stagger * 3;
     final t = scope.span(start, start + Motion.countUp);
@@ -427,8 +432,10 @@ class _CountUp extends StatelessWidget {
       child: ExcludeSemantics(
         child: AnimatedBuilder(
           animation: t,
-          builder: (context, _) =>
-              Text(formatMoney((cents * t.value).round()), style: style),
+          builder: (context, _) => Text(
+            '${formatMoney((cents * t.value).round())}$suffix',
+            style: style,
+          ),
         ),
       ),
     );
@@ -528,7 +535,6 @@ class _MonthBody extends StatelessWidget {
 
     final theme = Theme.of(context);
     final tour = TourTargets.maybeOf(context);
-    final left = month.leftToSpendCents;
     final colors = CategoryColors(month.categories);
     final filter = this.filter;
     final picked = switch (filter) {
@@ -562,41 +568,14 @@ class _MonthBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
           child: _Rise(
             delay: Duration.zero,
-            child: Column(
+            child: KeyedSubtree(
               key: tour?.leftToSpend,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  left < 0
-                      ? 'Over budget'
-                      : past
-                      ? 'Unspent'
-                      : 'Left to spend',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // Never truncate an amount: shrink it to fit instead.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: _CountUp(
-                    cents: left,
-                    style: theme.textTheme.displayLarge?.copyWith(
-                      color: left < 0 ? AppColors.seal : AppColors.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  past ? closedSummary(month) : monthSummary(month, today),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: NightColors.note,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+              child: _Header(
+                month: month,
+                viewed: viewed,
+                today: today,
+                past: past,
+              ),
             ),
           ),
         ),
@@ -743,42 +722,247 @@ class _MonthBody extends StatelessWidget {
   }
 }
 
-/// "7 days to go. Eat Out is $18.40 over, the rest is on track."
-@visibleForTesting
-String monthSummary(FinanceMonth month, DateTime today) {
-  final days = month.daysLeft(today);
-  final when = switch (days) {
-    0 => 'Last day of the month.',
-    1 => '1 day to go.',
-    _ => '$days days to go.',
-  };
-  final over = month.overBudget;
-  final status = switch (over.length) {
-    0 => 'Everything is on track.',
-    1 =>
-      '${over.single.name} is '
-          '${formatMoney(month.spentCents(over.single.id) - over.single.budgetCents)}'
-          ' over, the rest is on track.',
-    2 => '${over[0].name} and ${over[1].name} are over budget.',
-    _ => '${over.length} categories are over budget.',
-  };
-  return '$when $status';
+/// The expense category to watch over what's left overall; before anything
+/// is spent, only the total.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.month,
+    required this.viewed,
+    required this.today,
+    required this.past,
+  });
+
+  final FinanceMonth month;
+  final DateTime viewed;
+  final DateTime today;
+  final bool past;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final soft = text.bodyMedium?.copyWith(color: AppColors.inkSoft);
+    final note = text.bodyLarge?.copyWith(
+      color: NightColors.note,
+      fontWeight: FontWeight.w500,
+    );
+    final left = month.leftToSpendCents;
+    final days = past
+        ? null
+        : switch (month.daysLeft(today)) {
+            0 => 'Last day of the month',
+            1 => '1 day to go',
+            final n => '$n days to go',
+          };
+
+    if (month.expenses.every((c) => month.spentCents(c.id) == 0)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            past ? 'Unspent' : 'Left to spend',
+            style: text.bodyLarge?.copyWith(color: AppColors.inkSoft),
+          ),
+          const SizedBox(height: 4),
+          _Fit(_CountUp(cents: left, style: text.displayLarge)),
+          if (days != null) ...[
+            const SizedBox(height: 8),
+            Text(days, style: note),
+          ],
+        ],
+      );
+    }
+
+    final worst = month.expensesByTrouble.first;
+    final over = month.overCents(worst);
+    final others = month.overBudget.length - 1;
+    void open() => showBreakdownSheet(context, viewed);
+
+    final total = _Fit(
+      Text(
+        formatMoney(left.abs()),
+        style: text.displaySmall?.copyWith(
+          color: left < 0 ? AppColors.seal : AppColors.ink,
+        ),
+      ),
+    );
+
+    return MergeSemantics(
+      key: const ValueKey('home header'),
+      child: Semantics(
+        button: true,
+        onTap: open,
+        onTapHint: 'See every category',
+        child: PressIn(
+          onTap: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 28),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: past && over > 0
+                            ? '${worst.name} ended'
+                            : worst.name,
+                        children: const [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: AppColors.inkSoft,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (others > 0) _MorePill(count: others),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (over > 0)
+                LayoutBuilder(
+                  builder: (context, constraints) => _WrapThenShrink(
+                    amount: formatMoney(over),
+                    style: text.displayLarge,
+                    width: constraints.maxWidth,
+                    child: _CountUp(
+                      cents: over,
+                      suffix: ' over',
+                      style: text.displayLarge?.copyWith(color: AppColors.seal),
+                    ),
+                  ),
+                )
+              else
+                _Fit(
+                  Text(
+                    '${month.usedPercent(worst)}% used',
+                    style: text.displayLarge,
+                  ),
+                ),
+              if (over <= 0) ...[
+                const SizedBox(height: 8),
+                Text('${formatMoney(-over)} left', style: note),
+              ],
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: NightColors.rule),
+              const SizedBox(height: 12),
+              Text(
+                left < 0
+                    ? 'Over budget overall'
+                    : past
+                    ? 'Unspent'
+                    : 'Left overall',
+                style: soft,
+              ),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 12,
+                children: [
+                  total,
+                  if (days != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(days, style: note),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// A finished month: "Eat Out ended $64.10 over. Everything else stayed on
-/// plan."
-@visibleForTesting
-String closedSummary(FinanceMonth month) {
-  final over = month.overBudget;
-  return switch (over.length) {
-    0 => 'Everything stayed on plan.',
-    1 =>
-      '${over.single.name} ended '
-          '${formatMoney(month.spentCents(over.single.id) - over.single.budgetCents)}'
-          ' over. Everything else stayed on plan.',
-    2 => '${over[0].name} and ${over[1].name} ended over budget.',
-    _ => '${over.length} categories ended over budget.',
-  };
+/// Shrinks an amount to fit rather than truncate it.
+class _Fit extends StatelessWidget {
+  const _Fit(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: child,
+  );
+}
+
+/// Lets "over" drop to a second line, and shrinks only when the amount alone
+/// is wider than [width].
+class _WrapThenShrink extends StatelessWidget {
+  const _WrapThenShrink({
+    required this.amount,
+    required this.style,
+    required this.width,
+    required this.child,
+  });
+
+  final String amount;
+  final TextStyle? style;
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: amount, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final needed = painter.width.ceilToDouble();
+    painter.dispose();
+    return _Fit(
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: math.max(width, needed)),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _MorePill extends StatelessWidget {
+  const _MorePill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      decoration: const ShapeDecoration(
+        color: NightColors.card,
+        shape: StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              '+$count more',
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 16, color: AppColors.ink),
+        ],
+      ),
+    );
+  }
 }
 
 /// The groups that get a card after the expense cards, in that order.
@@ -878,7 +1062,7 @@ class _CardRow extends StatelessWidget {
               selected: selected == null,
               onTap: () => onSelect(null),
             ),
-            for (final c in month.expenses) ...[
+            for (final c in month.expensesOverFirst) ...[
               const SizedBox(width: 10),
               _expenseCard(c),
             ],
@@ -920,6 +1104,7 @@ class _CardRow extends StatelessWidget {
         else
           ('${formatMoney(left)} left of ${formatMoney(c.budgetCents)}', null),
       ],
+      over: over,
       selected: selected == filter,
       onTap: () => onSelect(filter),
       progress: _share(spent, c.budgetCents),
@@ -973,7 +1158,13 @@ class _Card extends StatelessWidget {
     required this.onTap,
     this.progress,
     this.barColor = AppColors.inkSoft,
+    this.over = false,
   });
+
+  /// Over budget: a red edge and a larger amount.
+  final bool over;
+
+  static const _width = 148.0, _padding = 16.0;
 
   final bool selected;
   final VoidCallback onTap;
@@ -1004,8 +1195,8 @@ class _Card extends StatelessWidget {
             child: AnimatedContainer(
               duration: Motion.fast,
               curve: Motion.easeOut,
-              width: 148,
-              padding: const EdgeInsets.all(16),
+              width: _width,
+              padding: const EdgeInsets.all(_padding),
               decoration: BoxDecoration(
                 color: selected ? NightColors.rule : NightColors.card,
                 borderRadius: BorderRadius.circular(14),
@@ -1014,8 +1205,12 @@ class _Card extends StatelessWidget {
               foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  width: 2,
-                  color: selected ? AppColors.outline : Colors.transparent,
+                  width: over && !selected ? 1 : 2,
+                  color: selected
+                      ? AppColors.outline
+                      : over
+                      ? AppColors.seal
+                      : Colors.transparent,
                 ),
               ),
               child: Column(
@@ -1031,13 +1226,26 @@ class _Card extends StatelessWidget {
                   Text(name, style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   for (final (text, color) in lines)
-                    Text(
-                      text,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: color ?? AppColors.inkSoft,
-                        fontWeight: color == null ? null : FontWeight.w600,
+                    if (over)
+                      _WrapThenShrink(
+                        amount: text.replaceFirst(' over', ''),
+                        style: theme.textTheme.titleMedium,
+                        width: _width - _padding * 2,
+                        child: Text(
+                          text,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: color,
+                          ),
+                        ),
+                      )
+                    else
+                      Text(
+                        text,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: color ?? AppColors.inkSoft,
+                          fontWeight: color == null ? null : FontWeight.w600,
+                        ),
                       ),
-                    ),
                   if (p != null) ...[
                     const Spacer(),
                     const SizedBox(height: 12),

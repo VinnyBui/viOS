@@ -12,17 +12,18 @@ import '../theme/motion.dart';
 /// readers hear [label] once rather than the blocks.
 ///
 /// If it's still showing after [Motion.stillLoading], a snackbar says so
-/// and offers [onRetry]; it goes away with the skeleton.
+/// and offers [onRetry]; it goes away with the skeleton. Without [onRetry]
+/// it never says that.
 class Skeleton extends StatefulWidget {
   const Skeleton({
     super.key,
     required this.label,
-    required this.onRetry,
+    this.onRetry,
     required this.child,
   });
 
   final String label;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
   final Widget child;
 
   @override
@@ -46,6 +47,7 @@ class _SkeletonState extends State<Skeleton>
 
   void _waitForSlow() {
     _slow?.cancel();
+    if (widget.onRetry == null) return;
     _slow = Timer(Motion.stillLoading, _showStillLoading);
   }
 
@@ -68,7 +70,7 @@ class _SkeletonState extends State<Skeleton>
 
   /// The action closes the snackbar itself; the wait starts over.
   void _retry() {
-    widget.onRetry();
+    widget.onRetry?.call();
     _waitForSlow();
   }
 

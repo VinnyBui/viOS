@@ -213,7 +213,7 @@ void main() {
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text('Left overall'), findsOneWidget);
     expect(find.text('Still loading. Check your connection.'), findsNothing);
     expect(tester.takeException(), isNull);
   });

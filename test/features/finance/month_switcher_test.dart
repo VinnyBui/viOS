@@ -108,15 +108,43 @@ void main() {
     expect(find.text('Sep 2026'), findsOneWidget);
     expect(find.text('Past month'), findsOneWidget);
     expect(find.text('Unspent'), findsOneWidget);
-    expect(find.text('Everything stayed on plan.'), findsOneWidget);
     expect(find.text('0 in September'), findsOneWidget);
     expect(find.text('Nothing logged in September.'), findsOneWidget);
     expect(find.textContaining('to go'), findsNothing);
 
     await tester.tap(find.text('Back to October'));
     await tester.pumpAndSettle();
-    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text('Left overall'), findsOneWidget);
     expect(find.text('Past month'), findsNothing);
+  });
+
+  testWidgets('a past month words an overspent category as ended', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const FinanceHomeScreen(),
+      viewed: DateTime(2026, 9),
+      september: FinanceMonth(
+        month: DateTime(2026, 9),
+        categories: demoMonth.categories,
+        transactions: [
+          Transaction(
+            id: 's1',
+            categoryId: demoMonth.expenses.first.id,
+            amountCents: demoMonth.expenses.first.budgetCents + 6410,
+            date: DateTime(2026, 9, 3),
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.textContaining('${demoMonth.expenses.first.name} ended'),
+      findsOneWidget,
+    );
+    expect(find.text('Unspent'), findsOneWidget);
+    expect(find.textContaining('to go'), findsNothing);
   });
 
   testWidgets('an entry from a past month is dated its last day', (

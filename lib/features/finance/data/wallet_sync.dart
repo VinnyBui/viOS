@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/supabase/supabase_providers.dart';
 import '../../onboarding/data/onboarding_providers.dart';
 import '../domain/finance_repository.dart';
+import '../domain/merchant_name.dart';
 import '../domain/wallet_import.dart';
 import '../domain/wallet_payment.dart';
 import '../domain/wallet_status.dart';
@@ -166,6 +167,27 @@ class SupabaseWalletPaymentRepository implements WalletPaymentRepository {
           .limit(1),
     );
     return rows.firstOrNull?['category_id'] as String?;
+  }
+
+  @override
+  Future<List<KnownMerchant>> knownMerchants() async {
+    final rows = await _guard(
+      () => _client
+          .from('transactions')
+          .select('location, wallet_key')
+          .not('location', 'is', null)
+          .neq('location', '')
+          .order('occurred_on', ascending: false)
+          .order('created_at', ascending: false)
+          .limit(1000),
+    );
+    return [
+      for (final row in rows)
+        (
+          location: row['location'] as String,
+          fromWallet: row['wallet_key'] != null,
+        ),
+    ];
   }
 
   @override

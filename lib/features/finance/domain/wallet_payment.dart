@@ -68,6 +68,14 @@ class WalletPayment {
 
   final String? merchant;
   final DateTime date;
+
+  WalletPayment withMerchant(String? name) => WalletPayment(
+    key: key,
+    wallet: wallet,
+    amountCents: amountCents,
+    merchant: name,
+    date: date,
+  );
 }
 
 // $4.50, $ 1,234.56, US$12, €3,50 is left alone (no dollars in viOS yet).

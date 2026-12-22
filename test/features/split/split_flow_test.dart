@@ -202,7 +202,8 @@ void main() {
       [('Cheeseburger', 1695, 1695), ('Loaded fries', 850, 425)],
     );
     expect(added.splitBillId, isNull);
-    expect(find.text('Left to spend'), findsOneWidget);
+    // Back Home, with the split behind it gone.
+    expect(find.text('Left overall'), findsOneWidget);
   });
 
   testWidgets('a discount on the whole bill, from the scan or typed', (

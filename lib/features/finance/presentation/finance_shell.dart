@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/compact_nav.dart';
 import '../../../core/widgets/module_sidebar.dart';
+import '../data/ask_providers.dart';
 import '../data/finance_providers.dart';
+import 'ask_chat.dart';
 
 class FinanceShell extends StatelessWidget {
   const FinanceShell({super.key, required this.shell});
@@ -18,14 +20,17 @@ class FinanceShell extends StatelessWidget {
   void _go(BuildContext context, int index) {
     // Entries are written elsewhere, so the page is worked out afresh each
     // time it's opened.
+    final container = ProviderScope.containerOf(context, listen: false);
     if (index == _analytics) {
-      ProviderScope.containerOf(
-        context,
-        listen: false,
-      ).invalidate(spendingHistoryProvider);
+      container
+        ..invalidate(spendingHistoryProvider)
+        ..invalidate(askAccessProvider);
     }
     if (index == shell.currentIndex) {
       // Tapping the open tab goes back to its start.
+      if (index == _analytics && container.exists(askChatProvider)) {
+        container.read(askChatProvider.notifier).close();
+      }
       shell.goBranch(index, initialLocation: true);
       return;
     }

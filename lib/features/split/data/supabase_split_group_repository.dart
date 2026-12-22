@@ -18,6 +18,10 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
   /// sit on a skeleton.
   final Duration timeout;
 
+  /// The entries each deleted bill was linked to, by bill id. Deleting a bill
+  /// clears the link, so Undo puts it back from here.
+  final _unlinked = <String, List<String>>{};
+
   static const _offline = 'No connection. Check your internet and try again.';
   static const _noResponse = "Supabase didn't respond. Try again.";
 
@@ -183,14 +187,39 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
         },
       ),
     );
-    return saved as String;
+    await _relink(saved as String);
+    return saved;
   }
 
   @override
-  Future<void> deleteBill(String id) => _guard(
-    "Couldn't delete the bill. Try again.",
-    () => _client.from('split_bills').delete().eq('id', id),
-  );
+  Future<void> deleteBill(String id) =>
+      _guard("Couldn't delete the bill. Try again.", () async {
+        final linked = await _client
+            .from('transactions')
+            .select('id')
+            .eq('split_bill_id', id);
+        await _client.from('split_bills').delete().eq('id', id);
+        if (linked.isNotEmpty) {
+          _unlinked[id] = [for (final row in linked) row['id'] as String];
+        }
+      });
+
+  /// Links a restored bill's entries to it again. The bill is saved by now, so
+  /// a failure here isn't reported: the link only keeps search from showing
+  /// the meal twice.
+  Future<void> _relink(String billId) async {
+    final entries = _unlinked[billId];
+    if (entries == null) return;
+    try {
+      await _client
+          .from('transactions')
+          .update({'split_bill_id': billId})
+          .inFilter('id', entries)
+          .isFilter('split_bill_id', null)
+          .timeout(timeout);
+      _unlinked.remove(billId);
+    } catch (_) {}
+  }
 
   @override
   Future<void> setSettled(String groupId, {required bool settled}) => _guard(
