@@ -7,7 +7,7 @@ import '../domain/ask.dart';
 
 List<String> sampleQuestions(String? topPlace) => [
   'How much did I spend this month compared with last?',
-  'What did I spend most on in the last 6 months?',
+  'What did I spend most on in the last 3 months?',
   if (topPlace != null) 'When did I last go to $topPlace?',
   'What did I order last time I ate out?',
 ];
