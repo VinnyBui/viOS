@@ -4,7 +4,7 @@ import 'finance_month.dart';
 
 const maxQuestion = 500;
 
-const askHistory = 3;
+const askHistory = 5;
 
 class AskAccess {
   const AskAccess({required this.enabled});

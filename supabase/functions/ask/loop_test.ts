@@ -182,8 +182,8 @@ Deno.test("requests are checked, and today must be about today", () => {
   assertEquals(parseRequest({ ...ask, today: "2026-12-18" }, now), null);
   assertEquals(parseRequest({ ...ask, today: "2026-12-32" }, now), null);
   assertEquals(parseRequest({ ...ask, question: "x".repeat(501) }, now), null);
-  const long = Array.from({ length: 5 }, (_, i) => ({ question: `q${i}`, answer: "a" }));
+  const long = Array.from({ length: 7 }, (_, i) => ({ question: `q${i}`, answer: "a" }));
   const parsed = parseRequest({ ...ask, history: long }, now);
   assert(parsed?.action === "ask");
-  assertEquals(parsed.history.map((h) => h.question), ["q2", "q3", "q4"]);
+  assertEquals(parsed.history.map((h) => h.question), ["q2", "q3", "q4", "q5", "q6"]);
 });

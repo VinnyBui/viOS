@@ -39,7 +39,7 @@ void main() {
     expect((await repository.loadAccess()).enabled, isFalse);
   });
 
-  test('sends the date and the last three exchanges, and reads what the '
+  test('sends the date and the last five exchanges, and reads what the '
       'answer lists', () async {
     Map<String, Object?>? sent;
     final repository = _repository((r) async {
@@ -87,7 +87,7 @@ void main() {
       ' How much? ',
       today: _today,
       history: [
-        for (var i = 0; i < 5; i++) AskExchange(question: 'q$i', answer: 'a'),
+        for (var i = 0; i < 7; i++) AskExchange(question: 'q$i', answer: 'a'),
       ],
     );
 
@@ -97,6 +97,8 @@ void main() {
       'q2',
       'q3',
       'q4',
+      'q5',
+      'q6',
     ]);
     expect(answer.text, r'$28.50');
     expect(answer.results, hasLength(2));

@@ -242,7 +242,7 @@ Future<void> showHowAskWorks(BuildContext context) {
               for (final (title, body) in const [
                 (
                   'Sent to Anthropic',
-                  'Your question, the last three answers and their questions, '
+                  'Your question, the last five answers and their questions, '
                       "today's date, category names, and the entries, places, "
                       'notes, items and totals that match.',
                 ),

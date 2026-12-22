@@ -26,7 +26,7 @@ export function parseRequest(body: unknown, now: Date): Request | null {
   const history = b.history ?? [];
   if (!Array.isArray(history)) return null;
   const exchanges: Exchange[] = [];
-  for (const h of history.slice(-3)) {
+  for (const h of history.slice(-5)) {
     const q = (h as Record<string, unknown> | null)?.question;
     const a = (h as Record<string, unknown> | null)?.answer;
     if (typeof q !== "string" || typeof a !== "string" || !q.trim() || !a.trim()) return null;
