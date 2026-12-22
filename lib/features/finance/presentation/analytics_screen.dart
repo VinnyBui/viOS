@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,23 +11,84 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/module_title.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../data/ask_providers.dart';
 import '../data/finance_providers.dart';
 import '../domain/analytics.dart';
+import '../domain/ask.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
 import 'analytics_entries_screen.dart';
 import 'analytics_widgets.dart';
+import 'ask_box.dart';
+import 'ask_chat.dart';
+import 'ask_chat_view.dart';
 import 'month_switcher.dart';
 import 'spending_chart.dart';
 
 /// How this month compares: the total, six months, the biggest categories
 /// and the top places. It covers now, whatever month Home is viewing.
-class AnalyticsScreen extends ConsumerWidget {
+class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
+}
+
+class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
+  final _question = TextEditingController();
+  final _focus = FocusNode();
+
+  bool _folded = false;
+
+  @override
+  void dispose() {
+    _question.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(String question) async {
+    _focus.unfocus();
+    _question.clear();
+    final error = await ref.read(askChatProvider.notifier).send(question);
+    final keep = switch (error) {
+      AskError.offline || AskError.failed || AskError.signedOut => true,
+      _ => false,
+    };
+    if (keep && mounted && _question.text.isEmpty) _question.text = question;
+  }
+
+  bool _onScroll(UserScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final folded = switch (n.direction) {
+      ScrollDirection.reverse => !_focus.hasFocus,
+      ScrollDirection.forward => false,
+      ScrollDirection.idle => _folded,
+    };
+    if (folded != _folded) setState(() => _folded = folded);
+    return false;
+  }
+
+  void _unfold() {
+    setState(() => _folded = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(askAccessProvider, (_, next) {
+      if (!next.isLoading && !next.hasError && next.value?.enabled == true) {
+        unawaited(ref.read(askRepositoryProvider).refreshSearch());
+      }
+    });
+    final access = ref.watch(askAccessProvider);
+    // A reload keeps the last answer, so the box doesn't blink on each visit.
+    final canAsk = !access.hasError && access.value?.enabled == true;
+    final chat = ref.watch(askChatProvider);
+    final chatOpen = canAsk && chat.open;
     final thisMonth = ref.watch(thisMonthProvider);
     final history = ref.watch(spendingHistoryProvider);
     // For this month's budgets.
@@ -38,58 +102,178 @@ class AnalyticsScreen extends ConsumerWidget {
       ref.invalidate(financeMonthProvider(thisMonth));
     }
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final loaded = history.value;
+    final box = canAsk && loaded != null && month.hasValue && !loaded.isEmpty;
+
+    final charts = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(alignment: Alignment.centerLeft, child: ModuleTitle()),
+        ),
+        Expanded(
+          child: Stack(
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ModuleTitle(),
+              Positioned.fill(
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onScroll,
+                  child: AnimatedSwitcher(
+                    duration: Motion.fast,
+                    reverseDuration: Motion.exit,
+                    switchInCurve: Motion.easeOut,
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previous, ?current],
+                    ),
+                    child: switch ((history.value, month.value)) {
+                      (final history?, final month?) => SingleChildScrollView(
+                        key: const PageStorageKey('page'),
+                        // Room for the Ask button under the last line.
+                        padding: EdgeInsets.only(bottom: box ? 56 : 0),
+                        child: history.isEmpty
+                            ? const _Empty()
+                            : _Page(history: history, month: month),
+                      ),
+                      _ when failed != null => SingleChildScrollView(
+                        key: const ValueKey('error'),
+                        child: _Error(
+                          message: switch (failed.error) {
+                            final FinanceFailure e => e.message,
+                            _ => "Couldn't load your spending. Try again.",
+                          },
+                          onRetry: retry,
+                        ),
+                      ),
+                      _ => SingleChildScrollView(
+                        key: const ValueKey('loading'),
+                        child: _Loading(onRetry: retry),
+                      ),
+                    },
+                  ),
                 ),
               ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: Motion.fast,
-                  reverseDuration: Motion.exit,
-                  switchInCurve: Motion.easeOut,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [...previous, ?current],
-                  ),
-                  child: switch ((history.value, month.value)) {
-                    (final history?, final month?) => SingleChildScrollView(
-                      key: const ValueKey('page'),
-                      child: history.isEmpty
-                          ? const _Empty()
-                          : _Page(history: history, month: month),
-                    ),
-                    _ when failed != null => SingleChildScrollView(
-                      key: const ValueKey('error'),
-                      child: _Error(
-                        message: switch (failed.error) {
-                          final FinanceFailure e => e.message,
-                          _ => "Couldn't load your spending. Try again.",
-                        },
-                        onRetry: retry,
-                      ),
-                    ),
-                    _ => SingleChildScrollView(
-                      key: const ValueKey('loading'),
-                      child: _Loading(onRetry: retry),
-                    ),
-                  },
-                ),
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: _AskButton(show: box && _folded, onTap: _unfold),
               ),
             ],
           ),
         ),
+        _Fold(
+          child: box && !_folded
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                  ),
+                  child: AskDock(
+                    controller: _question,
+                    focus: _focus,
+                    questions: sampleQuestions(
+                      loaded.topPlaces().places.firstOrNull?.name,
+                    ),
+                    onSend: chat.sending ? null : _send,
+                    onBackToChat: chat.turns.isEmpty
+                        ? null
+                        : ref.read(askChatProvider.notifier).show,
+                  ),
+                )
+              : null,
+        ),
+      ],
+    );
+
+    return PopScope(
+      canPop: !chatOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(askChatProvider.notifier).close();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: AnimatedSwitcher(
+              duration: Motion.fast,
+              reverseDuration: Motion.exit,
+              switchInCurve: Motion.easeOut,
+              child: chatOpen
+                  ? AskChatView(
+                      key: const ValueKey('chat'),
+                      controller: _question,
+                      focus: _focus,
+                      onSend: _send,
+                    )
+                  : KeyedSubtree(key: const ValueKey('charts'), child: charts),
+            ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _Fold extends StatelessWidget {
+  const _Fold({required this.child});
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = child ?? const SizedBox(width: double.infinity);
+    // AnimatedSize throws on a zero duration, so under reduced motion it's
+    // left out and the child only fades in.
+    if (Motion.reduced(context)) {
+      return TweenAnimationBuilder(
+        key: ValueKey(child != null),
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: Motion.fast,
+        curve: Motion.easeOut,
+        builder: (context, opacity, child) =>
+            Opacity(opacity: opacity, child: child),
+        child: content,
+      );
+    }
+    return AnimatedSize(
+      duration: Motion.medium,
+      curve: Motion.easeOut,
+      alignment: Alignment.topCenter,
+      child: content,
+    );
+  }
+}
+
+class _AskButton extends StatelessWidget {
+  const _AskButton({required this.show, required this.onTap});
+
+  final bool show;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: Motion.fast,
+      reverseDuration: Motion.exit,
+      switchInCurve: Motion.easeOut,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: Motion.reduced(context)
+            ? child
+            : ScaleTransition(
+                scale: Tween(begin: 0.95, end: 1.0).animate(animation),
+                child: child,
+              ),
+      ),
+      child: show
+          ? FloatingActionButton.extended(
+              heroTag: null,
+              elevation: 0,
+              highlightElevation: 0,
+              onPressed: onTap,
+              label: const Text('Ask'),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

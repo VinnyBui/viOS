@@ -18,7 +18,9 @@ import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/auth/domain/auth_repository.dart';
 import 'package:vi_os/features/settings/data/app_info.dart';
+import 'package:vi_os/features/finance/data/ask_providers.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/domain/ask.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
@@ -34,10 +36,12 @@ import 'package:vi_os/features/split/domain/receipt_scanner.dart';
 import 'package:vi_os/features/split/domain/split_group.dart';
 import 'package:vi_os/features/split/presentation/split_tab_screen.dart';
 
+import '../test/fake_ask.dart';
 import '../test/fake_auth_repository.dart';
 import '../test/fake_catalog.dart';
 import '../test/fake_fitness.dart';
 import '../test/fake_split_group_repository.dart';
+import 'ask_fixtures.dart';
 import 'finance_fixtures.dart';
 
 final _out = Directory('build/screens');
@@ -169,6 +173,30 @@ class _Scanner implements ReceiptScanner {
   );
 }
 
+final _longAnswer = AskAnswer(
+  text:
+      'You spent \$164.50 on eating out from 1 to 24 October, across 7 '
+      'entries.',
+  match: AskMatch.exact,
+  results: [
+    for (final (i, r) in [
+      ...totalAnswer.results,
+      ...totalAnswer.results,
+      ...closestAnswer.results,
+    ].cast<AskEntry>().indexed)
+      AskEntry(
+        transaction: Transaction(
+          id: 'long$i',
+          categoryId: r.transaction.categoryId,
+          amountCents: r.transaction.amountCents,
+          date: r.transaction.date,
+          location: r.transaction.location,
+        ),
+        category: r.category,
+      ),
+  ],
+);
+
 const _people = [
   GroupPerson(id: 'me', name: '', isMe: true),
   GroupPerson(id: 'anna', name: 'Anna'),
@@ -296,7 +324,9 @@ Future<void> _app(
 
   /// In place of the usual fixtures.
   FinanceRepository? finance,
+  FakeAskRepository? ask,
 }) => _pump(tester, [
+  askRepositoryProvider.overrideWithValue(ask ?? FakeAskRepository()),
   walletAccessChannelProvider.overrideWithValue(_WalletAccess(walletOn)),
   walletStatusStoreProvider.overrideWithValue(
     _WalletStatusStore(
@@ -524,21 +554,24 @@ void main() {
     Finder row(String title) => find.widgetWithText(AmountRow, title);
     await _shot(tester, 'analytics', {1: september});
 
+    ScrollPosition page() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byKey(const PageStorageKey('page')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
     Future<void> scrollTo(double offset) async {
-      tester
-          .state<ScrollableState>(find.byType(Scrollable).last)
-          .position
-          .jumpTo(offset);
+      page().jumpTo(offset);
       await tester.pumpAndSettle();
     }
 
     await scrollTo(520);
     await _shot(tester, 'analytics_categories', {2: row('Eat Out')});
-    final end = tester
-        .state<ScrollableState>(find.byType(Scrollable).last)
-        .position
-        .maxScrollExtent;
-    await scrollTo(end);
+    await scrollTo(page().maxScrollExtent);
     await _shot(tester, 'analytics_places', {3: row('Corner Bistro')});
 
     await scrollTo(0);
@@ -554,6 +587,94 @@ void main() {
     await _shot(tester, 'analytics_place', {1: find.byType(AmountRow).first});
     await _tap(tester, find.byType(AmountRow).first);
     await _shot(tester, 'analytics_entry');
+  });
+
+  testWidgets('analytics, ask', (tester) async {
+    final ask = FakeAskRepository()..next = _longAnswer;
+    await _app(
+      tester,
+      finance: FixtureFinanceRepository(analyticsMonth, others: analyticsPast),
+      ask: ask,
+    );
+    await _tap(tester, find.byTooltip('Analytics'));
+    const compare = 'How much did I spend this month compared with last?';
+    await _shot(tester, 'ask_dock', {
+      1: find.text(compare),
+      2: find.textContaining('How it works'),
+      3: find.byType(TextField),
+    });
+
+    await tester.drag(
+      find.byKey(const PageStorageKey('page')),
+      const Offset(0, -500),
+    );
+    await _shot(tester, 'ask_folded', {1: find.text('Ask')});
+    await _tap(tester, find.text('Ask'));
+    await _shot(tester, 'ask_unfolded', {1: find.byType(TextField)});
+    await _tap(tester, find.textContaining('How it works'));
+    await _shot(tester, 'ask_how', {1: find.text('Got it')});
+    await _tap(tester, find.text('Got it'));
+
+    final hold = Completer<void>();
+    ask.hold = hold.future;
+    await tester.tap(find.text(compare));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    // Not _shot: the shimmer never settles.
+    await _capture(tester, 'ask_looking');
+    ask.hold = null;
+    hold.complete();
+    await _shot(tester, 'ask_answer', {
+      1: find.byType(AmountRow).first,
+      2: find.text('Show all 7'),
+      3: find.byTooltip('Back'),
+    });
+    await _tap(tester, find.text('Show all 7'));
+    await _shot(tester, 'ask_answer_all', {1: find.text('Show less')});
+
+    Future<void> followUp(
+      String question,
+      String name, {
+      AskAnswer? answer,
+      AskError? error,
+      Map<int, Object> hot = const {},
+    }) async {
+      ask
+        ..next = answer ?? ask.next
+        ..failWith = error;
+      await tester.enterText(find.byType(TextField), question);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await _shot(tester, name, hot);
+    }
+
+    await followUp(
+      'When did I have fish?',
+      'ask_split',
+      answer: splitAnswer,
+      hot: {1: find.widgetWithText(AmountRow, 'Lake Grill')},
+    );
+    await followUp(
+      'How much did I spend at Blue Door?',
+      'ask_closest',
+      answer: closestAnswer,
+    );
+    await followUp('and last month?', 'ask_offline', error: AskError.offline);
+    await followUp('and last month?', 'ask_failed', error: AskError.failed);
+    await followUp('and last month?', 'ask_limit', error: AskError.dailyLimit);
+    await _tap(tester, find.byTooltip('Back'));
+    await _shot(tester, 'ask_charts_again', {
+      1: find.text('Back to your chat'),
+    });
+  });
+
+  testWidgets('analytics, without ask', (tester) async {
+    await _app(
+      tester,
+      finance: FixtureFinanceRepository(analyticsMonth, others: analyticsPast),
+      ask: FakeAskRepository(enabled: false),
+    );
+    await _tap(tester, find.byTooltip('Analytics'));
+    await _shot(tester, 'analytics_no_ask');
   });
 
   testWidgets('analytics, nothing logged', (tester) async {

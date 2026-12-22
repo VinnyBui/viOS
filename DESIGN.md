@@ -372,6 +372,16 @@ The third finance tab: the menu button and "Finance", no back arrow, no cobalt. 
 - **The entries behind a number:** a month bar, a category or a place opens a page over the tab (the bar stays): back arrow, the name in `headline-medium`, the total in `display-small`, the category's budget bar, a count, then entries newest first. A single tap opens **Entry**; a delete there offers Home's Undo.
 - **States:** skeleton; "Nothing to chart yet. Log an entry and it shows up here."; a seal-red line with **Try again**.
 
+### Ask (Analytics)
+Only for accounts that have it. No box while access loads or fails, with nothing logged, or in the first-run tour.
+- **Dock:** above the tab bar under a `night-rule` hairline: sample questions as a sideways row of `night-card` cards (14px, `label-large`), the field, then "Questions and matching entries go to Anthropic's Claude to answer. How it works" in `body-small` (the whole line is the tap). Scrolling down folds it into a paper-white **Ask** button bottom right; scrolling up brings it back, and the button brings it back with the keyboard. The fold takes `Motion.medium`; under reduced motion only the fades stay. It never takes more than 45% of the screen's height: with very large text the samples scroll off its top. "Back to your chat" sits on it once something has been asked.
+- **Field:** the app's field with a 14px square send button inside, ink once there's something to send. Up to 500 characters.
+- **How it works:** a bottom sheet with **Sent to Anthropic**, **Not sent** and **Kept**, "Answers can be wrong. Check the entries." in `night-note`, and **Got it**.
+- **Chat:** inside the Analytics tab, the tab bar stays. Back arrow and "Ask"; system back returns to the charts, as does tapping the open tab. Questions are `night-rule` bubbles on the right (85% wide at most), answers plain ink text. While looking: "Looking through your entries" over skeleton blocks. The newest question scrolls to the top.
+- **Results:** ruled rows, five then "Show all 7" / "Show less". An entry row is the place (or category), the date and, with no place, the note; a tap opens **Entry**, and a delete there offers Home's Undo. A split that was never logged reads "your share of $96.00 · Split only", names the matched item in `night-note` ("Receipt item: Grilled fish") and opens its group. Weak matches sit under "Closest matches".
+- **Problems:** offline and failed are a seal-red line over the field with the question still typed; the daily and monthly limits are a soft-ink line. Access turned off takes the box and chat away and leaves the charts.
+- Chats live in memory only: closing the app or signing out drops them.
+
 ### New entry (shipped Oct 2026)
 Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad. The category card is the screen's cobalt card, its Change pill in `light-deep`.
 

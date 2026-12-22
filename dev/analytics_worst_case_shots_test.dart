@@ -13,11 +13,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/app.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
+import 'package:vi_os/features/finance/data/ask_providers.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/analytics_widgets.dart';
 
+import '../test/fake_ask.dart';
 import '../test/fake_auth_repository.dart';
+import 'ask_fixtures.dart';
 import 'finance_fixtures.dart';
 
 final _boundary = GlobalKey();
@@ -59,8 +62,16 @@ Future<void> _capture(WidgetTester tester, String name) async {
 }
 
 Future<void> _scrollShots(WidgetTester tester, String name) async {
+  // The charts page sits above the Ask dock, which scrolls too.
+  final page = find.byKey(const PageStorageKey('page'));
   final position = tester
-      .state<ScrollableState>(find.byType(Scrollable).last)
+      .state<ScrollableState>(
+        page.evaluate().isEmpty
+            ? find.byType(Scrollable).last
+            : find
+                  .descendant(of: page, matching: find.byType(Scrollable))
+                  .first,
+      )
       .position;
   var i = 0;
   for (var at = 0.0; ; at += 440) {
@@ -92,6 +103,9 @@ Future<void> _open(
             FakeAuthRepository(signedIn: true),
           ),
           financeRepositoryProvider.overrideWithValue(repository),
+          askRepositoryProvider.overrideWithValue(
+            FakeAskRepository(next: worstCaseAnswer),
+          ),
           todayProvider.overrideWithValue(fixtureToday),
         ],
         child: const ViosApp(),
@@ -156,6 +170,16 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
     await _scrollShots(tester, 'huge_place');
+  });
+
+  testWidgets('ask', (tester) async {
+    await _open(tester, FixtureFinanceRepository(worstMonth));
+    await _capture(tester, 'ask_dock');
+    await tester.enterText(find.byType(TextField), 'What did I spend? ' * 8);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    await _capture(tester, 'ask_chat');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('nothing logged', (tester) async {
