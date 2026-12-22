@@ -29,8 +29,6 @@ import 'month_switcher.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
-/// The month at a glance: the category to watch, what's left overall, each
-/// expense category and the latest transactions.
 class FinanceHomeScreen extends ConsumerStatefulWidget {
   const FinanceHomeScreen({super.key});
 
@@ -1161,7 +1159,6 @@ class _Card extends StatelessWidget {
     this.over = false,
   });
 
-  /// Over budget: a red edge and a larger amount.
   final bool over;
 
   static const _width = 148.0, _padding = 16.0;

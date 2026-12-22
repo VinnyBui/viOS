@@ -201,7 +201,6 @@ class FinanceMonth {
   int get leftToSpendCents =>
       expenses.fold(0, (s, c) => s + c.budgetCents - spentCents(c.id));
 
-  /// Negative while the category is within its budget.
   int overCents(Category c) => spentCents(c.id) - c.budgetCents;
 
   int usedPercent(Category c) => c.budgetCents == 0

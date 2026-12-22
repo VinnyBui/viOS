@@ -6,7 +6,6 @@ import '../data/finance_providers.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
 
-/// Every expense category of [month], the ones in trouble first.
 void showBreakdownSheet(BuildContext context, DateTime month) {
   showModalBottomSheet<void>(
     context: context,
@@ -79,7 +78,6 @@ class _Row extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The amount drops under a name too long to share the line.
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               spacing: 12,
