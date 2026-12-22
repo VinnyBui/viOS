@@ -1,5 +1,6 @@
 import 'finance_month.dart';
 import 'finance_repository.dart';
+import 'merchant_name.dart';
 import 'wallet_payment.dart';
 
 /// Wallet notifications the phone has kept for the app.
@@ -17,6 +18,9 @@ abstract interface class WalletPaymentRepository {
   /// The category of the latest entry at [merchant] (any case), so a place
   /// the owner has re-filed keeps going where they put it.
   Future<String?> categoryAt(String merchant);
+
+  /// Newest first.
+  Future<List<KnownMerchant>> knownMerchants();
 
   /// Logs [payment] against [categoryId]. [guessed] says the category was a
   /// fallback, not where the user filed that place before. No note is
@@ -78,13 +82,14 @@ class WalletImporter {
     final done = <String>[];
     final months = <DateTime, FinanceMonth>{};
     final added = <Wallet, int>{};
+    List<KnownMerchant>? known;
     var offline = false;
     var noBudget = false;
     final now = _today();
     final oldest = DateTime(now.year, now.month, now.day - walletMaxAge.inDays);
     try {
       for (final n in waiting) {
-        final payment = parseWalletNotification(n);
+        var payment = parseWalletNotification(n);
         if (payment == null) {
           done.add(n.id);
           continue;
@@ -95,7 +100,15 @@ class WalletImporter {
         }
         final key = DateTime(payment.date.year, payment.date.month);
         final month = months[key] ??= await finance.loadMonth(key);
-        final pick = await _categoryFor(payment, month);
+        final raw = payment.merchant;
+        if (raw != null) {
+          final cleaned = cleanMerchant(raw);
+          known ??= await payments.knownMerchants();
+          final name = matchKnownMerchant(cleaned, known) ?? cleaned;
+          known.add((location: name, fromWallet: true));
+          payment = payment.withMerchant(name);
+        }
+        final pick = await _categoryFor(payment, month, raw: raw);
         if (pick == null) {
           noBudget = true;
           continue;
@@ -130,9 +143,11 @@ class WalletImporter {
   /// misc icon), else the first expense. Null when the month has none.
   Future<({String id, bool guessed})?> _categoryFor(
     WalletPayment payment,
-    FinanceMonth month,
-  ) async {
-    if (payment.merchant case final merchant?) {
+    FinanceMonth month, {
+    String? raw,
+  }) async {
+    // Entries saved before names were cleaned are under the raw one.
+    for (final merchant in {?payment.merchant, ?raw}) {
       final learned = await payments.categoryAt(merchant);
       if (learned != null && month.category(learned) != null) {
         return (id: learned, guessed: false);
