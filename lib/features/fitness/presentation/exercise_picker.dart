@@ -77,7 +77,6 @@ Future<Exercise?> pickExercise(
   return picked;
 }
 
-/// One row of a list: the user's own exercise or a library one.
 class _Item {
   const _Item.own(Exercise this.own) : lib = null;
   const _Item.lib(CatalogExercise this.lib) : own = null;
@@ -91,8 +90,7 @@ class _Item {
 int _byName(_Item a, _Item b) =>
     a.name.toLowerCase().compareTo(b.name.toLowerCase());
 
-/// A tile inside a group: one muscle, or one part of the chest or shoulders.
-/// Core has neither and is its own list.
+/// Core has no muscle or part tiles and is its own list.
 class _Section {
   _Section.muscle(Muscle m)
     : label = m.label,
@@ -164,7 +162,6 @@ class _Picker extends ConsumerStatefulWidget {
 class _PickerState extends ConsumerState<_Picker> {
   late final _query = TextEditingController(text: widget.initialQuery);
 
-  /// The open group and the tile opened inside it; none on the first tiles.
   BodyGroup? _group;
   _Section? _section;
 
@@ -201,7 +198,6 @@ class _PickerState extends ConsumerState<_Picker> {
     return sure ?? false;
   }
 
-  /// The user's exercises still on offer.
   List<Exercise> get _mine {
     final gone = {for (final e in _deleted) e.id};
     return [
@@ -210,8 +206,6 @@ class _PickerState extends ConsumerState<_Picker> {
     ];
   }
 
-  /// The user's exercise [c] already is, if any: linked to it or named the
-  /// same.
   Exercise? _mineFor(CatalogExercise c) {
     final key = nameKey(c.name);
     for (final e in _mine) {
@@ -249,8 +243,6 @@ class _PickerState extends ConsumerState<_Picker> {
     };
   }
 
-  /// A group's exercises, A to Z: the user's own and the library's it
-  /// doesn't already have.
   List<_Item> _inGroup(BodyGroup g) {
     final out = <_Item>[];
     final covered = <String>{};
@@ -273,7 +265,6 @@ class _PickerState extends ConsumerState<_Picker> {
   List<Muscle> _musclesOfItem(_Item i) =>
       i.lib?.primary ?? musclesOf(_log, _catalog, _resolve(i.own!));
 
-  /// The parts of the chest or shoulders [i] is listed under.
   Set<MusclePart> _partsOfItem(_Item i) {
     if (i.own case final own?) {
       return _log.partsOf(_resolve(own), _catalog ?? ExerciseCatalog.empty);
@@ -282,7 +273,6 @@ class _PickerState extends ConsumerState<_Picker> {
     return {if (part != null && i.lib!.primary.contains(part.muscle)) part};
   }
 
-  /// [items] that belong on [s]'s list.
   List<_Item> _inSection(List<_Item> items, _Section s) => [
     for (final i in items)
       if (s.part != null
@@ -383,7 +373,6 @@ class _PickerState extends ConsumerState<_Picker> {
     setState(() => _section = s);
   }
 
-  /// One screen up: a list to its group, a group to the first tiles.
   void _back() {
     _query.clear();
     setState(() {
@@ -608,7 +597,6 @@ class _PickerState extends ConsumerState<_Picker> {
               Expanded(
                 child: AnimatedSwitcher(
                   duration: Motion.fast,
-                  // The old view clears quicker than the new one arrives.
                   reverseDuration: Motion.exit,
                   switchInCurve: Motion.easeOut,
                   // Fades only, so reduced motion has nothing to drop.
@@ -670,11 +658,8 @@ class _PickerState extends ConsumerState<_Picker> {
   }
 }
 
-/// Where the "library isn't here" note sits inside a list.
 const _pendingPad = EdgeInsets.fromLTRB(24, 8, 24, 8);
 
-/// The six groups; the ones the workout's name suggests first, under their
-/// own label.
 class _Tiles extends StatelessWidget {
   const _Tiles({
     super.key,
@@ -730,8 +715,6 @@ class _Tiles extends StatelessWidget {
   }
 }
 
-/// A group's muscles (or parts) as tiles, then the user's own that are in
-/// none of them.
 class _Sections extends StatelessWidget {
   const _Sections({
     super.key,
@@ -777,7 +760,6 @@ class _Sections extends StatelessWidget {
   );
 }
 
-/// One muscle's exercises.
 class _SectionList extends StatelessWidget {
   const _SectionList({
     super.key,
@@ -804,7 +786,6 @@ class _SectionList extends StatelessWidget {
   );
 }
 
-/// What typing finds, then the way to add it as the user's own.
 class _Results extends StatelessWidget {
   const _Results({
     super.key,
@@ -826,7 +807,6 @@ class _Results extends StatelessWidget {
   final VoidCallback onMake;
   final Widget Function(_Item) rowFor;
 
-  /// Shown above the rows, and what to say instead of the default when empty.
   final String? notice, emptyText;
 
   /// The group searched; null for everything.

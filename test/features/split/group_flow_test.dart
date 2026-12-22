@@ -354,7 +354,6 @@ void main() {
     await _pump(tester, groups: [_trip(settled: true)]);
     await _tap(tester, find.text('Settled'));
 
-    // Swiping does nothing either.
     await tester.drag(find.text('Weekend trip'), const Offset(300, 0));
     await tester.pumpAndSettle();
     expect(find.text('Edit group'), findsNothing);

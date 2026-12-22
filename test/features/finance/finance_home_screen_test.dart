@@ -301,12 +301,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(r'$522.99 paid this month · 1 still due'), findsOneWidget);
-    // What's still due comes first, then what's been paid.
     final due = tester.getTopLeft(find.text('Car Insurance')).dy;
     expect(find.text('Not paid yet'), findsOneWidget);
     expect(find.text(r'$262.27 due'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Car Payment')).dy, greaterThan(due));
-    // Other groups' entries are filtered out.
     expect(find.text('Noodle Bar'), findsNothing);
   });
 

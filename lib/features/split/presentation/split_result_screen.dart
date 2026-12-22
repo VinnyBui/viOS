@@ -14,8 +14,6 @@ import 'split_controller.dart';
 import 'split_share.dart';
 import 'split_widgets.dart';
 
-/// Who owes what: the total owed to the owner, each person's part, then
-/// share it or log the owner's own.
 class SplitResultScreen extends ConsumerStatefulWidget {
   const SplitResultScreen({super.key});
 
@@ -188,7 +186,6 @@ class _SplitResultScreenState extends ConsumerState<SplitResultScreen> {
 
 typedef _ItemPart = ({String name, int cents, int shared});
 
-/// One person: their total, what makes it up, and their items when open.
 class _PersonRow extends StatelessWidget {
   const _PersonRow({
     required this.person,

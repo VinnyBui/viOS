@@ -16,7 +16,6 @@ class FitnessShell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
-  // Record sits between the two tabs.
   static const _record = 1;
 
   int get _selected => shell.currentIndex == 0 ? 0 : 2;
@@ -98,7 +97,6 @@ class FitnessShell extends ConsumerWidget {
   }
 }
 
-/// A ring with a dot: grey while idle, the dot red while recording.
 class _RecordIcon extends StatelessWidget {
   const _RecordIcon({required this.recording});
 

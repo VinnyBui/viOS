@@ -29,8 +29,6 @@ import 'month_switcher.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
-/// The month at a glance: the category to watch, what's left overall, each
-/// expense category and the latest transactions.
 class FinanceHomeScreen extends ConsumerStatefulWidget {
   const FinanceHomeScreen({super.key});
 
@@ -77,7 +75,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     );
   }
 
-  /// Tells what the wallet listener just did: entries added, or access gone.
   void _onNotice(WalletNotice? notice) {
     if (notice == null) return;
     ref.read(walletNoticeProvider.notifier).clear();
@@ -234,7 +231,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
   }
 }
 
-/// Logs an entry.
 class _AddButton extends StatelessWidget {
   const _AddButton({required this.onTap});
 
@@ -252,7 +248,6 @@ class _AddButton extends StatelessWidget {
   }
 }
 
-/// The pill that says a filter is on, and clears it.
 class _FilterPill extends StatelessWidget {
   const _FilterPill({required this.label, required this.onTap});
 
@@ -293,7 +288,6 @@ class _FilterPill extends StatelessWidget {
   }
 }
 
-/// The module and the month being viewed.
 class _TopBar extends StatelessWidget {
   const _TopBar();
 
@@ -452,7 +446,6 @@ Duration _rowDelay(int i) => Motion.stagger * (6 + (i < 6 ? i : 6));
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-/// "Today", "Yesterday", then "Tue, Nov 3".
 String _dayLabel(DateTime date, DateTime today) {
   final days = DateTime(
     today.year,
@@ -522,11 +515,9 @@ class _MonthBody extends StatelessWidget {
 
   final FinanceMonth month;
 
-  /// The 1st of the month shown.
   final DateTime viewed;
   final DateTime today;
 
-  /// What Recent is narrowed to; null shows everything.
   final HomeFilter? filter;
   final ValueChanged<HomeFilter?> onFilter;
   final ValueChanged<Transaction> onOpen, onDelete;
@@ -1037,7 +1028,6 @@ class _CardRow extends StatelessWidget {
     this.closed,
   });
 
-  /// The month's name once it's over.
   final String? closed;
   final FinanceMonth month;
   final CategoryColors colors;
@@ -1169,7 +1159,6 @@ class _Card extends StatelessWidget {
     this.over = false,
   });
 
-  /// Over budget: a red edge and a larger amount.
   final bool over;
 
   static const _width = 148.0, _padding = 16.0;
@@ -1185,7 +1174,6 @@ class _Card extends StatelessWidget {
   /// plain soft line.
   final List<(String, Color?)> lines;
 
-  /// Share of the budget spent, 0 to 1; null for no bar.
   final double? progress;
   final Color barColor;
 
@@ -1543,8 +1531,6 @@ class _DueRow extends StatelessWidget {
   }
 }
 
-/// How many repeats are waiting and what they add up to; opens the sheet
-/// that logs them.
 class _DueCard extends StatelessWidget {
   const _DueCard({
     required this.month,
@@ -1639,11 +1625,9 @@ class _DueCard extends StatelessWidget {
   }
 }
 
-/// Before the budget exists there's nothing to spend against.
 class _NoBudgetBody extends StatelessWidget {
   const _NoBudgetBody({this.closed});
 
-  /// The month's name once it's over.
   final String? closed;
 
   @override
@@ -1686,8 +1670,6 @@ class _LoadingBody extends StatelessWidget {
 
   final VoidCallback onRetry;
 
-  /// Title, subtitle and amount widths for each Recent row, varied so they
-  /// read as text rather than a grid.
   static const _rows = [
     (124.0, 86.0, 64.0),
     (94.0, 111.0, 56.0),
@@ -1753,7 +1735,6 @@ class _LoadingBody extends StatelessWidget {
                 const SizedBox(height: 4),
                 SkeletonText(style: text.bodyMedium, width: 168),
                 const SizedBox(height: 4),
-                // The first day's header.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
                   child: SkeletonText(style: text.labelLarge, width: 48),
@@ -1788,7 +1769,6 @@ class _LoadingBody extends StatelessWidget {
   }
 }
 
-/// A [_Card] while loading: the tile, the name, its lines and the bar.
 class _CardSkeleton extends StatelessWidget {
   const _CardSkeleton({
     required this.name,
@@ -1799,7 +1779,6 @@ class _CardSkeleton extends StatelessWidget {
   final double name;
   final List<double> lines;
 
-  /// "All transactions" has no budget, so no bar.
   final bool bar;
 
   @override
@@ -1888,14 +1867,12 @@ class _SpendLine extends StatefulWidget {
     this.closed,
   });
 
-  /// The month's name once it's over.
   final String? closed;
 
   final List<int> byDay;
   final int days;
   final int planCents;
 
-  /// The 1st of the month shown.
   final DateTime month;
 
   @override
@@ -2035,14 +2012,12 @@ class _SpendLinePainter extends CustomPainter {
   /// this sits halfway up, and only a day over it reaches higher.
   final int perDay;
 
-  /// The day being held, which gets a line down through it.
   final int? picked;
 
   final Animation<double>? draw;
 
   static const _dotGap = 5.0;
 
-  /// The page margin, so the line lines up with the content around it.
   static const inset = 24.0;
 
   /// Room above the line for the held day's label.

@@ -186,7 +186,6 @@ void main() {
     expect(added.note, 'Noodle Bar');
     expect(added.location, 'Hayes St');
 
-    // Back on Home, refreshed.
     expect(find.text('New entry'), findsNothing);
     expect(find.text(r'$751.60'), findsOneWidget);
     expect(find.text('Hayes St'), findsOneWidget);
@@ -209,7 +208,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.month.transactions.single.categoryId, 'shopping');
-    // Home is still filtered, now with the new entry.
     expect(find.text(r'$5.00 spent this month'), findsOneWidget);
   });
 
@@ -233,7 +231,6 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('^Date, ')));
     await tester.pumpAndSettle();
-    // The calendar opens on today; pick the 23rd.
     await tester.tap(find.text('23'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
@@ -382,7 +379,6 @@ void main() {
     await tester.pumpAndSettle();
     final location = tester.widget<TextField>(find.byType(TextField).at(0));
     expect(location.controller!.text.runes.length, lessThanOrEqualTo(100));
-    // At the limit the counter appears.
     expect(find.text('100/100'), findsOneWidget);
   });
 

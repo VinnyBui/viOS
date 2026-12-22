@@ -9,7 +9,6 @@ class GroupPerson {
   final bool isMe;
 }
 
-/// One bill saved in a group.
 class GroupBill {
   const GroupBill({
     required this.id,
@@ -41,7 +40,6 @@ class GroupBill {
   ];
 }
 
-/// A group of bills, with the people in it.
 class SplitGroup {
   const SplitGroup({
     required this.id,
@@ -75,7 +73,6 @@ class SplitGroup {
     for (final b in bills) GroupBillShares(paidBy: b.paidBy, shares: b.shares),
   ]);
 
-  /// Who pays whom to settle everything.
   List<Transfer> get transfers => settleUp(balances);
 
   /// Positive when the others owe the owner, negative when the owner owes.

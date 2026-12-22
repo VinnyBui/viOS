@@ -16,7 +16,6 @@ final financeRepositoryProvider = Provider<FinanceRepository>(
   ),
 );
 
-/// Today, overridable so tests and the dev harness can pin the date.
 final todayProvider = Provider<DateTime>((ref) => DateTime.now());
 
 final financeMonthProvider = FutureProvider.autoDispose
@@ -42,8 +41,6 @@ final thisMonthProvider = Provider<DateTime>((ref) {
   return DateTime(today.year, today.month);
 });
 
-/// The month Home and Budget show. Starts on this month each time the app
-/// opens.
 final viewedMonthProvider = NotifierProvider<ViewedMonth, DateTime>(
   ViewedMonth.new,
 );
@@ -55,7 +52,6 @@ class ViewedMonth extends Notifier<DateTime> {
   void show(DateTime month) => state = DateTime(month.year, month.month);
 }
 
-/// How far back the month sheet goes; null when nothing is saved yet.
 final firstDataMonthProvider = FutureProvider.autoDispose<DateTime?>(
   (ref) => ref.watch(financeRepositoryProvider).firstDataMonth(),
 );
@@ -89,13 +85,11 @@ class BudgetHintDismissed extends Notifier<bool> {
   void dismiss() => state = true;
 }
 
-/// What Home's card row is filtered to; null is "All transactions".
-/// Kept for as long as the app is open.
+/// Null is "All transactions".
 final homeFilterProvider = NotifierProvider<HomeFilterChoice, HomeFilter?>(
   HomeFilterChoice.new,
 );
 
-/// One of Home's cards: a single expense category, or a whole group.
 sealed class HomeFilter {
   const HomeFilter();
 }
@@ -126,7 +120,6 @@ final class GroupFilter extends HomeFilter {
   int get hashCode => group.hashCode;
 }
 
-/// Only the entries a wallet added.
 final class WalletFilter extends HomeFilter {
   const WalletFilter();
 

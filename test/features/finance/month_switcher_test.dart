@@ -70,7 +70,6 @@ Future<ProviderContainer> _pump(
   return container;
 }
 
-/// Holds the first-month lookup until [release] is called.
 class _SlowFirstMonth extends FixtureFinanceRepository {
   _SlowFirstMonth() : super(demoMonth, firstMonth: DateTime(2025, 11));
 

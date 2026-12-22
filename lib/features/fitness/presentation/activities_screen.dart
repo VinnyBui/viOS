@@ -15,7 +15,6 @@ import '../domain/fitness.dart';
 import '../domain/fitness_repository.dart';
 import 'fitness_widgets.dart';
 
-/// Fitness's first tab: this week, then every workout, newest first.
 class ActivitiesScreen extends ConsumerWidget {
   const ActivitiesScreen({super.key});
 
@@ -141,11 +140,9 @@ class ActivitiesScreen extends ConsumerWidget {
     );
   }
 
-  /// Fades between the loading blocks and the real thing; no movement, so
-  /// reduced motion needs nothing more.
+  /// No movement, so reduced motion needs nothing more.
   Widget _fade(Widget child) => AnimatedSwitcher(
     duration: Motion.fast,
-    // The skeleton clears faster than the content fades in.
     reverseDuration: Motion.exit,
     switchInCurve: Motion.easeOut,
     layoutBuilder: (current, previous) => Stack(
@@ -271,8 +268,6 @@ class _ResumeCard extends StatelessWidget {
   }
 }
 
-/// Asks the user to match their exercises to the library, until every one is
-/// matched or marked custom.
 class _MatchCard extends StatelessWidget {
   const _MatchCard({required this.log, required this.onTap});
 
@@ -324,7 +319,6 @@ class _MatchCard extends StatelessWidget {
   }
 }
 
-/// Monday to Sunday of this week, a trained day a disc in its workout's colour.
 class _ThisWeek extends StatelessWidget {
   const _ThisWeek({required this.log, required this.now});
 
@@ -345,7 +339,6 @@ class _ThisWeek extends StatelessWidget {
         if (!dateOnly(s.startedAt).isBefore(monday)) s,
     ];
     final trained = {for (final s in week) dateOnly(s.startedAt)};
-    // Each trained day's disc: the colour of its first workout.
     final rings = <DateTime, Color>{};
     final named = <DateTime, String>{};
     if (log case final l?) {
@@ -430,7 +423,6 @@ class _ThisWeek extends StatelessWidget {
   }
 }
 
-/// A date inside a [DayDot], shrunk to fit at big text.
 class _DayNumber extends StatelessWidget {
   const _DayNumber(this.day, {required this.colour});
 
@@ -451,7 +443,6 @@ class _DayNumber extends StatelessWidget {
   );
 }
 
-/// One day's workouts under a label and that day's total.
 class _DaySection extends StatelessWidget {
   const _DaySection({
     required this.day,
@@ -490,8 +481,6 @@ class _DaySection extends StatelessWidget {
   }
 }
 
-/// A workout on the list: its colour tile, name, and when, how long and how
-/// many sets.
 class _WorkoutRow extends StatelessWidget {
   const _WorkoutRow({
     required this.workout,
@@ -566,14 +555,14 @@ class _WorkoutRow extends StatelessWidget {
   }
 }
 
-/// This week and a few days of workouts while the log loads, sized like
-/// [_ThisWeek] and [_DaySection] so nothing moves when they arrive.
+  /// Sized like [_ThisWeek] and [_DaySection] so nothing moves when they
+  /// arrive.
 class _ActivitiesSkeleton extends StatelessWidget {
   const _ActivitiesSkeleton({super.key, required this.onRetry});
 
   final VoidCallback onRetry;
 
-  /// Name and detail widths of each row, varied so they read as text.
+  /// Varied so they read as text.
   static const _days = [
     [(96.0, 120.0), (72.0, 104.0), (112.0, 112.0)],
     [(84.0, 128.0), (104.0, 96.0)],

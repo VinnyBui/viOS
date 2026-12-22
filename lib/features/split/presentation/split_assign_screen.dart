@@ -18,8 +18,7 @@ import 'split_widgets.dart';
 /// sheet of names instead.
 const bigGroup = 7;
 
-/// Who had each item. Tap faces, or press one and slide across the row to
-/// pick several.
+/// Tap faces, or press one and slide across the row to pick several.
 class SplitAssignScreen extends ConsumerStatefulWidget {
   const SplitAssignScreen({super.key});
 
@@ -508,7 +507,6 @@ class _Picked extends StatelessWidget {
   }
 }
 
-/// A big group's footer: the owner's share and what the rest owe.
 class _MyShare extends StatelessWidget {
   const _MyShare({
     required this.mine,
@@ -538,7 +536,6 @@ class _MyShare extends StatelessWidget {
   }
 }
 
-/// A big group's names for one item, two across.
 class _WhoSheet extends ConsumerWidget {
   const _WhoSheet({required this.item, required this.onSet});
 

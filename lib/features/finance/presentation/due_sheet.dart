@@ -16,7 +16,6 @@ import 'category_style.dart';
 import 'month_switcher.dart';
 import 'titled_message.dart';
 
-/// The repeats still to log for [month], each with a Log button.
 void showDueSheet(BuildContext context, DateTime month) {
   // The screen under the sheet says what was logged once the sheet is gone.
   final messenger = ScaffoldMessenger.of(context);
@@ -109,7 +108,6 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
     if (mounted) setState(() => _bar = null);
   }
 
-  /// Whether the sheet is still up to show things in.
   bool get _open => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
   Future<void> _log(RepeatingEntry repeat, String title) async {
@@ -398,13 +396,11 @@ class _Row extends StatelessWidget {
     required this.onLog,
   });
 
-  /// A hairline above every row but the first.
   final bool ruled;
   final Category category;
   final Color color;
   final String title, when, amount;
 
-  /// Null while this row is saving.
   final VoidCallback? onLog;
 
   @override

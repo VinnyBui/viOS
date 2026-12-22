@@ -60,7 +60,6 @@ IconData categoryIcon(CategoryIcon icon) => switch (icon) {
   CategoryIcon.loan => Icons.credit_card_outlined,
 };
 
-/// Each icon's name in the picker.
 String categoryIconLabel(CategoryIcon icon) => switch (icon) {
   CategoryIcon.charging => 'Charging',
   CategoryIcon.food => 'Food',
@@ -78,8 +77,7 @@ String categoryIconLabel(CategoryIcon icon) => switch (icon) {
   CategoryIcon.loan => 'Loan',
 };
 
-/// A category's coloured square with its icon. Decorative: the name next
-/// to it is what screen readers hear.
+/// Decorative: the name next to it is what screen readers hear.
 class IconTile extends StatelessWidget {
   const IconTile({
     super.key,

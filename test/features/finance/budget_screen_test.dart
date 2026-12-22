@@ -48,7 +48,6 @@ final _sheet = BudgetPlan(
   ],
 );
 
-/// Opens the sheet from the pill and picks [name].
 Future<void> _pickMonth(WidgetTester tester, String name) async {
   await tester.tap(find.byType(MonthPill));
   await tester.pumpAndSettle();
@@ -145,7 +144,6 @@ void main() {
     expect(find.text(r'$785.26'), findsOneWidget);
     // Bills and Expenses both round to 39%.
     expect(find.text('39% of income'), findsNWidgets(2));
-    // Nothing to save yet, so no save button.
     expect(find.byType(FilledButton), findsNothing);
     expect(find.textContaining('Save'), findsNothing);
   });
@@ -198,7 +196,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New in Debt'), findsOneWidget);
 
-    // Nothing typed: it says what's missing instead of closing.
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
     expect(find.text('Give it a name.'), findsOneWidget);
@@ -263,13 +260,11 @@ void main() {
 
       await _tapRow(tester, 'Expenses');
       await _tapRow(tester, 'Personal Care');
-      // Closed: just the row.
       expect(find.bySemanticsLabel('Food'), findsNothing);
       await _pickIcon(tester, 'Food');
       for (final icon in CategoryIcon.everyday) {
         expect(find.bySemanticsLabel(categoryIconLabel(icon)), findsOneWidget);
       }
-      // Group icons aren't offered.
       expect(find.bySemanticsLabel('Bill'), findsNothing);
       expect(_iconShown(tester), 'Icon, Food');
       await _pickIcon(tester, 'Food');
@@ -338,7 +333,6 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Due day'), '4');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
-    // Back as it was first saved.
     expect(find.text('Apple'), findsOneWidget);
     expect(find.text('aPpLe'), findsNothing);
 
@@ -373,7 +367,6 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
-    // Back from a group goes to the overview, no question.
     await tester.tap(find.byTooltip('Back to budget'));
     await tester.pumpAndSettle();
     expect(find.text('Save 1 change'), findsOneWidget);
@@ -387,7 +380,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Save 1 change'), findsOneWidget);
 
-    // Changing month asks too.
     await _pickMonth(tester, 'December 2026');
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
@@ -534,7 +526,6 @@ void main() {
       title.size.height,
       lessThan(title.getMaxIntrinsicHeight(double.infinity) * 1.5),
     );
-    // Amounts are never cut short.
     expect(find.text(r'$99,999.99'), findsOneWidget);
 
     await _tapRow(tester, 'Bills');
@@ -567,7 +558,6 @@ void main() {
     await _pickIcon(tester, 'Fun');
     expect(tester.takeException(), isNull);
     expect(_iconShown(tester), 'Icon, Fun');
-    // Each choice stays a 48dp target.
     expect(
       tester.getSize(find.bySemanticsLabel('Food')).width,
       greaterThanOrEqualTo(48),
@@ -592,7 +582,6 @@ void main() {
     expect(find.byTooltip('Edit amount'), findsNothing);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    // Typed amounts group their thousands.
     expect(find.text('99,999.99'), findsOneWidget);
     // The whole amount shows: the type shrinks instead of scrolling it.
     final editable = tester

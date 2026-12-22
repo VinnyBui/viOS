@@ -336,7 +336,6 @@ class SupabaseFinanceRepository implements FinanceRepository {
   static String? _keyFor(Transaction t) =>
       t.wallet == null ? null : '${t.wallet!.name}:${t.id}';
 
-  /// What the owner can change about an entry, as the table stores it.
   static Map<String, Object?> _row(Transaction t) {
     final place = t.location?.trim() ?? '';
     return {
@@ -412,8 +411,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     );
   }
 
-  /// The categories in the plan for the month starting [first], each with
-  /// its budget row, in group then sheet order.
+  /// (category, budget row) pairs, in group then sheet order.
   ///
   /// A month's budget is the row with the latest effective_month on or
   /// before it. A category whose first row is later than the month, or

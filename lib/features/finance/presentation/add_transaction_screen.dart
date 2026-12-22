@@ -39,7 +39,6 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
       _AddTransactionScreenState();
 }
 
-/// What a new entry starts with when it comes from somewhere else.
 class EntryPrefill {
   const EntryPrefill({
     required this.amountCents,
@@ -66,7 +65,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   String? _categoryId;
   late DateTime _date;
 
-  /// The picked category's name, to say so if another month doesn't have it.
   String? _categoryName;
 
   /// The categories last shown, kept while another month's load.
@@ -85,8 +83,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   /// shakes it.
   var _rejections = 0;
 
-  /// What the last save did, shown above the buttons. A snackbar would sit
-  /// over them, right where the next tap goes.
+  /// Not a snackbar: it would sit over the buttons, right where the next tap
+  /// goes.
   ({String text, bool error})? _status;
   Timer? _statusTimer;
 
@@ -420,7 +418,6 @@ class _ContextChips extends StatelessWidget {
 
   final String day;
 
-  /// How many of location, note and "every month" are set.
   final int filled;
   final VoidCallback onDay, onDetails;
 
@@ -468,7 +465,6 @@ class _Chip extends StatelessWidget {
   final String label, semantics;
   final VoidCallback onTap;
 
-  /// A small badge after the label when above zero.
   final int count;
 
   @override
@@ -565,7 +561,6 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// Everything under the chips once the categories are loaded.
 class _EntryBody extends StatelessWidget {
   const _EntryBody({
     required this.month,
@@ -599,7 +594,6 @@ class _EntryBody extends StatelessWidget {
   final ValueChanged<String> onKey;
   final ({String text, bool error})? status;
 
-  /// Null until there's an amount.
   final ValueChanged<bool>? onSave;
 
   @override
@@ -835,9 +829,7 @@ class _CategoryCardSkeleton extends StatelessWidget {
   }
 }
 
-/// What this entry does to the category: "$263.20 left after this", or
-/// "$12.00 over after this" (seal red). Income counts up instead. An entry
-/// dated in another month doesn't change this month's numbers.
+/// An entry dated in another month doesn't change this month's numbers.
 @visibleForTesting
 (String, bool) cardSubtitle(
   FinanceMonth month,
@@ -858,14 +850,12 @@ class _CategoryCardSkeleton extends StatelessWidget {
       : ('${formatMoney(left)} left$after', false);
 }
 
-/// The amount being typed, big and centred, with a small raised dollar.
 /// The newest digit rises into place; a key that can't be taken shakes it.
 class _AmountLine extends StatefulWidget {
   const _AmountLine({required this.amount, required this.rejections});
 
   final AmountEntry amount;
 
-  /// Goes up by one each time a key is refused.
   final int rejections;
 
   @override
@@ -914,7 +904,6 @@ class _AmountLineState extends State<_AmountLine>
       excludeSemantics: true,
       child: AnimatedBuilder(
         animation: _shake,
-        // A damped side-to-side: three swings, each smaller than the last.
         builder: (context, child) => Transform.translate(
           offset: Offset(
             math.sin(_shake.value * math.pi * 6) * 10 * (1 - _shake.value),
@@ -955,8 +944,7 @@ class _AmountLineState extends State<_AmountLine>
   }
 }
 
-/// The digit just typed: fades in while rising a few pixels. Small,
-/// because it plays on every key; unhurried, to match Family's feel.
+/// Small, because it plays on every key; unhurried, to match Family's feel.
 class _RisingChar extends StatefulWidget {
   const _RisingChar({super.key, required this.animate, required this.child});
 
@@ -1124,7 +1112,6 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
-/// Every category in the keypad's place, in sections by group.
 class CategoryGrid extends StatelessWidget {
   const CategoryGrid({
     super.key,
@@ -1453,7 +1440,6 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-/// One line of free text, for the note or the location.
 class TextSheet extends StatefulWidget {
   const TextSheet({
     super.key,
@@ -1699,7 +1685,6 @@ class _DayDialogState extends State<DayDialog> {
     if (_typing) _field.text = formatTypedDate(_day);
   });
 
-  /// The header follows the field once it holds a whole, valid date.
   void _typed(String text) {
     final d = parseTypedDate(text);
     setState(() {
@@ -1942,7 +1927,6 @@ const _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// "Today, Sat 24", "Yesterday, Fri 23", "Thu 22 Oct", "Wed 31 Dec 2025".
 String dayLabel(DateTime date, DateTime today) {
   final day = DateTime(date.year, date.month, date.day);
   final short = '${_weekdays[day.weekday - 1]} ${day.day}';

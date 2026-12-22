@@ -26,14 +26,11 @@ class OnboardingDraft {
     this.reached = FirstRun.pending,
   });
 
-  /// A typical month's take-home pay; 0 when skipped.
   final int incomeCents;
   final StarterSplit split;
 
-  /// The shares being edited on the starter budget screen.
   final Map<BudgetGroup, int> percents;
 
-  /// The amounts saved as the starter budget; null when none were.
   final Map<BudgetGroup, int>? saved;
 
   /// How far this session got. The router trusts the later of this and the
@@ -66,7 +63,6 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
 
   void setIncome(int cents) => state = state.copyWith(incomeCents: cents);
 
-  /// Picks [split] and starts its shares afresh.
   void pick(StarterSplit split) =>
       state = state.copyWith(split: split, percents: split.percents);
 

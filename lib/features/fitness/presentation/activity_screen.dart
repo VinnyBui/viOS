@@ -10,7 +10,6 @@ import '../domain/fitness.dart';
 import '../domain/fitness_repository.dart';
 import 'fitness_widgets.dart';
 
-/// One past workout, every set, and Repeat. ⋮ renames or deletes it.
 class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key, required this.workoutId});
 

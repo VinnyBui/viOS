@@ -1,4 +1,3 @@
-/// A place from a past entry, and whether a wallet notification added it.
 typedef KnownMerchant = ({String location, bool fromWallet});
 
 // The separator is required, so "SP Coffee" and "Square One" are left alone.

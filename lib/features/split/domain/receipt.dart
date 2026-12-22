@@ -23,7 +23,6 @@ class Receipt {
   /// be seen and changed.
   final int billDiscountCents;
 
-  /// A tip printed on the receipt, if there is one.
   final int? tipCents;
 
   /// The total printed on the receipt, tip included when it's printed.

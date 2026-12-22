@@ -13,8 +13,6 @@ import '../domain/fitness.dart';
 import 'body_figure.dart';
 import 'fitness_widgets.dart';
 
-/// Starts a workout: type a new name, or pick a past one to repeat. Typing
-/// filters the past ones.
 class RecordScreen extends ConsumerStatefulWidget {
   const RecordScreen({super.key});
 
@@ -208,7 +206,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen>
       '${dayDate(w.startedAt)} · ${plural(w.exercises.length, 'exercise')}';
 }
 
-/// [cards] two across with 12px between, a row as tall as its tallest card.
+/// A row is as tall as its tallest card.
 /// Each is given the width inside its padding, so it can decide how to wrap.
 class _RepeatGrid extends StatelessWidget {
   const _RepeatGrid({required this.cards});
@@ -248,8 +246,6 @@ class _RepeatGrid extends StatelessWidget {
   );
 }
 
-/// A past workout to repeat: its colour tile and a body showing the muscles it
-/// trained, then its name, when it was last done and how many exercises it had.
 class _RepeatCard extends StatelessWidget {
   const _RepeatCard({
     required this.inner,
@@ -326,8 +322,6 @@ class _RepeatCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // The figure sits at the right of the tile, or under it,
-                  // still at the right, when the card is too narrow for both.
                   if (_tile + _gap + size.width <= inner)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,7 +352,6 @@ class _RepeatCard extends StatelessWidget {
     );
   }
 
-  /// "Today" to "13 days ago", then the date.
   static String _when(DateTime then, DateTime now) =>
       dateOnly(now).difference(dateOnly(then)).inDays < 14
       ? ago(then, now)
@@ -386,7 +379,6 @@ class _TurningBody extends StatelessWidget {
       Motion.monthTurn.inMicroseconds / Motion.bodyTurn.inMicroseconds;
   static final _hold = (1 - 2 * _fade) / 2;
 
-  /// How much of the back shows at [t], a fraction of the turn.
   static double backAt(double t) {
     t = (t % 1 + 1) % 1;
     if (t < _hold) return 0;

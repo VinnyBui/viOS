@@ -43,18 +43,16 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   /// can't drop it.
   late var _repeatingId = widget.transaction.repeatingId;
 
-  /// What the switch was set to here; null until it's touched.
+  /// Null until the switch is touched.
   bool? _everyMonth;
 
   /// The repeats last loaded, kept while another month's load.
   List<RepeatingEntry>? _repeats;
 
-  /// True while the switch is on its way to the server.
   bool _toggling = false;
 
   bool _leaving = false;
 
-  /// The writes still in flight.
   Future<void>? _writes;
 
   late final _amount = TextEditingController(
@@ -738,7 +736,6 @@ class _CategoryPill extends StatelessWidget {
   }
 }
 
-/// The date, location, note and "every month" as hairline-ruled rows on one card.
 class _DetailsCard extends StatelessWidget {
   const _DetailsCard({required this.rows});
 

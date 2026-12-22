@@ -228,12 +228,10 @@ Future<void> finishBudgetStep(
   router.go(Routes.welcomeTour);
 }
 
-/// Only the Income category, or nothing when [incomeCents] is 0.
 List<PlanEdit> incomeOnlyEdits(int incomeCents) => [
   for (final e in starterEdits(incomeCents, const {}))
     if (e.category.group == BudgetGroup.income) e,
 ];
 
-/// What a failed budget save says.
 String budgetSaveError(Object e) =>
     e is FinanceFailure ? e.message : "Couldn't save the budget. Try again.";

@@ -90,7 +90,6 @@ void openModuleSidebar(BuildContext context, AppModule module) {
 double _panelWidth(BuildContext context) =>
     math.min(MediaQuery.sizeOf(context).width * 0.88, 420.0);
 
-/// A dialog route that closes quicker than it opens.
 class _SidebarRoute extends RawDialogRoute<void> {
   _SidebarRoute({
     required super.pageBuilder,
@@ -155,7 +154,6 @@ class _ModuleSidebarSwipeState extends State<ModuleSidebarSwipe> {
   }
 }
 
-/// A horizontal drag that only starts between [minX] and [maxX].
 class _InsideDragRecognizer extends HorizontalDragGestureRecognizer {
   double minX = 0;
   double maxX = double.infinity;
@@ -189,7 +187,6 @@ class ModuleSidebarPreview extends StatelessWidget {
 class _ModuleSidebar extends ConsumerWidget {
   const _ModuleSidebar({required this.module, this.modulesKey, this.gearKey});
 
-  /// The module you're in.
   final AppModule module;
 
   final Key? modulesKey, gearKey;
@@ -442,7 +439,6 @@ class _SoonRow extends StatelessWidget {
   }
 }
 
-/// The round gear at the bottom-left.
 class _SettingsButton extends StatelessWidget {
   const _SettingsButton({super.key, required this.onTap});
 

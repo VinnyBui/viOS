@@ -458,7 +458,6 @@ class _Error extends StatelessWidget {
   }
 }
 
-/// Three rows' worth of blocks.
 class _Loading extends StatelessWidget {
   const _Loading({required this.onRetry});
 

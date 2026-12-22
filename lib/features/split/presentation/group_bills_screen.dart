@@ -12,7 +12,6 @@ import 'group_add_sheet.dart';
 import 'group_bill.dart';
 import 'split_widgets.dart';
 
-/// Every bill in a group, newest first, each with what it did to the owner.
 class GroupBillsScreen extends StatelessWidget {
   const GroupBillsScreen({super.key, required this.groupId});
 
@@ -140,7 +139,6 @@ class _Bills extends ConsumerWidget {
   }
 }
 
-/// What a bill did to the owner: lent when they fronted it, owed otherwise.
 ({int cents, String word}) _myPart(SplitGroup group, GroupBill bill) {
   final me = group.me.id;
   final mine = bill.shares[me] ?? 0;
@@ -225,8 +223,8 @@ class _BillRow extends StatelessWidget {
   }
 }
 
-/// One bill: everyone's part. An open group can change or delete it; a
-/// settled one is read-only until it's reopened.
+/// An open group can change or delete it; a settled one is read-only until
+/// it's reopened.
 class _BillSheet extends StatelessWidget {
   const _BillSheet({required this.group, required this.bill});
 

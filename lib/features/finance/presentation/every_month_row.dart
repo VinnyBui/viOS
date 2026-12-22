@@ -6,7 +6,6 @@ import '../../../core/theme/motion.dart';
 /// "Every month" with its switch. The whole row toggles, and screen readers
 /// hear it as one switch.
 class EveryMonthRow extends StatelessWidget {
-  /// A row of the entry's details card.
   const EveryMonthRow({
     super.key,
     required this.on,
@@ -14,7 +13,6 @@ class EveryMonthRow extends StatelessWidget {
     this.detail,
   }) : inSheet = false;
 
-  /// Under the fields of New entry's Details sheet.
   const EveryMonthRow.sheet({
     super.key,
     required this.on,
@@ -24,10 +22,8 @@ class EveryMonthRow extends StatelessWidget {
 
   final bool on, inSheet;
 
-  /// Null while it can't be changed yet.
   final ValueChanged<bool>? onChanged;
 
-  /// When it falls due, shown while on.
   final String? detail;
 
   @override

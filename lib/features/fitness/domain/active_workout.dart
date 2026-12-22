@@ -10,7 +10,6 @@ class WorkoutItem {
     required this.reps,
   });
 
-  /// Starts from the last set the owner did of [exercise], if any.
   factory WorkoutItem.start(Exercise exercise, FitnessLog log) {
     final last = log.historyOf(exercise.id, limit: 1);
     final set = last.isEmpty ? null : last.first.sets.last;
@@ -59,8 +58,7 @@ class WorkoutItem {
   );
 }
 
-/// The workout being logged. Every change makes a new one, so the phone can
-/// save it after each set.
+/// Every change makes a new one, so the phone can save it after each set.
 class ActiveWorkout {
   const ActiveWorkout({
     required this.id,
@@ -70,7 +68,6 @@ class ActiveWorkout {
     required this.index,
   });
 
-  /// An empty workout called [name].
   factory ActiveWorkout.fresh(String name, DateTime now) => ActiveWorkout(
     id: newId(),
     name: name.trim(),
@@ -79,7 +76,6 @@ class ActiveWorkout {
     index: 0,
   );
 
-  /// [past]'s name and exercises, in order, with no sets yet.
   factory ActiveWorkout.repeat(Workout past, FitnessLog log, DateTime now) =>
       ActiveWorkout(
         id: newId(),
@@ -101,7 +97,6 @@ class ActiveWorkout {
   final DateTime startedAt;
   final List<WorkoutItem> items;
 
-  /// The exercise on screen.
   final int index;
 
   WorkoutItem? get current => items.isEmpty ? null : items[index];
@@ -141,7 +136,6 @@ class ActiveWorkout {
     (x) => x.copyWith(reps: (x.reps + by).clamp(0, maxReps).toInt()),
   );
 
-  /// Adds a set with the numbers ready on the current exercise.
   ActiveWorkout logSet() => _current(
     (x) => x.copyWith(
       sets: [
@@ -151,7 +145,6 @@ class ActiveWorkout {
     ),
   );
 
-  /// Writes the ready numbers over set [i] of the current exercise.
   ActiveWorkout replaceSet(int i) => _current(
     (x) => x.copyWith(
       sets: [
@@ -163,7 +156,6 @@ class ActiveWorkout {
     ),
   );
 
-  /// Loads set [i]'s numbers so they can be changed.
   ActiveWorkout pickSet(int i) => _current((x) {
     final s = x.sets[i];
     return x.copyWith(weight: s.weight, reps: s.reps);
@@ -185,7 +177,6 @@ class ActiveWorkout {
     ],
   );
 
-  /// Adds [exercise] at the end and moves to it.
   ActiveWorkout add(Exercise exercise, FitnessLog log) {
     final next = [...items, WorkoutItem.start(exercise, log)];
     return _with(items: next, index: next.length - 1);
@@ -241,8 +232,6 @@ class ActiveWorkout {
     return _with(items: out, index: at);
   }
 
-  /// Every item for [exercise]'s id now carries [exercise] (its name, link
-  /// or muscles changed).
   ActiveWorkout refresh(Exercise exercise) => _with(
     items: [
       for (final x in items)
@@ -250,7 +239,7 @@ class ActiveWorkout {
     ],
   );
 
-  /// The workout as a finished session: exercises with no sets are left out.
+  /// Exercises with no sets are left out.
   Workout finish(DateTime at) => Workout(
     id: id,
     name: name,
@@ -263,7 +252,6 @@ class ActiveWorkout {
     ],
   );
 
-  /// The exercises in this workout, for saving alongside the session.
   List<Exercise> get exercises => [for (final i in items) i.exercise];
 
   Map<String, Object?> toJson() => {

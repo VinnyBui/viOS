@@ -55,7 +55,6 @@ abstract final class Routes {
   static const welcomeBudget = '/welcome/budget';
   static const welcomeTour = '/welcome/tour';
 
-  /// Finance's tabs: Home, Budget, Analytics and Split.
   static const finance = '/finance';
   static const budget = '/budget';
   static const split = '/split';
@@ -72,14 +71,12 @@ abstract final class Routes {
   /// deleted.
   static const entry = '/finance/entry';
 
-  /// App settings, over either module.
   static const settings = '/settings';
 
-  /// Every repeating entry, from Settings.
   static const repeating = '/settings/repeating';
 
-  /// The steps of a split, over the tabs. They read and write the split in
-  /// progress, so none takes `extra`.
+  /// The steps of a split. They read and write the split in progress, so none
+  /// takes `extra`.
   static const splitPeople = '/split/people';
   static const splitItems = '/split/items';
   static const splitAssign = '/split/assign';
@@ -87,7 +84,6 @@ abstract final class Routes {
   static const splitEven = '/split/even';
   static const splitEvenResult = '/split/even/result';
 
-  /// Groups of bills, over the tabs.
   static const splitGroupNew = '/split/group-new';
   static String splitGroup(String id) => '/split/group/$id';
   static String splitGroupBills(String id) => '/split/group/$id/bills';
@@ -136,7 +132,6 @@ String? authRedirect({
   }
 }
 
-/// The first route of a module.
 String homeRoute(HomeModule m) => switch (m) {
   HomeModule.finance => Routes.finance,
   HomeModule.fitness => Routes.fitness,
@@ -210,14 +205,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   final fitness = AppTheme.fitness();
   final root = GlobalKey<NavigatorState>();
 
-  // A tab's own screen: no transition, the bar stays put.
   Page<void> tab(GoRouterState state, Widget child, {ThemeData? theme}) =>
       NoTransitionPage(
         key: state.pageKey,
         child: Theme(data: theme ?? night, child: child),
       );
 
-  // A step of a split, full screen over the tabs.
   GoRoute step(String path, Widget child) => GoRoute(
     path: path,
     parentNavigatorKey: root,

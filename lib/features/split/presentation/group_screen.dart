@@ -17,7 +17,6 @@ import 'group_bill.dart';
 import 'split_share.dart';
 import 'split_widgets.dart';
 
-/// A group: where the owner stands, who pays whom, the bills behind it.
 class GroupScreen extends StatelessWidget {
   const GroupScreen({super.key, required this.groupId});
 
@@ -309,7 +308,6 @@ class _GroupState extends ConsumerState<_Group> {
   }
 }
 
-/// "Ben pays you" with the amount, teal when it's coming to the owner.
 class _TransferRow extends StatelessWidget {
   const _TransferRow({
     required this.group,
@@ -623,11 +621,9 @@ String _shareLine(SplitGroup group, Transfer t) {
   return '$payer ${to.isMe ? 'me' : to.name}';
 }
 
-/// What changes hands to settle the group, not the bills behind it.
 int _transfersCents(List<Transfer> transfers) =>
     transfers.fold(0, (a, t) => a + t.cents);
 
-/// The same lines in words, for apps that only take text.
 String groupShareText(SplitGroup group) {
   final transfers = group.transfers;
   final lines = [

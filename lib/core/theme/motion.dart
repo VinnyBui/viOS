@@ -1,11 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// Shared curves and durations. Use these instead of ad-hoc values.
 abstract final class Motion {
-  /// Strong ease-out for things entering or responding to a press.
   static const easeOut = Cubic(0.23, 1, 0.32, 1);
 
-  /// Strong ease-in-out for things moving while already on screen.
   static const easeInOut = Cubic(0.77, 0, 0.175, 1);
 
   static const exit = Duration(milliseconds: 120);
@@ -19,7 +16,6 @@ abstract final class Motion {
   /// to see which one took.
   static const picked = Duration(milliseconds: 220);
 
-  /// A new month arriving: the page sliding in and the month pill lighting up.
   /// Slower than UI usually gets, by the owner's choice.
   static const monthTurn = Duration(milliseconds: 450);
   static const enter = Duration(milliseconds: 300);
@@ -28,20 +24,16 @@ abstract final class Motion {
   /// How far a tab bar's back edge trails its front.
   static const stretchLag = Duration(milliseconds: 100);
 
-  /// A section opening or closing in place, like the icon grid. Slower than
-  /// UI usually gets, by the owner's choice, and the same both ways.
+  /// Slower than UI usually gets, by the owner's choice, and the same both ways.
   static const disclosure = Duration(milliseconds: 350);
 
   /// How far behind the row above each row of a disclosure starts.
   static const disclosureStagger = Duration(milliseconds: 100);
 
-  /// One shimmer pass over a loading skeleton, rest included.
   static const shimmer = Duration(milliseconds: 1800);
 
-  /// One fade of a loading skeleton under reduced motion.
   static const pulse = Duration(milliseconds: 1200);
 
-  /// One pass of the line moving over a receipt being read.
   static const scanLine = Duration(milliseconds: 1600);
 
   /// One sweep of the lights drifting across cobalt, out and back. Slow
@@ -57,7 +49,6 @@ abstract final class Motion {
   /// The timeline Home's settle is written on; [settle] stretches it.
   static const settleTimeline = Duration(milliseconds: 1150);
 
-  /// Home's big total counting up, inside the settle.
   static const countUp = Duration(milliseconds: 800);
 
   /// Budget's donut turning in as it draws, once per app launch.

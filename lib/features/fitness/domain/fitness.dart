@@ -5,10 +5,8 @@ import 'catalog.dart';
 /// The longest workout name the database takes.
 const maxWorkoutName = 60;
 
-/// How many colours workouts take turns in.
 const workoutPaletteSize = 10;
 
-/// A workout name as compared: edge spaces and case ignored.
 String nameKey(String name) => name.trim().toLowerCase();
 
 const _keep = Object();
@@ -39,7 +37,6 @@ class Exercise {
   /// Pulldown"), so each variation has its own history.
   final String name;
 
-  /// The library entry it's linked to, if any.
   final String? catalogId;
 
   /// The user's own primary muscles, as library muscle ids. A custom
@@ -96,7 +93,7 @@ class Exercise {
   );
 }
 
-/// One set as logged: pounds and reps.
+/// Weight is in pounds.
 class SetEntry {
   const SetEntry({
     required this.id,
@@ -132,7 +129,6 @@ class SetEntry {
   );
 }
 
-/// The sets of one exercise in one workout.
 class ExerciseSets {
   const ExerciseSets({required this.exerciseId, required this.sets});
 
@@ -153,7 +149,6 @@ class ExerciseSets {
   );
 }
 
-/// A finished workout.
 class Workout {
   const Workout({
     required this.id,
@@ -165,12 +160,10 @@ class Workout {
 
   final String id;
 
-  /// What the owner called it ("Back and biceps").
   final String name;
   final DateTime startedAt;
   final DateTime finishedAt;
 
-  /// In the order they were done.
   final List<ExerciseSets> exercises;
 
   int get setCount => exercises.fold(0, (n, e) => n + e.sets.length);
@@ -242,7 +235,6 @@ class Workout {
   );
 }
 
-/// What one exercise looked like on one past day.
 class PastSession {
   const PastSession({required this.date, required this.sets});
 
@@ -276,7 +268,6 @@ class FitnessLog {
     return (at < 0 ? colours.length : at) % workoutPaletteSize;
   }
 
-  /// Name keys of the workouts, oldest name first.
   List<String> _namesByFirstUse() {
     final byOldest = [...sessions]
       ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
@@ -315,7 +306,6 @@ class FitnessLog {
     return null;
   }
 
-  /// The exercise already called [name], ignoring case and edge spaces.
   Exercise? named(String name) {
     final key = name.trim().toLowerCase();
     for (final e in exercises) {
@@ -338,8 +328,8 @@ class FitnessLog {
     ],
   );
 
-  /// [workoutId] under a new [name]. It keeps its colour when the name is
-  /// new; a name that already has a colour brings that colour with it.
+  /// It keeps its colour when the name is new; a name that already has a colour
+  /// brings that colour with it.
   FitnessLog renamed(String workoutId, String name) {
     final old = session(workoutId);
     final key = nameKey(name);
@@ -368,7 +358,6 @@ class FitnessLog {
     ],
   );
 
-  /// How many workouts [exerciseId] was logged in, and its sets in them.
   ({int workouts, int sets}) usage(String exerciseId) {
     var workouts = 0, sets = 0;
     for (final s in sessions) {
@@ -393,7 +382,6 @@ class FitnessLog {
     ];
   }
 
-  /// The workout last done under [name], ignoring case and edge spaces.
   Workout? lastNamed(String name) {
     final key = name.trim().toLowerCase();
     for (final s in sessions) {
@@ -402,7 +390,6 @@ class FitnessLog {
     return null;
   }
 
-  /// The exercise linked to library entry [catalogId], if the user has it.
   Exercise? linkedTo(String catalogId) {
     for (final e in exercises) {
       if (e.catalogId == catalogId) return e;
@@ -474,7 +461,6 @@ class FitnessLog {
     };
   }
 
-  /// The groups [e] trains: those of its primary muscles.
   Set<BodyGroup> groupsOf(Exercise e, ExerciseCatalog catalog) => {
     for (final m in primaryMuscles(e, catalog)) m.group,
   };
@@ -529,14 +515,12 @@ class FitnessLog {
     return last;
   }
 
-  /// The days [month] (any day in it) had a workout.
   Set<int> trainedDays(DateTime month) => {
     for (final s in sessions)
       if (s.startedAt.year == month.year && s.startedAt.month == month.month)
         s.startedAt.day,
   };
 
-  /// Total time trained in [month].
   Duration timeIn(DateTime month) => sessions
       .where(
         (s) =>
@@ -574,7 +558,6 @@ class FitnessLog {
     return [for (final d in byDay.keys.toList()..sort()) byDay[d]!];
   }
 
-  /// The latest [limit] days [exerciseId] was done, newest first.
   List<PastSession> historyOf(String exerciseId, {int limit = 3}) => [
     for (final s in sessions)
       for (final e in s.exercises)
@@ -582,7 +565,6 @@ class FitnessLog {
           PastSession(date: s.startedAt, sets: e.sets),
   ].take(limit).toList();
 
-  /// Exercises, the ones done most recently first.
   List<Exercise> byRecent() {
     final seen = <String>{};
     final out = <Exercise>[];
@@ -599,7 +581,6 @@ class FitnessLog {
     return [...out, ...rest];
   }
 
-  /// This log with [extra] sessions and exercises merged in, newest first.
   FitnessLog merge(List<Workout> extra, List<Exercise> extraExercises) {
     final ids = {for (final s in sessions) s.id};
     final exIds = {for (final e in exercises) e.id};
@@ -639,11 +620,9 @@ class FitnessLog {
   );
 }
 
-/// One day's workouts, newest first, for the Activities list.
 class WorkoutDay {
   const WorkoutDay(this.date, this.workouts);
 
-  /// Midnight of the day the workouts started.
   final DateTime date;
   final List<Workout> workouts;
 }
@@ -693,17 +672,14 @@ String formatWeight(double lb) {
   return frac == '0' ? '$grouped' : '$grouped.$frac';
 }
 
-/// Midnight on the Monday of [d]'s week.
 DateTime weekStart(DateTime d) =>
     DateTime(d.year, d.month, d.day - (d.weekday - 1));
 
-/// The heaviest set, the most reps breaking a tie.
 SetEntry bestSet(List<SetEntry> sets) => sets.reduce(
   (b, s) =>
       s.weight > b.weight || (s.weight == b.weight && s.reps > b.reps) ? s : b,
 );
 
-/// "72.5 lbs", or "Body weight" for 0.
 String weightLabel(double lb) =>
     lb == 0 ? 'Body weight' : '${formatWeight(lb)} lbs';
 

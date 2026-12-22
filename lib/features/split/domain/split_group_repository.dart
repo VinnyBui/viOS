@@ -1,11 +1,9 @@
 import 'split_group.dart';
 
-/// The owner's split groups and the bills in them.
-///
 /// Screens depend on this interface, not on Supabase. Every method throws
 /// [SplitGroupFailure] with a user-facing message on failure.
 abstract interface class SplitGroupRepository {
-  /// Every group, newest first, with its people and bills.
+  /// Newest first, with its people and bills.
   Future<List<SplitGroup>> loadGroups();
 
   /// Starts a group of the owner and [others], in that order. Returns its id.
@@ -23,7 +21,6 @@ abstract interface class SplitGroupRepository {
     required List<String> removed,
   });
 
-  /// Deletes the group and its bills for good.
   Future<void> deleteGroup(String id);
 
   /// Adds a bill, or with [id] replaces that one (or puts a deleted one
@@ -41,7 +38,6 @@ abstract interface class SplitGroupRepository {
 
   Future<void> deleteBill(String id);
 
-  /// Settles the group, which makes it read-only, or reopens it.
   Future<void> setSettled(String groupId, {required bool settled});
 }
 

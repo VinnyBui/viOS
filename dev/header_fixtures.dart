@@ -1,4 +1,3 @@
-// Worst-case months for the Home header, over tiles and breakdown sheet.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vi_os/core/theme/app_theme.dart';

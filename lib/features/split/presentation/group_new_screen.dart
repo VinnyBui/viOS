@@ -13,7 +13,6 @@ import '../domain/split_math.dart';
 import 'group_bill.dart';
 import 'split_widgets.dart';
 
-/// Starts a group: its name and who's in it besides the owner.
 class GroupNewScreen extends StatelessWidget {
   const GroupNewScreen({super.key});
 
@@ -21,7 +20,6 @@ class GroupNewScreen extends StatelessWidget {
   Widget build(BuildContext context) => const _GroupForm();
 }
 
-/// Changes a group's name and who's in it.
 class GroupEditScreen extends StatelessWidget {
   const GroupEditScreen({super.key, required this.groupId});
 

@@ -127,7 +127,6 @@ int axisStep(int maxCents) {
   }
 }
 
-/// "$2,000", "$200k" or "$1.5M".
 @visibleForTesting
 String axisLabel(int cents) {
   String short(double v) =>
@@ -226,7 +225,6 @@ class _ChartPainter extends CustomPainter {
     );
   }
 
-  /// Draws [s] centred on [at]'s height, shrunk to [maxWidth] if wider.
   void _text(
     Canvas canvas,
     String s,

@@ -158,7 +158,6 @@ class _SkeletonState extends State<Skeleton>
   }
 }
 
-/// One placeholder block.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({
     super.key,

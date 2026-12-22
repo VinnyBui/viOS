@@ -195,7 +195,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text(still), findsOneWidget);
 
-      // This time the load gets through.
       repository.hold = null;
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();

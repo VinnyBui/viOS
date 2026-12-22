@@ -18,7 +18,6 @@ import '../domain/split_math.dart';
 import 'split_controller.dart';
 import 'split_widgets.dart';
 
-/// The bill's items, tax and tip: checked after a scan, or typed in.
 class SplitItemsScreen extends ConsumerWidget {
   const SplitItemsScreen({super.key});
 
@@ -493,8 +492,7 @@ class _ReadingRows extends StatelessWidget {
   }
 }
 
-/// The first item and its price, typed straight onto the screen. The
-/// place goes in on the next screen.
+/// The place goes in on the next screen.
 class _FirstItem extends StatefulWidget {
   const _FirstItem({
     required this.error,
@@ -651,7 +649,6 @@ class _ItemFields extends StatelessWidget {
   }
 }
 
-/// Reads an item's two fields: the name and cents, or what's wrong.
 (String?, int?, String?, String?) _readItem(
   TextEditingController name,
   TextEditingController price,
@@ -683,7 +680,6 @@ final class _Removed extends _ItemResult {
   const _Removed();
 }
 
-/// Adds an item, or changes or removes one.
 class _ItemSheet extends StatefulWidget {
   const _ItemSheet({this.item});
 
@@ -954,7 +950,6 @@ class _DiscountSheetState extends State<_DiscountSheet> {
   }
 }
 
-/// Dollars or percent, as two halves of one pill sunk into the sheet.
 class _AmountOrPercent extends StatelessWidget {
   const _AmountOrPercent({required this.percent, required this.onChanged});
 
@@ -1165,7 +1160,6 @@ class _ReadingHeaderState extends State<_ReadingHeader>
   }
 }
 
-/// A receipt drawn small: ink paper, lines of print, and the reading line.
 class _Paper extends StatelessWidget {
   const _Paper({required this.line});
 

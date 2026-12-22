@@ -5,8 +5,6 @@ import 'module_sidebar.dart';
 
 export 'module_sidebar.dart' show AppModule;
 
-/// The menu button and module name at the top of a module's screens. The
-/// button opens the sidebar.
 class ModuleTitle extends StatelessWidget {
   const ModuleTitle({super.key, this.module = AppModule.finance});
 
@@ -58,7 +56,6 @@ class ModuleTitle extends StatelessWidget {
   }
 }
 
-/// One of the menu button's two lines.
 class _Bar extends StatelessWidget {
   const _Bar();
 

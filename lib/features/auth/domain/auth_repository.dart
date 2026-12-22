@@ -1,34 +1,24 @@
-/// Sign-in state for the single app user.
-///
 /// Screens and the router depend on this interface, not on Supabase.
 abstract interface class AuthRepository {
   bool get isSignedIn;
 
-  /// The signed-in user's email, or null when signed out.
   String? get currentEmail;
 
-  /// The nickname the user chose, or null when they haven't set one.
   String? get displayName;
 
-  /// Saves the nickname on the account. Blank clears it.
-  /// Throws [AuthFailure] with a user-facing message on failure.
+  /// Blank clears it. Throws [AuthFailure] with a user-facing message on
+  /// failure.
   Future<void> setDisplayName(String name);
 
-  /// The module the app opens on. Defaults to Finance when unset.
   HomeModule get homeModule;
 
-  /// Saves which module the app opens on, on the account.
-  /// Throws [AuthFailure] with a user-facing message on failure.
   Future<void> setHomeModule(HomeModule module);
 
-  /// How far the first-run flow got. [FirstRun.pending] when unset.
+  /// [FirstRun.pending] when unset.
   FirstRun get firstRun;
 
-  /// Saves how far the first-run flow got, on the account.
-  /// Throws [AuthFailure] with a user-facing message on failure.
   Future<void> setFirstRun(FirstRun step);
 
-  /// Emits whenever the signed-in state may have changed.
   Stream<bool> get signedInChanges;
 
   /// Throws [AuthFailure] with a user-facing message on failure.
@@ -37,7 +27,7 @@ abstract interface class AuthRepository {
   Future<void> signOut();
 }
 
-/// Which module the app opens on. Stored per account as its [name].
+/// Stored per account as its [name].
 enum HomeModule {
   finance,
   fitness;
@@ -46,8 +36,7 @@ enum HomeModule {
       values.firstWhere((m) => m.name == name, orElse: () => finance);
 }
 
-/// How far a new account got through the first-run flow. Stored per account
-/// as its [name]; absent means [pending].
+/// Stored per account as its [name]; absent means [pending].
 enum FirstRun {
   pending,
   budgetDone,

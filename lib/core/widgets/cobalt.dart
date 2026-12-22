@@ -159,7 +159,6 @@ class _DriftingLightState extends State<_DriftingLight>
   }
 }
 
-/// How far the lights travel at the end of a sweep, and how much they grow.
 const _travel = Offset(46, 18);
 const _grow = 0.18;
 
@@ -262,7 +261,6 @@ class _FieldPainter extends CustomPainter {
 class _GrainPainter extends CustomPainter {
   const _GrainPainter();
 
-  /// Specks per square pixel, and how strong each one is.
   static const _density = 0.06;
   static const _strength = 0.07;
 

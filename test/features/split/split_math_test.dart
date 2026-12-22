@@ -228,7 +228,6 @@ void main() {
         ).tipCents,
         1789,
       );
-      // No tip until one is picked.
       expect(const SplitDraft(items: items).tipCents, 0);
     });
 

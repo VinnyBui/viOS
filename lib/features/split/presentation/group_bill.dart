@@ -84,7 +84,6 @@ Future<bool> confirmDeleteGroup(BuildContext context, SplitGroup group) async {
   return sure ?? false;
 }
 
-/// Finds one group, showing the skeleton or a retry until it's there.
 class GroupLoader extends ConsumerWidget {
   const GroupLoader({super.key, required this.groupId, required this.builder});
 
@@ -134,7 +133,6 @@ class GroupLoader extends ConsumerWidget {
               const SizedBox(height: 8),
               SkeletonText(style: text.bodyLarge, width: 216),
               const SizedBox(height: 24),
-              // Who pays whom, then the bills row.
               Container(
                 decoration: BoxDecoration(
                   color: NightColors.card,

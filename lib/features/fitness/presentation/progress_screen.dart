@@ -27,7 +27,6 @@ const _monthNames = [
   'December',
 ];
 
-/// Fitness's second tab: a month of training days, then the last 12 weeks.
 class ProgressScreen extends ConsumerStatefulWidget {
   const ProgressScreen({super.key});
 
@@ -164,7 +163,6 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 }
 
-/// "Exercises  30 · 18 to match": opens the list of every exercise.
 class _ExercisesRow extends StatelessWidget {
   const _ExercisesRow({
     required this.log,
@@ -230,7 +228,6 @@ class _Calendar extends StatelessWidget {
   /// The workout that stands for each trained day, for the spoken label.
   final Map<int, String> names;
 
-  /// The ring colour of each trained day of the month.
   final Map<int, Color> rings;
   final DateTime today;
 
@@ -339,7 +336,6 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// One trained day in a week: its workout's colour slot and name.
 typedef _Block = ({int slot, String name});
 
 /// The last [weeks] weeks, oldest first, each as one block per trained day
@@ -361,7 +357,6 @@ List<List<_Block>> _weekBlocks(FitnessLog log, DateTime now, {int weeks = 12}) {
 int _bySlot(_Block a, _Block b) =>
     a.slot != b.slot ? a.slot - b.slot : a.name.compareTo(b.name);
 
-/// The workouts in [weeks], once each, in slot order.
 List<_Block> _key(List<List<_Block>> weeks) {
   final seen = <String>{};
   return [
@@ -371,8 +366,6 @@ List<_Block> _key(List<List<_Block>> weeks) {
   ]..sort(_bySlot);
 }
 
-/// Days trained per week as stacked colour blocks, this week on the right.
-/// Tapping a bar names its week.
 class _Weeks extends StatefulWidget {
   const _Weeks({required this.weeks, required this.now});
 
@@ -507,7 +500,6 @@ class _WeeksState extends State<_Weeks> {
               for (var k = 0; k < counts.length; k++)
                 Expanded(
                   child: Text(
-                    // The month's short name under its first week.
                     k == 0 || start(k).month != start(k - 1).month
                         ? shortDate(start(k)).split(' ').first
                         : '',
@@ -534,7 +526,6 @@ class _WeeksState extends State<_Weeks> {
     );
   }
 
-  /// The week's workouts, once each, in slot order.
   static String _names(List<_Block> blocks) {
     final seen = <String>{};
     return [
@@ -544,8 +535,6 @@ class _WeeksState extends State<_Weeks> {
   }
 }
 
-/// One week: a block per trained day, bottom to top in slot order, with 2px
-/// gaps and the top one rounded. Weeks that aren't picked are dimmed.
 class _Bar extends StatelessWidget {
   const _Bar({
     required this.blocks,

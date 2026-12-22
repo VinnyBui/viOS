@@ -238,8 +238,6 @@ List<SplitGroup> _groups() => [
   ),
 ];
 
-/// Last month, for the past-month screens: the same plan and entries, dated
-/// September.
 final _september = FinanceMonth(
   month: DateTime(2026, 9),
   categories: demoMonth.categories,
@@ -322,7 +320,6 @@ Future<void> _app(
   /// A brand-new account: nothing saved, and the first-run flow still ahead.
   bool fresh = false,
 
-  /// In place of the usual fixtures.
   FinanceRepository? finance,
   FakeAskRepository? ask,
 }) => _pump(tester, [

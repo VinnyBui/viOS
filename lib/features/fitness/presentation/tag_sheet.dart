@@ -133,7 +133,6 @@ class _TagScreenState extends State<_TagScreen> {
 
   bool get _nameOk => widget.nameField?.text.trim().isNotEmpty ?? true;
 
-  /// The open group; none on the group tiles.
   late BodyGroup? _group = widget.open;
 
   /// Chest or shoulders picked (on an older exercise) without saying where.
@@ -376,7 +375,6 @@ class _TagScreenState extends State<_TagScreen> {
   }
 }
 
-/// Asks for a new name for [name], in a sheet. Null when it's dismissed.
 Future<String?> askExerciseName(BuildContext context, String name) =>
     showNightSheet<String>(context, (context) => _NameForm(name: name));
 

@@ -93,7 +93,6 @@ class SupabaseFitnessRepository implements FitnessRepository {
     );
   });
 
-  /// A workout's set rows as exercises in order, each with its sets in order.
   static List<ExerciseSets> _group(List<Map<String, dynamic>> rows) {
     int n(Object? v) => (v as num).toInt();
     final sorted = [...rows]

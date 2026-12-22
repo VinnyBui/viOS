@@ -12,7 +12,6 @@ final appVersionProvider = FutureProvider<String>((ref) async {
   return '${info.version} (build ${info.buildNumber})';
 });
 
-/// Opens a link outside the app. False when nothing could open it.
 final openUrlProvider = Provider<Future<bool> Function(Uri)>(
   (ref) => (uri) async {
     try {

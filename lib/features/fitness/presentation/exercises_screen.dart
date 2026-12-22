@@ -15,8 +15,6 @@ import 'library_widgets.dart';
 import 'match_screen.dart';
 import 'tag_sheet.dart';
 
-/// Every library exercise and the user's custom ones, by body group,
-/// searchable, with a way to change the muscles and part of each.
 class ExercisesScreen extends ConsumerStatefulWidget {
   const ExercisesScreen({super.key});
 
@@ -51,7 +49,6 @@ class ExercisesScreen extends ConsumerStatefulWidget {
     ];
   }
 
-  /// The second line of a row.
   static String detail(FitnessLog log, ExerciseCatalog? catalog, Exercise e) {
     final muscles = muscleLabels(musclesOf(log, catalog, e));
     if (e.catalogId != null) {
@@ -75,16 +72,13 @@ class ExercisesScreen extends ConsumerStatefulWidget {
 class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
   final _query = TextEditingController();
 
-  /// The search inside the open muscle or part.
   final _subQuery = TextEditingController();
 
-  /// Which exercises show; carries into a group.
+  /// Carries into a group.
   _Filter _filter = _Filter.all;
 
-  /// The open group; none on the tiles.
   BodyGroup? _group;
 
-  /// The open muscle or part inside [_group]; none on its tiles.
   _Sub? _sub;
 
   @override
@@ -195,7 +189,6 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     }
   }
 
-  /// "Library: Chest · Mid".
   String _libraryNote(CatalogExercise c) {
     final part = c.part;
     final muscles = [
@@ -431,7 +424,6 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     }),
   );
 
-  /// A heading: back, the title with its count, and the body figure.
   List<Widget> _heading({
     required String title,
     required int count,
@@ -479,8 +471,6 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     ];
   }
 
-  /// When a list has nothing to show: why, and the way back to them all when
-  /// the filter hid them.
   List<Widget> _empty(String name, {required int all}) {
     final theme = Theme.of(context);
     return [
@@ -508,9 +498,7 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     ];
   }
 
-  /// One group: its muscles (or chest and shoulder parts) as tiles, then the
-  /// exercises in none of them. Core has no tiles and lists its exercises.
-  /// [all] is them before the filter.
+  /// [all] is the group's exercises before the filter.
   Widget _groupList(
     BodyGroup group, {
     required List<Exercise> all,
@@ -545,7 +533,6 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     );
   }
 
-  /// Opens [s] (or goes back to the tiles) with its search empty.
   void _openSub(_Sub? s) => setState(() {
     _sub = s;
     _subQuery.clear();
@@ -564,7 +551,6 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     onTap: () => _openSub(s),
   );
 
-  /// One muscle's or part's exercises, A to Z, with a search of just these.
   Widget _subList(
     BodyGroup group,
     _Sub sub, {
@@ -623,7 +609,6 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
   );
 }
 
-/// Which exercises the screen lists.
 enum _Filter {
   all('All'),
   library('Library'),
@@ -640,7 +625,6 @@ enum _Filter {
   };
 }
 
-/// The filter as one track with a lifted segment that slides to the pick.
 class _FilterControl extends StatelessWidget {
   const _FilterControl({required this.value, required this.onChanged});
 
@@ -726,8 +710,6 @@ class _FilterControl extends StatelessWidget {
 
 enum _Edit { muscles, match, custom, rename }
 
-/// One exercise: how much it's been done, and the ways to change what the
-/// library says about it.
 class _ExerciseSheet extends StatelessWidget {
   const _ExerciseSheet({
     required this.log,
@@ -802,7 +784,6 @@ class _ExerciseSheet extends StatelessWidget {
   }
 }
 
-/// A label on the left, its value and a chevron on the right.
 class _SheetRow extends StatelessWidget {
   const _SheetRow({
     required this.label,
@@ -851,7 +832,6 @@ class _SheetRow extends StatelessWidget {
   }
 }
 
-/// A tile inside a group: one muscle, or one part of the chest or shoulders.
 class _Sub {
   _Sub.muscle(Muscle this.muscle)
     : label = muscle.label,

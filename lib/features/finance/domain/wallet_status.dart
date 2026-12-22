@@ -13,7 +13,6 @@ class WalletStatus {
 
   final DateTime? lastAddedAt;
 
-  /// The day [todayCount] was counted for.
   final DateTime? todayDate;
   final int todayCount;
   final int waiting;
@@ -23,7 +22,6 @@ class WalletStatus {
   /// off in Android can be told apart from never having turned it on.
   final bool accessWasOn;
 
-  /// Entries added on [now]'s day.
   int addedOn(DateTime now) {
     final d = todayDate;
     return d != null &&
@@ -43,7 +41,6 @@ class WalletStatus {
     accessWasOn: accessWasOn ?? this.accessWasOn,
   );
 
-  /// The status after a run that finished at [now].
   WalletStatus after(WalletImportResult result, DateTime now) {
     final added = result.added;
     return WalletStatus(
@@ -62,11 +59,9 @@ abstract interface class WalletStatusStore {
   Future<void> save(WalletStatus status);
 }
 
-/// Android's notification access for viOS.
 abstract interface class WalletAccess {
   Future<bool> hasAccess();
   Future<void> openAccessSettings();
 }
 
-/// How the Wallet payments screen sees this phone.
 enum WalletAccessState { on, off, unavailable }

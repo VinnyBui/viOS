@@ -19,17 +19,13 @@ Color bodyColor(BodyGroup g) =>
       BodyGroup.core => 5,
     }];
 
-/// A body group's helper-muscle colour: [bodyColor] mixed toward the card.
 Color bodyTint(BodyGroup g) =>
     FitnessColors.workoutTint[FitnessColors.workout.indexOf(bodyColor(g))];
 
-/// A group's muscles in the order their tiles come.
 List<Muscle> tileMuscles(BodyGroup g) => g == BodyGroup.arms
     ? const [Muscle.biceps, Muscle.forearms, Muscle.triceps]
     : g.muscles;
 
-/// What one drawing of the body shows: which side, how much of it, and the
-/// regions lit.
 class BodyArt {
   const BodyArt._(
     this.back,
@@ -199,7 +195,6 @@ class BodyArt {
     return backs > main.length - backs ? views.last : views.first;
   }
 
-  /// Muscles seen from behind; the rest are seen from the front.
   static bool _isBack(Muscle m) => const {
     Muscle.lats,
     Muscle.middleBack,
@@ -211,7 +206,6 @@ class BodyArt {
     Muscle.calves,
   }.contains(m);
 
-  /// The drawn regions of [m] on the [back] or front of the body.
   static Set<String> _regions(Muscle m, bool back) {
     if (back) {
       return switch (m) {
@@ -251,18 +245,15 @@ class BodyArt {
   final Set<String> lit;
   final Color color;
 
-  /// A workout's helper regions, in each group's tint.
   final Set<String> helper;
 
   /// The colour of each lit region, when it isn't one [color] for all.
   final Map<String, Color> fills;
 
-  /// The whole body, drawn tall and thin.
   bool get fullBody => crop == _fullBody;
 }
 
-/// The body with [art]'s regions lit; [lit] false leaves it all grey. Purely
-/// decorative: whatever holds it carries the words.
+/// Purely decorative: whatever holds it carries the words.
 class BodyFigure extends StatelessWidget {
   const BodyFigure(
     this.art, {
@@ -377,7 +368,6 @@ class _BodyPainter extends CustomPainter {
 bool fitsHeadingFigure(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) <= 1.3;
 
-/// A body part to open or pick: its figure over a name and a second line.
 class BodyTile extends StatelessWidget {
   const BodyTile({
     super.key,
@@ -400,7 +390,6 @@ class BodyTile extends StatelessWidget {
   final String? count;
   final VoidCallback onTap;
 
-  /// What the tile is made of.
   final Color color;
 
   /// Nothing inside: greyed, but it still opens.
@@ -502,7 +491,6 @@ class BodyTile extends StatelessWidget {
   }
 }
 
-/// The mark on a picked tile.
 class _Check extends StatelessWidget {
   const _Check();
 

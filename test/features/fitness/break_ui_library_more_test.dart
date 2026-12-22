@@ -79,7 +79,6 @@ Future<void> _shot(WidgetTester tester, String name) async {
   });
 }
 
-/// Prints whatever Flutter threw since the last check.
 void _check(WidgetTester t, String where) {
   Object? e;
   while ((e = t.takeException()) != null) {

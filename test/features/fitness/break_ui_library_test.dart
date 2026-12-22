@@ -89,7 +89,6 @@ Future<void> _shot(WidgetTester tester, String name) async {
   });
 }
 
-/// Scrolls the list on top until [f] can be tapped.
 Future<void> _scrollTo(WidgetTester tester, Finder f) async {
   await tester.scrollUntilVisible(
     f,

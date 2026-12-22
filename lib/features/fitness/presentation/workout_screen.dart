@@ -16,8 +16,6 @@ import 'fitness_widgets.dart';
 
 enum _Mode { log, list, done }
 
-/// Logs the open workout one exercise at a time; the bars at the top open
-/// the whole workout, and Finish shows it before saving.
 class WorkoutScreen extends ConsumerStatefulWidget {
   const WorkoutScreen({super.key});
 
@@ -28,7 +26,6 @@ class WorkoutScreen extends ConsumerStatefulWidget {
 class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   var _mode = _Mode.log;
 
-  /// The set being changed, on the current exercise.
   int? _editing;
   var _saving = false;
 
@@ -219,7 +216,6 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   }
 }
 
-/// Back on the left, the day and how long it's been, and an action right.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.workout,
@@ -530,8 +526,6 @@ class _LogView extends StatelessWidget {
   }
 }
 
-/// A bar per exercise: ink for this one, soft ink for ones with sets, then
-/// "2 of 6".
 class _Progress extends StatelessWidget {
   const _Progress({required this.workout});
 
@@ -576,7 +570,6 @@ class _Progress extends StatelessWidget {
   }
 }
 
-/// "120 × 12 · 130 × 10, 10", with the unit said once after it.
 InlineSpan _lastSpan(ThemeData theme, List<SetEntry> sets) {
   final soft = theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft);
   final bodyOnly = sets.every((s) => s.weight == 0);
@@ -593,8 +586,6 @@ InlineSpan _lastSpan(ThemeData theme, List<SetEntry> sets) {
   );
 }
 
-/// One line under the exercise: the last time it was done. Tapping it opens
-/// the times before that.
 class _LastTime extends StatefulWidget {
   const _LastTime({super.key, required this.history});
 
@@ -754,7 +745,6 @@ class _HistoryRow extends StatelessWidget {
   }
 }
 
-/// A set from last time not matched yet today.
 class _GhostRow extends StatelessWidget {
   const _GhostRow({required this.number, required this.set});
 
@@ -981,7 +971,6 @@ class _Stepper extends StatelessWidget {
   }
 }
 
-/// A number pad for typing a weight straight in.
 class _WeightPad extends StatefulWidget {
   const _WeightPad({required this.start});
 
@@ -1183,8 +1172,6 @@ class _ListView extends StatelessWidget {
     );
   }
 
-  /// One exercise: tap to log it, drag the handle (or hold the row) to move
-  /// it.
   Widget _row(BuildContext context, int i) {
     final theme = Theme.of(context);
     final item = workout.items[i];
@@ -1303,7 +1290,6 @@ class _ListView extends StatelessWidget {
                 ),
               ),
             ),
-            // The row being carried lifts onto the card colour.
             proxyDecorator: (child, _, _) =>
                 Material(color: NightColors.card, child: child),
             onReorderStart: (_) => HapticFeedback.selectionClick(),

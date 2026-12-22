@@ -17,7 +17,6 @@ import '../../../dev/finance_fixtures.dart';
 import '../../fake_auth_repository.dart';
 import '../../fake_split_group_repository.dart';
 
-/// Reads every photo as [receipt], or fails with [failure].
 class _FakeScanner implements ReceiptScanner {
   _FakeScanner({this.receipt, this.failure});
 
@@ -31,7 +30,6 @@ class _FakeScanner implements ReceiptScanner {
   }
 }
 
-/// Answers when [answer] completes.
 class _SlowScanner implements ReceiptScanner {
   final answer = Completer<Receipt>();
 
@@ -92,7 +90,6 @@ Future<FixtureFinanceRepository> _pump(
   return repository;
 }
 
-/// Opens the Split tab's Add a bill sheet and taps the row labelled [row].
 Future<void> _addBill(
   WidgetTester tester,
   String row, {
@@ -127,7 +124,6 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens the tip choices and picks the one labelled [option].
 Future<void> _pickTip(WidgetTester tester, String option) async {
   await _tap(tester, find.bySemanticsLabel(RegExp('^Tip, ')));
   await tester.tap(find.bySemanticsLabel(option));

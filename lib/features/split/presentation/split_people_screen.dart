@@ -10,8 +10,7 @@ import '../domain/split_draft.dart';
 import 'split_controller.dart';
 import 'split_widgets.dart';
 
-/// How many are splitting, then their names. A scanned receipt is read
-/// meanwhile.
+/// A scanned receipt is read meanwhile.
 class SplitPeopleScreen extends ConsumerStatefulWidget {
   const SplitPeopleScreen({super.key});
 

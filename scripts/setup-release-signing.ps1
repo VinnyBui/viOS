@@ -32,14 +32,12 @@ if (-not $keytool) {
         "$env:LOCALAPPDATA\Programs\Android Studio",
         "$env:LOCALAPPDATA\Android\Android Studio"
     )
-    # JetBrains Toolbox installs (any channel/version).
     $toolbox = "$env:LOCALAPPDATA\JetBrains\Toolbox\apps"
     if (Test-Path $toolbox) {
         $studioDirs += Get-ChildItem $toolbox -Recurse -Depth 3 -Directory -Filter jbr -ErrorAction SilentlyContinue |
             ForEach-Object { $_.Parent.FullName }
     }
     foreach ($d in $studioDirs) { $candidates += "$d\jbr\bin\keytool.exe"; $candidates += "$d\jre\bin\keytool.exe" }
-    # Standalone JDKs.
     foreach ($root in @("$env:ProgramFiles\Java", "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Microsoft", "$env:ProgramFiles\Zulu")) {
         if (Test-Path $root) {
             $candidates += Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |

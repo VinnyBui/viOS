@@ -19,10 +19,7 @@ import '../data/app_info.dart';
 import 'how_it_works_sheet.dart';
 import 'nickname_sheet.dart';
 
-/// App-level settings, reachable from every module. It takes the theme of the
-/// module it was opened from (the router decides). Grouped cards: the
-/// profile, which module opens first, Finance's wallet payments and
-/// repeating entries, About and sign out.
+/// Takes the theme of the module it was opened from (the router decides).
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -244,7 +241,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-/// A labelled card of rows divided by hairlines.
 class _Section extends StatelessWidget {
   const _Section(this.label, {required this.children});
 
@@ -298,7 +294,6 @@ class _Group extends StatelessWidget {
   );
 }
 
-/// A tappable row: darkens while pressed, no ripple.
 class _Tap extends StatelessWidget {
   const _Tap({required this.onTap, required this.child});
 
@@ -664,7 +659,6 @@ class _RadioRow extends StatelessWidget {
   }
 }
 
-/// A row that opens something: icon, label, chevron (or [trailing]).
 class _LinkRow extends StatelessWidget {
   const _LinkRow({
     required this.label,

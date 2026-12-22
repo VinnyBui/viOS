@@ -14,7 +14,6 @@ import '../domain/money.dart';
 import 'analytics_widgets.dart';
 import 'delete_entry.dart';
 
-/// Which number was tapped, and what it was called.
 class AnalyticsDrill {
   const AnalyticsDrill(this.filter, this.name);
 
@@ -22,7 +21,6 @@ class AnalyticsDrill {
   final String name;
 }
 
-/// The entries behind a month, a category or a place, newest first.
 class AnalyticsEntriesScreen extends ConsumerStatefulWidget {
   const AnalyticsEntriesScreen({super.key, required this.drill});
 
@@ -147,7 +145,6 @@ class _AnalyticsEntriesScreenState
       DrillMonth() || DrillOther() => counted,
     };
 
-    // A category's budget, while the month is still loading too.
     int? budget;
     if (filter case DrillCategory(:final categoryId)) {
       final month = ref.watch(financeMonthProvider(history.thisMonth)).value;

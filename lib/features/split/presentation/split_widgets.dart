@@ -8,9 +8,8 @@ import '../../finance/presentation/amount_input.dart';
 import '../domain/split_draft.dart';
 import '../domain/split_math.dart';
 
-/// A step of the split: back, a serif title with one plain line under it,
-/// the content, and the step's action pinned to the bottom. The title
-/// scrolls with the content, so a small screen at large text still fits.
+/// The title scrolls with the content, so a small screen at large text still
+/// fits.
 class SplitPage extends StatelessWidget {
   const SplitPage({
     super.key,
@@ -132,8 +131,6 @@ class SplitPage extends StatelessWidget {
   }
 }
 
-/// The bar along the bottom of a step: a hairline, then whatever sits
-/// above the action, then the action.
 class SplitFooter extends StatelessWidget {
   const SplitFooter({super.key, required this.children, this.ruled = true});
 
@@ -183,7 +180,6 @@ class SplitFooter extends StatelessWidget {
   return others[(person - 1) % others.length];
 }
 
-/// A face and a name on a card with a field's underline.
 class NameRow extends StatelessWidget {
   const NameRow({
     super.key,
@@ -225,7 +221,6 @@ class NameRow extends StatelessWidget {
   }
 }
 
-/// A person's initials in their colour. Off, it's a quiet card circle.
 class Face extends StatelessWidget {
   const Face({
     super.key,
@@ -296,7 +291,6 @@ class TotalLine extends StatefulWidget {
 
   final String label, value;
 
-  /// A short line under the label, like "10% off".
   final String? note;
   final Color? valueColor;
   final bool strong;
@@ -623,8 +617,6 @@ class _TipPickerState extends State<TipPicker>
   }
 }
 
-/// One tip choice: the percent, and under it what it comes to. The picked
-/// one fills with ink.
 class _TipTile extends StatelessWidget {
   const _TipTile({
     required this.label,
@@ -783,7 +775,6 @@ class _AmountSheetState extends State<_AmountSheet> {
   }
 }
 
-/// A money field: a `$` in front, a number pad, thousands grouped.
 class AmountField extends StatelessWidget {
   const AmountField({
     super.key,

@@ -10,7 +10,6 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 
 import { type Bill, finish, gap, MAX_CENTS, readLines, reconcile, subtotalGap } from "./receipt_math.ts";
 
-// One place to change the model.
 const MODEL = "claude-haiku-5-5";
 
 // About 7.5 MB of JPEG once decoded; the app sends ~1600px photos well under.

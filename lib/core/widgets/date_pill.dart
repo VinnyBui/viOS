@@ -7,7 +7,6 @@ const _months = [
   'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// "Nov 17th, 2026".
 String fullDate(DateTime d) =>
     '${_months[d.month - 1]} ${ordinal(d.day)}, ${d.year}';
 
@@ -21,7 +20,6 @@ String ordinal(int day) {
   };
 }
 
-/// Today's date, top right of a module's screens.
 class DatePill extends StatelessWidget {
   const DatePill({super.key, required this.date});
 

@@ -11,7 +11,6 @@ class CompactNav extends StatelessWidget {
 
   static const double maxWidth = 240;
 
-  /// The selected item's pill.
   static const Color indicatorColor = NightColors.rule;
   static const ShapeBorder indicatorShape = StadiumBorder();
 

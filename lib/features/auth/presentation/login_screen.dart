@@ -362,7 +362,6 @@ class _Entrance extends StatelessWidget {
   }
 }
 
-/// Short decaying horizontal shake after a failed sign-in.
 class _Shake extends StatelessWidget {
   const _Shake({required this.controller, required this.child});
 
@@ -434,7 +433,6 @@ class _ButtonLabel extends StatelessWidget {
   }
 }
 
-/// Inline sign-in error. Grows its slot and fades/scales in from 0.97.
 class _ErrorMessage extends StatelessWidget {
   const _ErrorMessage({required this.message});
 

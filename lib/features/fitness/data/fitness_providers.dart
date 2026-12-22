@@ -45,9 +45,8 @@ class PrefsFitnessStore implements FitnessStore {
       value == null ? _prefs.remove(key) : _prefs.setString(key, value);
 }
 
-/// Who is signed in. Everything kept on the phone is filed under this id, so
-/// a second person on the same phone never sees or uploads the first's
-/// workouts.
+/// Everything kept on the phone is filed under this id, so a second person
+/// on the same phone never sees or uploads the first's workouts.
 final fitnessUserIdProvider = Provider<String?>((ref) {
   final auth = ref.watch(supabaseClientProvider).auth;
   final id = auth.currentUser?.id;
@@ -58,7 +57,6 @@ final fitnessUserIdProvider = Provider<String?>((ref) {
   return id;
 });
 
-/// The phone's keys for one user.
 class _Keys {
   _Keys(String? user)
     : active = 'fitness.${user ?? 'none'}.active',
@@ -84,7 +82,6 @@ class _Keys {
   }
 }
 
-/// A finished workout waiting to be uploaded.
 typedef Pending = ({Workout session, List<Exercise> exercises});
 
 List<Pending> _readPending(FitnessStore store, _Keys keys) {
@@ -223,7 +220,6 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     }
   }
 
-  /// Keeps [session] on the phone, then tries to upload it.
   Future<void> finished(Workout session, List<Exercise> exercises) async {
     await _mutatePending(
       (all) => [...all, (session: session, exercises: exercises)],
@@ -287,8 +283,8 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     return kept;
   }
 
-  /// Renames the user's own exercise. Another already called [name] is a
-  /// failure, not a merge: matching is where exercises merge.
+  /// Another already called [name] is a failure, not a merge: matching is
+  /// where exercises merge.
   Future<void> renameExercise(String exerciseId, String name) async {
     final trimmed = name.trim();
     final before = state.value ?? FitnessLog.empty;
@@ -303,8 +299,7 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     ref.invalidateSelf();
   }
 
-  /// Merges [fromId] into the user's own exercise [intoId]. The open workout
-  /// and any workout left on the phone follow [intoId].
+  /// The open workout and any workout left on the phone follow [intoId].
   Future<String> merge(String fromId, String intoId) async {
     final repo = await _uploadFirst();
     final before = state.value ?? FitnessLog.empty;
@@ -320,8 +315,7 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     return kept;
   }
 
-  /// Sets the user's own primary muscles and chest or shoulder parts on
-  /// [exerciseId]; empty goes back to the library's.
+  /// Empty [muscles] or [parts] goes back to the library's.
   Future<void> setMuscles(
     String exerciseId,
     List<String> muscles, {
@@ -358,7 +352,6 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     ref.invalidateSelf();
   }
 
-  /// Makes [exerciseId] the user's own, tagged with [muscles] and [parts].
   Future<void> markCustom(
     String exerciseId,
     List<String> muscles, {
@@ -506,7 +499,6 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
   }
 }
 
-/// How many finished workouts are only on this phone and waiting to upload.
 final pendingUploadsProvider = Provider<int>((ref) {
   ref.watch(fitnessLogProvider);
   final notifier = ref.read(fitnessLogProvider.notifier);
@@ -561,13 +553,11 @@ class WorkoutController extends Notifier<ActiveWorkout?> {
 
   void discard() => _set(null);
 
-  /// The open workout with exercise [from] filed under [to] (a merge).
   void remap(String from, String to) => change((w) => w.remap(from, to));
 
-  /// The open workout with its copy of [exercise] brought up to date.
   void refresh(Exercise exercise) => change((w) => w.refresh(exercise));
 
-  /// Ends the workout. One with no sets is simply dropped.
+  /// A workout with no sets is dropped.
   Future<void> finish() async {
     final w = state;
     if (w == null) return;

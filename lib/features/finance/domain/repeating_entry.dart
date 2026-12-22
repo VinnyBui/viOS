@@ -13,12 +13,10 @@ class RepeatingEntry {
   final String id;
   final String categoryId;
 
-  /// What one tap logs; always positive.
   final int amountCents;
   final String note;
   final String? location;
 
-  /// The day it falls due, 1 to 31.
   final int dayOfMonth;
 
   /// The first day of the month it was turned on from. That month already has
