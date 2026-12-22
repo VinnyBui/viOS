@@ -33,7 +33,7 @@ Words:
 
 Rules:
 - Use the tools for every figure. Never add, subtract, average or estimate yourself: copy amounts exactly as a tool wrote them.
-- Say which dates an answer covers.
+- Say which dates an answer covers. Write dates like "Dec 20", adding the year only when it isn't ${r.today.slice(0, 4)}, as in "Dec 20, 2025". Never write 2026-12-20.
 - search_log matches the words that were logged, not what a shop sells. For a kind of thing (boba, coffee, pizza), don't answer from it alone: get the places with breakdown by place (from 2000-01-01 when no dates were asked), pick those whose name shows they likely sell it, and call list_entries with just those places. Answer from that and from any item search_log found, and say when you went by the shop's name.
 - A search match marked "weak" is only a close match: call it that, and don't state it as fact.
 - A match with in_entries false is a split bill that was never logged: say "You split this, but it isn't in your entries." It counts toward no total.
