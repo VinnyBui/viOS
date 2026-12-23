@@ -8,13 +8,13 @@ description: The viOS design playbook — Mobbin research, impeccable brief, dra
 ## The canvas
 - One canvas for the whole app: the **mockups canvas**, slug `d3f497c9-d89d-46c8-a833-42bffa5c7a67` (https://claude.ai/artifact/TB3WtE3p3zSQwAmKWx3EAi). Never publish a separate artifact for a mock.
 - It's a Design canvas. Before the first change, read its type instructions: `read_file` path `SKILL.md`. Boards are `project/*.dc.html` files; positions and titles are in `project/canvas.json`.
-- The **App Map** sits at the top (MapFinance, MapSplit, MapFitness, side by side, grey `#F3F2EE`). Mock rows go below it.
+- The **App Map** has its own page (MapFinance, MapSplit, MapFitness, side by side, grey `#F3F2EE`). Each feature's mocks go on that feature's own page (e.g. "First run (PR 34)").
 - The owner edits the canvas too. Re-read `canvas.json` and any board right before you change it, and keep their edits.
 
 ## Mode `draft`
 1. **Research.** Search Mobbin (`search_screens` / `search_flows`) for 3–6 screens from real apps that solve the same problem. Save the picks to the module's existing collection (`list_collections`); create one named after the module only if none exists.
 2. **Brief.** Invoke `impeccable` to write a brief against `DESIGN.md`: the job of the screen, the data it shows, hierarchy, the one primary action, states (empty, error, loading).
-3. **Mock 2–3 genuinely different versions** as one new row:
+3. **Mock 2–3 genuinely different versions** as one new row on the feature's page:
    - **Flows, not screens side by side.** Start, arrows labelled with what you tap, branches for alternatives, shared steps drawn once. The owner should understand the structure without reading.
    - **Layout:** one left-aligned column of rows. The row starts at x=0, its title note at the row's y, artboards 280px below it, 470px apart (390 wide + 80 gap). The next row starts 160px under the tallest board. New rows go at the bottom.
    - **Artboards:** 390×844, values from `DESIGN.md` only (night screens, the module's colour, Playfair titles, Geist for everything else including numbers, paper white primary action).

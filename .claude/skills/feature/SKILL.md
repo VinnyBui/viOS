@@ -47,6 +47,6 @@ Run `/security-review` on the branch.
 - After steps 4, 6 and 8, tell the owner this is a good point to `/compact` or start a fresh session. The spec holds the state.
 
 ## 9. ★ Approve and close
-Report what every step found (and which couldn't run). Ask the owner to approve. Then commit on a branch off `main` and fast-forward merge (no Claude attribution).
-→ `release-docs` (mode docs, spec path): updates the docs and deletes the spec. Commit that too after the owner's OK.
+Report what every step found (and which couldn't run). Ask the owner to approve. Then commit on a branch off `main` and have `pr-writer` open a PR (no Claude attribution). Work through the Claude review until it says the PR is clean (see PR review in AGENTS.md), merge when the owner says go, and delete the branch.
+→ `release-docs` (mode docs, spec path): updates the docs and deletes the spec. Put those changes in their own PR, the same way.
 Once merged and the owner signs off: move the finished boards onto the App Map page and delete the feature page.

@@ -23,7 +23,7 @@ The spec path (or the list of changed screens) and what was built. If none is gi
 - Fixture data is neutral and generic (Anna, Ben, Corner Bistro), even when worst-case.
 - Issues that appear only at 130% font scale are low priority: list them, but mark them so.
 
-## Report (≤250 words)
+## Report (only these items; include every finding)
 - **Punch list**, most severe first: `file:line` (or screen), what breaks, the fix in one line.
 - Checks run with results; anything that couldn't run and why.
 - Fixtures/tests added.

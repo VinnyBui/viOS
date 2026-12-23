@@ -11,12 +11,12 @@ Read `README.md` for setup, `PRODUCT.md` for product context and `DESIGN.md` bef
 - Short, direct answers. Ask one question at a time.
 - A question isn't a go-ahead: answer it and wait.
 - Before designing tables or screens for a module, ask what the owner wants to see. Don't guess.
-- Commit only when asked. Branch off `main`, then fast-forward merge once the owner approves.
+- Commit only when asked. Branch off `main`. Once the owner approves, open a PR, wait for the Claude review, and merge when the owner says go. Delete the branch after merging.
 
 ## Stack
 
 - Flutter + Supabase (Postgres + Auth), Riverpod 3, go_router.
-- Android only, shipped as a sideloaded release APK. CI builds and signs it on every push to main and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`), with notes built from each merged PR's `## What's new` section (`scripts/release-notes.sh`). The APK is arm64 only. Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
+- Android only, shipped as a sideloaded release APK. CI builds and signs it on each push to main, except pushes that only touch `.md` files, `docs/`, `.claude/` or `dev/`, and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`), with notes built from each merged PR's `## What's new` section (`scripts/release-notes.sh`). The APK is arm64 only. Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
 - Email/password auth. Sign-ups are disabled: the owner creates each account in the Supabase dashboard. Don't build a sign-up screen.
 - Per-user app settings (nickname, which module opens first) live in Supabase Auth `user_metadata`, not a table. Never use them in RLS or for any permission.
 
@@ -32,8 +32,8 @@ lib/
     supabase/              supabaseClientProvider
     theme/app_theme.dart   AppColors, AppFonts, the whole theme
     theme/motion.dart      shared curves and durations
-    widgets/               shared widgets (cobalt, date pill, module sidebar, module title, press, section label, settings sheet, skeleton)
-  features/<module>/       auth, finance, split, fitness, settings
+    widgets/               shared widgets (cobalt, compact nav, date pill, module sidebar, module title, press, section label, settings sheet, skeleton)
+  features/<module>/       auth, finance, split, fitness, onboarding, settings
     domain/                repository interfaces, models
     data/                  Supabase implementations + providers
     presentation/          screens and widgets
@@ -64,9 +64,9 @@ The main session is PM and tech lead. It's the only one that talks to the owner.
 | `pr-writer` | sonnet | PR title and description; opens the PR with the owner's OK |
 
 - **New feature or screen:** `/feature`. Spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
-- **Token use:** the main session runs on Opus for planning and brainstorming; every coding agent runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
+- **Token use:** the main session does the planning and brainstorming; every coding agent runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
 - **Small tweak:** `/tweak`. **Release:** `/release` (owner only).
-- **PR review:** `.github/workflows/claude-review.yml` reviews each PR on GitHub when it's opened and posts its comments as the Claude bot. The owner can comment `@claude` on a PR to ask again.
+- **PR review:** `.github/workflows/claude-review.yml` reviews each PR on GitHub when it's opened and after each push, and posts its comments as the Claude bot. The owner can comment `@claude` on a PR to ask again. The main session works through the review until it comes back clean: read the findings, fix them, push, and wait for the next review, which each push starts by itself. Where a finding is wrong, reply on the PR with the reason; if there's nothing to push, add `@claude` to that reply, since a plain comment doesn't start a review. If the same finding comes back after that, ask the owner. Only then report it as ready to merge.
 - **Specs:** `product-researcher` drafts `docs/specs/<module>-<feature>.md`. The main session settles its open questions with the owner and adds the implementation plan. `release-docs` deletes it after the feature ships.
 
 ## Commands
@@ -112,7 +112,7 @@ flutter run -t dev/break_ui_login.dart              # worst-case harnesses (also
 
 ### Design tools
 - **Mobbin MCP:** inspiration from real apps. Save picks to one collection per module.
-- **Mockups canvas** (claude.ai Artifact, https://claude.ai/artifact/TB3WtE3p3zSQwAmKWx3EAi): the one Design canvas for the whole app. The App Map is at the top, with mock rows below it in one left-aligned column. Artboards are 390×844 and use `DESIGN.md` values. Make an artboard interactive when a gesture or flow needs trying.
+- **Mockups canvas** (claude.ai Artifact, https://claude.ai/artifact/TB3WtE3p3zSQwAmKWx3EAi): the one Design canvas for the whole app. The App Map has its own page, and each feature in progress gets a page for its mocks, in one left-aligned column of rows. Artboards are 390×844 and use `DESIGN.md` values. Make an artboard interactive when a gesture or flow needs trying.
 - **`impeccable`:** brief, critique, audit, `DESIGN.md`.
 - **Emil's skills:** `emil-design-eng` (polish), `break-ui` (worst-case data), `prototype` (feel motion or gestures), `animate` / `review-animations` (motion), `apple-design` (gestures, sheets).
 - **`dataviz`:** any chart, total tile or breakdown.
@@ -126,7 +126,7 @@ flutter run -t dev/break_ui_login.dart              # worst-case harnesses (also
 ### Mockups
 - Draw flows, never just a row of screens: a start, arrows labelled with what you tap, branches for alternatives, and shared steps drawn once.
 - Artboard titles carry a status: `· Draft`, `· Approved` or `· Shipped Mon YYYY`.
-- Each round of options gets its own titled row under the App Map. After the owner picks one, remove the rest.
+- Each round of options gets its own titled row on the feature's page. After the owner picks one, remove the rest.
 - The owner edits the canvas too. Re-read before changing it and keep their edits.
 - The mock is the source of truth until a screen ships. After that, the app is.
 
@@ -137,7 +137,7 @@ Report what each step found before calling a change done. If a step can't run, s
 1. **Ask** what the owner wants to see, one question at a time.
 2. **Research** 3–6 Mobbin screens that solve the same problem.
 3. **Brief** with `impeccable`, following `DESIGN.md`.
-4. **Mock** 2–3 versions as `· Draft` flows under the App Map, with realistic and worst-case-ish data.
+4. **Mock** 2–3 versions as `· Draft` flows on the feature's own canvas page, with realistic and worst-case-ish data.
 5. **Owner picks one.** `impeccable` critiques it and you fix the mock. Rename it `· Approved`, remove the others and add it to the App Map.
 6. **Prototype** with `prototype` only if motion or gestures need to be felt. Throw it away after.
 7. **Build** in Flutter from the approved mock. Read values from the artboard source (never a screenshot) and map them to theme tokens. Charts follow `dataviz`.

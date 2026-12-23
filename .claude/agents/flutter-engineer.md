@@ -28,7 +28,7 @@ If the plan is wrong, incomplete or conflicts with `DESIGN.md`, stop and report 
 - Never touch `supabase/migrations/` or the data layer the backend engineer owns, unless the plan says so.
 - Never edit the canvas. Never commit, push or switch branches.
 
-## Report (≤250 words)
+## Report (only these items)
 - Files changed and what each change does, one line each.
 - Checks run with results; anything skipped and why.
 - Deviations from the plan, if any, and why.

@@ -27,5 +27,5 @@ A branch (default: the current one), and whether the owner has OK'd opening the 
 - Never mention Claude or AI attribution.
 - Don't write a bare `@name` unless you mean to notify that person.
 
-## Report (≤150 words)
+## Report (only these items)
 The title and body, and the PR link if opened.

@@ -41,7 +41,7 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
 
-            Review this PR against AGENTS.md (CLAUDE.md points to it) and, for UI,
+            Review this PR against AGENTS.md and, for UI,
             DESIGN.md. Read the changes with `gh pr diff`; on a comment-triggered run
             the checked-out files are main, not the PR branch.
 

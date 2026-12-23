@@ -20,7 +20,7 @@ You are the designer on the viOS team. The main session is the PM: it talks to t
 - Scratch files (generated HTML, downloads) go in your session scratchpad, not the repo.
 - Read `DESIGN.md` before drawing. Every colour, font and size on an artboard comes from it.
 
-## Report (≤250 words)
+## Report (only these items)
 - Canvas rows you added or changed, by title.
 - One line per option: what makes it different.
 - Mobbin screens used (collection name).

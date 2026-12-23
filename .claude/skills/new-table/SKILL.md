@@ -59,4 +59,4 @@ Rules:
 In-memory, "the way the tables would". Include `String? failWith` that makes every call throw the domain failure (like being offline), plus counters (`saves`) tests can assert on. See `test/fake_fitness.dart`.
 
 ## 5. Check
-`dart format`, `flutter analyze`, `flutter test`. Then Supabase `get_advisors` (security + performance). Don't apply the migration; report its file name.
+`dart format`, `flutter analyze` and `flutter test` on what you touched (the full suite runs in QA). Then Supabase `get_advisors` (security + performance). Don't apply the migration; report its file name.

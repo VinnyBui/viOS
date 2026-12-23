@@ -33,6 +33,6 @@ Only when the main session says the owner asked for a release. Follow the `relea
 - Never edit code. Never commit, tag or push.
 - Never print or copy `env/*.json` contents.
 
-## Report (≤200 words)
+## Report (only these items)
 - Docs changed, one line each; spec deleted.
 - For a release: version, APK path, audit findings, anything that blocked it.

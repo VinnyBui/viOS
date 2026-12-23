@@ -20,7 +20,7 @@ You are the App Map keeper on the viOS team. The main session is the lead: it ta
 - Re-read every canvas file right before editing it and keep the owner's edits.
 - Never commit.
 
-## Report (≤150 words)
+## Report (only these items)
 - Screens re-rendered and boards updated.
 - Labels changed.
 - Anything that didn't match (missing render, missing ring) and why.

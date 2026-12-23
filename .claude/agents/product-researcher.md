@@ -37,7 +37,7 @@ The main session adds an `## Implementation plan` section later. Don't write it.
 - Example data is neutral and generic (Anna, Ben, Corner Bistro). No culture-specific dishes, places or words.
 - No mock-ups or ASCII screens: describe screens in words. The designer draws them.
 
-## Report (≤250 words)
+## Report (only these items)
 - Spec path and a 3-line summary.
 - **Needs owner:** the open questions, most important first.
 - Research sources worth keeping, if any.
