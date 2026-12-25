@@ -738,7 +738,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final soft = text.bodyMedium?.copyWith(color: AppColors.inkSoft);
     final note = text.bodyLarge?.copyWith(
       color: NightColors.note,
       fontWeight: FontWeight.w500,
@@ -772,17 +771,14 @@ class _Header extends StatelessWidget {
 
     final worst = month.expensesByTrouble.first;
     final over = month.overCents(worst);
-    final others = month.overBudget.length - 1;
     void open() => showBreakdownSheet(context, viewed);
-
-    final total = _Fit(
-      Text(
-        formatMoney(left.abs()),
-        style: text.displaySmall?.copyWith(
-          color: left < 0 ? AppColors.seal : AppColors.ink,
-        ),
-      ),
-    );
+    final total =
+        '${formatMoney(left.abs())} '
+        '${left < 0
+            ? 'over overall'
+            : past
+            ? 'unspent'
+            : 'left overall'}';
 
     return MergeSemantics(
       key: const ValueKey('home header'),
@@ -795,36 +791,21 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 28),
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        text: past && over > 0
-                            ? '${worst.name} ended'
-                            : worst.name,
-                        children: const [
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Icon(
-                              Icons.chevron_right,
-                              size: 18,
-                              color: AppColors.inkSoft,
-                            ),
-                          ),
-                        ],
-                      ),
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+              Text.rich(
+                TextSpan(
+                  text: past && over > 0 ? '${worst.name} ended' : worst.name,
+                  children: const [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: AppColors.inkSoft,
                       ),
                     ),
-                    if (others > 0) _MorePill(count: others),
                   ],
                 ),
+                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               if (over > 0)
@@ -847,33 +828,20 @@ class _Header extends StatelessWidget {
                     style: text.displayLarge,
                   ),
                 ),
-              if (over <= 0) ...[
-                const SizedBox(height: 8),
-                Text('${formatMoney(-over)} left', style: note),
-              ],
-              const SizedBox(height: 16),
-              const Divider(height: 1, color: NightColors.rule),
-              const SizedBox(height: 12),
-              Text(
-                left < 0
-                    ? 'Over budget overall'
-                    : past
-                    ? 'Unspent'
-                    : 'Left overall',
-                style: soft,
-              ),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.end,
-                spacing: 12,
-                children: [
-                  total,
-                  if (days != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(days, style: note),
+              const SizedBox(height: 8),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: total,
+                      style: left < 0
+                          ? const TextStyle(color: AppColors.seal)
+                          : null,
                     ),
-                ],
+                    if (days != null) TextSpan(text: ' · $days'),
+                  ],
+                ),
+                style: note,
               ),
             ],
           ),
@@ -926,38 +894,6 @@ class _WrapThenShrink extends StatelessWidget {
       ConstrainedBox(
         constraints: BoxConstraints(maxWidth: math.max(width, needed)),
         child: child,
-      ),
-    );
-  }
-}
-
-class _MorePill extends StatelessWidget {
-  const _MorePill({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 28),
-      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
-      decoration: const ShapeDecoration(
-        color: NightColors.card,
-        shape: StadiumBorder(),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              '+$count more',
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, size: 16, color: AppColors.ink),
-        ],
       ),
     );
   }
@@ -1696,8 +1632,7 @@ class _LoadingBody extends StatelessWidget {
                 const SizedBox(height: 4),
                 SkeletonText(style: text.displayLarge, width: 208),
                 const SizedBox(height: 8),
-                SkeletonText(style: text.bodyLarge, width: 300),
-                SkeletonText(style: text.bodyLarge, width: 180),
+                SkeletonText(style: text.bodyLarge, width: 240),
               ],
             ),
           ),

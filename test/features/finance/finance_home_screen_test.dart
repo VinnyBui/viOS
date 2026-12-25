@@ -15,6 +15,7 @@ Future<FixtureFinanceRepository> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   String? failWith,
+  DateTime? today,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -25,7 +26,7 @@ Future<FixtureFinanceRepository> _pump(
     ProviderScope(
       overrides: [
         financeRepositoryProvider.overrideWithValue(repository),
-        todayProvider.overrideWithValue(fixtureToday),
+        todayProvider.overrideWithValue(today ?? fixtureToday),
       ],
       child: MaterialApp(
         theme: AppTheme.night(),
@@ -57,9 +58,10 @@ void main() {
     expect(_inHeader(find.textContaining('Eat Out')), findsOneWidget);
     expect(_inHeader(find.text(r'$18.40 over')), findsOneWidget);
     expect(_inHeader(find.textContaining('more')), findsNothing);
-    expect(find.text('Left overall'), findsOneWidget);
-    expect(find.text(r'$192.54'), findsOneWidget);
-    expect(find.text('7 days to go'), findsOneWidget);
+    expect(
+      _inHeader(find.text(r'$192.54 left overall · 7 days to go')),
+      findsOneWidget,
+    );
     expect(find.text('All transactions'), findsOneWidget);
     expect(find.text('16 this month'), findsOneWidget);
     expect(find.text(r'−$1,802.72 out'), findsOneWidget);
@@ -156,8 +158,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     // Amounts are never cut short.
-    expect(find.text(r'$111,861.10'), findsOneWidget);
-    expect(find.text('Over budget overall'), findsOneWidget);
+    expect(find.textContaining(r'$111,861.10 over overall'), findsOneWidget);
     // Location leads with the category under it; without one the category
     // stands alone.
     expect(
@@ -175,7 +176,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('several over: the biggest, and how many more', (tester) async {
+  testWidgets('several over: only the biggest category', (tester) async {
     await _pump(tester, worstMonth);
 
     expect(
@@ -186,7 +187,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_inHeader(find.text('+3 more')), findsOneWidget);
+    expect(_inHeader(find.textContaining('+')), findsNothing);
+    final line = tester.widget<Text>(
+      _inHeader(find.textContaining('over overall')),
+    );
+    final [total, days] = (line.textSpan! as TextSpan).children!;
+    expect(total.style?.color, AppColors.seal);
+    expect(days.style, isNull);
   });
 
   testWidgets('none over: the closest to its limit, by share', (tester) async {
@@ -209,8 +216,21 @@ void main() {
 
     expect(_inHeader(find.textContaining(eatOut.name)), findsOneWidget);
     expect(_inHeader(find.text('100% used')), findsOneWidget);
-    expect(_inHeader(find.text(r'$0.00 left')), findsOneWidget);
   });
+
+  for (final (day, days) in [
+    (30, '1 day to go'),
+    (31, 'Last day of the month'),
+  ]) {
+    testWidgets('the header line ends "$days"', (tester) async {
+      await _pump(tester, demoMonth, today: DateTime(2026, 10, day));
+
+      expect(
+        _inHeader(find.text('\$192.54 left overall · $days')),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('tapping the header opens every category', (tester) async {
     await _pump(tester, demoMonth);
@@ -362,6 +382,6 @@ void main() {
     repository.failWith = null;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text(r'$192.54'), findsOneWidget);
+    expect(find.textContaining(r'$192.54 left overall'), findsOneWidget);
   });
 }
