@@ -829,7 +829,20 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 8),
-              Text(days == null ? total : '$total · $days', style: note),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: total,
+                      style: left < 0
+                          ? const TextStyle(color: AppColors.seal)
+                          : null,
+                    ),
+                    if (days != null) TextSpan(text: ' · $days'),
+                  ],
+                ),
+                style: note,
+              ),
             ],
           ),
         ),

@@ -188,6 +188,12 @@ void main() {
       findsOneWidget,
     );
     expect(_inHeader(find.textContaining('+')), findsNothing);
+    final line = tester.widget<Text>(
+      _inHeader(find.textContaining('over overall')),
+    );
+    final [total, days] = (line.textSpan! as TextSpan).children!;
+    expect(total.style?.color, AppColors.seal);
+    expect(days.style, isNull);
   });
 
   testWidgets('none over: the closest to its limit, by share', (tester) async {
