@@ -12,6 +12,7 @@ import '../../../core/theme/motion.dart';
 import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../fitness/domain/fitness.dart' show newId;
 import '../data/finance_providers.dart';
 import '../domain/amount_entry.dart';
 import '../domain/finance_month.dart';
@@ -31,7 +32,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
   final String? initialCategoryId;
 
   /// An entry worked out elsewhere, like the owner's share of a split bill.
-  /// Saving it goes back Home.
+  /// Saving it goes back Home, unless it says it wants to hear of the save.
   final EntryPrefill? prefill;
 
   @override
@@ -46,7 +47,12 @@ class EntryPrefill {
     this.location = '',
     this.items = const [],
     this.splitBillId,
+    this.onSaved,
   });
+
+  /// Set when the screen behind must stay: saving returns to it. Called once
+  /// the entry is saved, even if this screen was closed meanwhile.
+  final VoidCallback? onSaved;
 
   final int amountCents;
   final String note, location;
@@ -78,6 +84,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late var _splitBillId = widget.prefill?.splitBillId;
   var _picking = false;
   var _saving = false;
+
+  /// Kept across failed tries, so a retry can't log the entry twice.
+  var _entryId = newId();
+
+  /// An earlier try at this entry may have landed, on another day.
+  var _failedBefore = false;
+  var _prefillSaved = false;
 
   /// Keys the amount refused (past the cap, a third decimal); each one
   /// shakes it.
@@ -198,10 +211,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // Read up front: the screen can be closed while it saves.
     final container = ProviderScope.containerOf(context, listen: false);
     final everyMonth = _everyMonth;
+    // Only the prefilled entry counts, not ones added after it.
+    final onSaved = _prefillSaved ? null : widget.prefill?.onSaved;
     try {
       await ref
           .read(financeRepositoryProvider)
           .addTransaction(
+            id: _entryId,
             categoryId: category.id,
             amountCents: cents,
             date: _date,
@@ -212,6 +228,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             splitBillId: _splitBillId,
           );
     } catch (e) {
+      _failedBefore = true;
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -229,15 +246,17 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // Home and any open month refresh from the server. A new repeat shows
     // in every month.
     container.invalidate(
-      everyMonth
+      everyMonth || _failedBefore
           ? financeMonthProvider
           : financeMonthProvider(DateTime(_date.year, _date.month)),
     );
+    _prefillSaved = true;
+    onSaved?.call();
     if (!mounted) return;
     if (!another) {
-      // A split's share is the end of the split: back Home, which drops
-      // the split's screens too.
-      if (widget.prefill != null) {
+      // A split's share is the end of a split with no group: back Home,
+      // which drops the split's screens too.
+      if (widget.prefill != null && widget.prefill!.onSaved == null) {
         context.go(Routes.finance);
       } else {
         Navigator.of(context).pop();
@@ -248,6 +267,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // entries. Only what changes every time is cleared.
     setState(() {
       _saving = false;
+      _entryId = newId();
+      _failedBefore = false;
       _amount = const AmountEntry();
       _note = '';
       _location = '';

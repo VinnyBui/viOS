@@ -261,6 +261,39 @@ class GroupBillFooter extends ConsumerStatefulWidget {
 class _GroupBillFooterState extends ConsumerState<GroupBillFooter> {
   var _saving = false;
 
+  /// The owner's part is in Finance, so it isn't offered again.
+  var _logged = false;
+  var _adding = false;
+
+  Future<void> _addMine(int mine) async {
+    final draft = widget.draft;
+    _adding = true;
+    await context.push(
+      Routes.addTransaction,
+      extra: EntryPrefill(
+        amountCents: mine,
+        location: draft.place.trim(),
+        items: draft.receiptLines,
+        splitBillId: widget.target.billId,
+        note:
+            'My share of ${formatMoney(draft.totalCents)}, '
+            'split ${draft.people.length} ways',
+        onSaved: () {
+          if (!mounted) return;
+          setState(() => _logged = true);
+          // Closed before the save finished.
+          if (!_adding) _sayAdded();
+        },
+      ),
+    );
+    _adding = false;
+    if (mounted && _logged) _sayAdded();
+  }
+
+  void _sayAdded() => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(const SnackBar(content: Text('Added to Finance')));
+
   Future<void> _save() async {
     final target = widget.target, draft = widget.draft;
     setState(() => _saving = true);
@@ -313,20 +346,9 @@ class _GroupBillFooterState extends ConsumerState<GroupBillFooter> {
               onPressed: widget.onShare,
               child: const Text('Share totals'),
             ),
-            if (mine > 0)
+            if (mine > 0 && !_logged)
               TextButton(
-                onPressed: () => context.push(
-                  Routes.addTransaction,
-                  extra: EntryPrefill(
-                    amountCents: mine,
-                    location: draft.place.trim(),
-                    items: draft.receiptLines,
-                    splitBillId: target.billId,
-                    note:
-                        'My share of ${formatMoney(draft.totalCents)}, '
-                        'split ${draft.people.length} ways',
-                  ),
-                ),
+                onPressed: () => _addMine(mine),
                 child: Text('Add my ${formatMoney(mine)}'),
               ),
           ],

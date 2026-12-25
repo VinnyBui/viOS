@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/fitness.dart';
@@ -283,6 +284,9 @@ class SupabaseFitnessRepository implements FitnessRepository {
     } on TimeoutException {
       throw const FitnessFailure(_noResponse);
     } on SocketException {
+      throw const FitnessFailure(_offline);
+    } on ClientException {
+      // The connection dropped mid-request.
       throw const FitnessFailure(_offline);
     } on AuthException {
       throw const FitnessFailure('Your session ended. Sign in again.');

@@ -256,6 +256,7 @@ void main() {
       body = jsonDecode(request.body) as Map<String, Object?>;
       return http.Response('', 201);
     }).addTransaction(
+      id: 'new',
       categoryId: 'eat',
       amountCents: 1840,
       date: DateTime(2026, 10, 3, 23, 59),
@@ -264,6 +265,7 @@ void main() {
     );
     expect(method, 'POST');
     expect(body, {
+      'id': 'new',
       'category_id': 'eat',
       'amount_cents': 1840,
       'occurred_on': '2026-10-03',
@@ -278,6 +280,7 @@ void main() {
       body = jsonDecode(request.body) as Map<String, Object?>;
       return http.Response('', 201);
     }).addTransaction(
+      id: 'new',
       categoryId: 'eat',
       amountCents: 1840,
       date: DateTime(2026, 10, 3),
@@ -412,6 +415,7 @@ void main() {
       expect(
         await _failureOf(
           () => repo.addTransaction(
+            id: 'new',
             categoryId: 'eat',
             amountCents: 1,
             date: DateTime(2026, 10),
@@ -430,6 +434,7 @@ void main() {
       );
       final message = await _failureOf(
         () => repo.addTransaction(
+          id: 'new',
           categoryId: 'eat',
           amountCents: 1,
           date: DateTime(2026, 10),
@@ -629,6 +634,7 @@ void main() {
     test('addTransaction with everyMonth calls the add RPC', () async {
       final sent = await sentBy(
         (repo) => repo.addTransaction(
+          id: 'new',
           categoryId: 'eat',
           amountCents: 4500,
           date: DateTime(2026, 10, 5),
@@ -638,8 +644,12 @@ void main() {
         ),
         reply: 'r1',
       );
-      expect(sent.url.path, '/rest/v1/rpc/add_repeating_transaction');
+      expect(sent.url.path, '/rest/v1/rpc/save_entry');
       expect(jsonDecode(sent.body), {
+        'p_id': 'new',
+        'p_items': <Object?>[],
+        'p_split_bill_id': null,
+        'p_every_month': true,
         'p_category_id': 'eat',
         'p_amount_cents': 4500,
         'p_occurred_on': '2026-10-05',
@@ -785,6 +795,7 @@ void main() {
     test('an entry with items and a bill saves in one call', () async {
       final sent = await sentBy(
         (repo) => repo.addTransaction(
+          id: 'new',
           categoryId: 'eat',
           amountCents: 450,
           date: DateTime(2026, 10, 5),
@@ -795,6 +806,7 @@ void main() {
       );
       expect(sent.single.url.path, '/rest/v1/rpc/save_entry');
       expect(jsonDecode(sent.single.body), {
+        'p_id': 'new',
         'p_category_id': 'eat',
         'p_amount_cents': 450,
         'p_occurred_on': '2026-10-05',
@@ -882,6 +894,140 @@ void main() {
         'gte.2026-05-01',
         'lt.2026-11-01',
       ]);
+    });
+  });
+
+  group('a retry after a timeout', () {
+    late Map<String, Map<String, Object?>> rows;
+    late Set<String> running;
+    late List<String> calls;
+    late SupabaseFinanceRepository repo;
+
+    setUp(() {
+      rows = {};
+      running = {};
+      calls = [];
+      var first = true;
+      http.Response taken(String constraint) => _json({
+        'code': '23505',
+        'message':
+            'duplicate key value violates unique constraint "$constraint"',
+      }, 409);
+      void repeat(String id) {
+        final repeatId = rows[id]!['repeating_id'] ??= 'r1';
+        running.add(repeatId as String);
+      }
+
+      repo = _repo((request) async {
+        final path = request.url.pathSegments.last;
+        calls.add('${request.method} $path');
+        final body = jsonDecode(request.body) as Map<String, Object?>;
+        final http.Response reply;
+        if (path == 'save_entry' ||
+            (path == 'transactions' && request.method == 'POST')) {
+          final rpc = path == 'save_entry';
+          final id = body[rpc ? 'p_id' : 'id']! as String;
+          if (rows.containsKey(id)) return taken('transactions_pkey');
+          rows[id] = {
+            'amount_cents': body[rpc ? 'p_amount_cents' : 'amount_cents'],
+          };
+          if (body['p_every_month'] == true) repeat(id);
+          reply = http.Response('', 201);
+        } else if (path == 'transactions') {
+          final id = request.url.queryParameters['id']!.substring(3);
+          rows[id]!.addAll(body);
+          reply = _json({'repeating_id': rows[id]!['repeating_id']});
+        } else if (path == 'repeating_entries') {
+          running.clear();
+          reply = http.Response('', 204);
+        } else {
+          repeat(body['p_transaction_id']! as String);
+          reply = _json('r1');
+        }
+        // The first request lands, too late for the phone to hear.
+        if (first) {
+          first = false;
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+        }
+        return reply;
+      });
+    });
+
+    Future<void> add(
+      int cents, {
+      bool everyMonth = false,
+      List<ReceiptLine> items = const [],
+    }) => repo.addTransaction(
+      id: 'one',
+      categoryId: 'eat',
+      amountCents: cents,
+      date: DateTime(2026, 10, 5),
+      everyMonth: everyMonth,
+      items: items,
+    );
+
+    test('leaves one row with the latest values', () async {
+      await expectLater(add(100), throwsA(isA<FinanceFailure>()));
+      await add(250);
+      expect(rows.keys, ['one']);
+      expect(rows['one']!['amount_cents'], 250);
+      expect(running, isEmpty);
+    });
+
+    test('through the RPC too', () async {
+      const items = [ReceiptLine(name: 'Fries', cents: 100, myCents: 100)];
+      await expectLater(add(100, items: items), throwsA(isA<FinanceFailure>()));
+      await add(250, items: items);
+      expect(rows.keys, ['one']);
+      expect(rows['one']!['amount_cents'], 250);
+    });
+
+    test('with Every month still on restarts the repeat fresh', () async {
+      await expectLater(
+        add(100, everyMonth: true),
+        throwsA(isA<FinanceFailure>()),
+      );
+      calls.clear();
+      await add(250, everyMonth: true);
+      expect(calls, [
+        'POST save_entry',
+        'PATCH transactions',
+        'PATCH repeating_entries',
+        'POST start_repeating',
+      ]);
+      expect(running, {'r1'});
+    });
+
+    test('with Every month turned off stops the repeat', () async {
+      await expectLater(
+        add(100, everyMonth: true),
+        throwsA(isA<FinanceFailure>()),
+      );
+      await add(100);
+      expect(rows.keys, ['one']);
+      expect(running, isEmpty);
+    });
+
+    test('other unique rules still fail', () async {
+      final other = _repo(
+        (_) async => _json({
+          'code': '23505',
+          'message':
+              'duplicate key value violates unique constraint '
+              '"transactions_repeating_month_key"',
+        }, 409),
+      );
+      expect(
+        await _failureOf(
+          () => other.addTransaction(
+            id: 'one',
+            categoryId: 'eat',
+            amountCents: 1,
+            date: DateTime(2026, 10),
+          ),
+        ),
+        "Couldn't save it. Try again.",
+      );
     });
   });
 }

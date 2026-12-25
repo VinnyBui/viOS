@@ -68,6 +68,7 @@ class FitnessFailure implements Exception {
 /// Where the phone keeps the workout in progress, finished workouts not
 /// uploaded yet, and the last log it loaded.
 abstract interface class FitnessStore {
+  Iterable<String> get keys;
   String? read(String key);
   Future<void> write(String key, String? value);
 }

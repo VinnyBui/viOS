@@ -49,6 +49,7 @@ SplitGroup _trip({bool settled = false}) => SplitGroup(
 Future<FakeSplitGroupRepository> _pump(
   WidgetTester tester, {
   List<SplitGroup>? groups,
+  FixtureFinanceRepository? finance,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -61,7 +62,7 @@ Future<FakeSplitGroupRepository> _pump(
           FakeAuthRepository(signedIn: true),
         ),
         financeRepositoryProvider.overrideWithValue(
-          FixtureFinanceRepository(demoMonth),
+          finance ?? FixtureFinanceRepository(demoMonth),
         ),
         todayProvider.overrideWithValue(fixtureToday),
         splitGroupRepositoryProvider.overrideWithValue(repository),
@@ -423,5 +424,66 @@ void main() {
     expect(back.people, ['', 'Ben']);
     expect(back.items.first.owners, {1});
     expect(back.items.last.owners, {1});
+  });
+
+  group('adding my share of a bill not saved yet', () {
+    Future<(FakeSplitGroupRepository, FixtureFinanceRepository)> toResult(
+      WidgetTester tester,
+    ) async {
+      final finance = FixtureFinanceRepository(demoMonth);
+      final repository = await _pump(tester, finance: finance);
+      await _tap(tester, find.text('Weekend trip'));
+      await _tap(tester, find.text('Add a bill'));
+      await _tap(tester, find.text('Type it in'));
+      await _tap(tester, find.text('Split evenly'));
+      await _tap(tester, find.text('Bill, with tax'));
+      await tester.enterText(find.byType(TextField).last, '30.00');
+      await _tap(tester, find.widgetWithText(FilledButton, 'Done'));
+      await _tap(tester, find.text('Next: who owes what'));
+      return (repository, finance);
+    }
+
+    int added(FixtureFinanceRepository finance) =>
+        finance.month.transactions.length - demoMonth.transactions.length;
+
+    testWidgets('Save returns to the bill, which can still be added', (
+      tester,
+    ) async {
+      final (repository, finance) = await toResult(tester);
+      await _tap(tester, find.text(r'Add my $10.00'));
+      await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+
+      expect(added(finance), 1);
+      expect(find.text('Added to Finance'), findsOneWidget);
+      expect(find.text(r'Add my $10.00'), findsNothing);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Add to Weekend trip'));
+      expect(repository.groups.single.bills, hasLength(2));
+    });
+
+    testWidgets('closing after add another still counts it as added', (
+      tester,
+    ) async {
+      final (_, finance) = await toResult(tester);
+      await _tap(tester, find.text(r'Add my $10.00'));
+      await _tap(tester, find.text('Save and add another'));
+      await _tap(tester, find.byTooltip('Close'));
+
+      expect(added(finance), 1);
+      expect(find.text('Add to Weekend trip'), findsOneWidget);
+      expect(find.text(r'Add my $10.00'), findsNothing);
+      expect(find.text('Added to Finance'), findsOneWidget);
+    });
+
+    testWidgets('closing without saving keeps the button', (tester) async {
+      final (_, finance) = await toResult(tester);
+      await _tap(tester, find.text(r'Add my $10.00'));
+      await _tap(tester, find.byTooltip('Close'));
+
+      expect(added(finance), 0);
+      expect(find.text(r'Add my $10.00'), findsOneWidget);
+      expect(find.text('Added to Finance'), findsNothing);
+    });
   });
 }
