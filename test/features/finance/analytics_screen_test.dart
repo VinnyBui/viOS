@@ -8,6 +8,7 @@ import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/analytics.dart';
+import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/analytics_screen.dart';
 import 'package:vi_os/features/finance/domain/money.dart';
 import 'package:vi_os/features/finance/presentation/analytics_widgets.dart';
@@ -85,14 +86,48 @@ void main() {
     expect(find.text(comparisonLine(history.comparison!)), findsOneWidget);
     expect(_text('6 months'), findsOneWidget);
     expect(find.byType(SpendingChart), findsOneWidget);
-    expect(_text('Biggest categories'), findsOneWidget);
+    expect(_text('Top spending'), findsOneWidget);
     expect(_text('Other'), findsNothing);
     expect(_text('Top places'), findsOneWidget);
-    expect(_row('Corner Bistro'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _row('Corner Bistro'),
+        matching: find.text('7 visits'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('no place', skipOffstage: false),
       findsOneWidget,
     );
+  });
+
+  testWidgets('places visited once say so instead of listing', (tester) async {
+    await _open(
+      tester,
+      FixtureFinanceRepository(
+        FinanceMonth(
+          month: demoMonth.month,
+          categories: demoMonth.categories,
+          transactions: [
+            Transaction(
+              id: 'once',
+              categoryId: demoMonth.categories
+                  .firstWhere((c) => c.group == BudgetGroup.expenses)
+                  .id,
+              amountCents: 1200,
+              date: fixtureToday,
+              location: 'Kiosk',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('No repeat visits yet', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(_row('Kiosk'), findsNothing);
   });
 
   testWidgets('a bar, a category and a place open their entries', (

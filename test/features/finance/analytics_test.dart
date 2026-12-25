@@ -167,6 +167,30 @@ void main() {
     expect(_sum(history.drillIn(DrillPlace(bistro.key))), 10450);
   });
 
+  test('top places need two visits and rank by visits, then amount', () {
+    SpendingHistory of(List<Transaction> entries) => SpendingHistory(
+      today: _dec(15),
+      categories: _categories,
+      entries: entries,
+    );
+    final top = of([
+      _t('eating', 90000, _dec(1), 'Once Only'),
+      for (var i = 1; i <= 3; i++) _t('eating', 100, _dec(i), 'Often'),
+      for (var i = 1; i <= 2; i++) _t('eating', 200, _dec(i), 'Cheap Twice'),
+      for (var i = 1; i <= 2; i++) _t('eating', 5000, _dec(i), 'Dear Twice'),
+    ]).topPlaces();
+    expect(
+      [for (final p in top.places) (p.name, p.visits)],
+      [('Often', 3), ('Dear Twice', 2), ('Cheap Twice', 2)],
+    );
+    expect(top.unplacedCount, 0);
+
+    final once = of([_t('eating', 100, _dec(1), 'Once Only')]).topPlaces();
+    expect(once.places, isEmpty);
+    expect(once.anyPlaced, isTrue);
+    expect(of([_t('eating', 100, _dec(1))]).topPlaces().anyPlaced, isFalse);
+  });
+
   test('placeKey ignores case, punctuation and a store number', () {
     expect(placeKey('  Corner Bistro #12 '), 'corner bistro');
     expect(placeKey("Joe's Diner."), 'joes diner');

@@ -27,7 +27,7 @@ import 'ask_chat_view.dart';
 import 'month_switcher.dart';
 import 'spending_chart.dart';
 
-/// How this month compares: the total, six months, the biggest categories
+/// How this month compares: the total, six months, the top categories
 /// and the top places. It covers now, whatever month Home is viewing.
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
@@ -313,7 +313,7 @@ class _Page extends StatelessWidget {
             onTap: (m) => _open(context, DrillMonth(m), monthLong(m)),
           ),
         ),
-        const _Heading('Biggest categories', 'This month'),
+        const _Heading('Top spending', 'This month'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
@@ -350,14 +350,19 @@ class _Page extends StatelessWidget {
             children: [
               if (places.places.isEmpty)
                 Text(
-                  'No places yet. Add one to an entry and it shows up here.',
+                  places.anyPlaced
+                      ? 'No repeat visits yet. A place shows up here once '
+                            "you've been twice."
+                      : 'No places yet. Add one to an entry and it shows up '
+                            'here.',
                   style: nothing,
                 ),
               for (final p in places.places)
                 AmountRow(
                   title: p.name,
                   titleWeight: FontWeight.w500,
-                  subtitle: p.visits == 1 ? '1 visit' : '${p.visits} visits',
+                  subtitle: formatMoney(p.cents),
+                  figure: '${p.visits} visits',
                   cents: p.cents,
                   onTap: () => _open(context, DrillPlace(p.key), p.name),
                 ),
