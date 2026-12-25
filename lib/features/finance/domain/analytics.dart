@@ -116,12 +116,19 @@ class PlaceSpend {
 }
 
 class TopPlaces {
-  const TopPlaces({required this.places, required this.unplacedCount});
+  const TopPlaces({
+    required this.places,
+    required this.unplacedCount,
+    required this.anyPlaced,
+  });
 
   final List<PlaceSpend> places;
 
   /// Spending entries left out for having no place.
   final int unplacedCount;
+
+  /// True even when no place has been visited twice.
+  final bool anyPlaced;
 }
 
 sealed class DrillIn {
@@ -305,7 +312,7 @@ class SpendingHistory {
     );
   }
 
-  /// Over the six months, by amount.
+  /// Places visited at least twice over the six months, most visits first.
   TopPlaces topPlaces([int count = 5]) {
     final names = <String, String>{};
     final cents = <String, int>{};
@@ -325,20 +332,23 @@ class SpendingHistory {
     }
     final places =
         [
-          for (final MapEntry(:key, :value) in cents.entries)
-            PlaceSpend(
-              key: key,
-              name: names[key]!,
-              cents: value,
-              visits: visits[key]!,
-            ),
+          for (final MapEntry(:key, :value) in visits.entries)
+            if (value >= 2)
+              PlaceSpend(
+                key: key,
+                name: names[key]!,
+                cents: cents[key]!,
+                visits: value,
+              ),
         ]..sort((a, b) {
-          final bySpend = b.cents - a.cents;
-          return bySpend != 0 ? bySpend : a.key.compareTo(b.key);
+          var order = b.visits - a.visits;
+          if (order == 0) order = b.cents - a.cents;
+          return order != 0 ? order : a.key.compareTo(b.key);
         });
     return TopPlaces(
       places: places.take(count).toList(),
       unplacedCount: unplaced,
+      anyPlaced: visits.isNotEmpty,
     );
   }
 

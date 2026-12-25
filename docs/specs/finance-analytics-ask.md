@@ -23,8 +23,8 @@ Similar apps: [Monarch's assistant](https://help.monarch.com/hc/en-us/articles/1
 - **Spending** = Expenses + Bills + Debt. Savings and income are never in it; each is answered on its own when asked. The page labels it "Spent", with the three parts under it, because Home's "spent" is Expenses only.
 - **This month vs last:** the 1st to today against the same days last month, clamped to that month's length (31 Mar compares with all of Feb). Last month's full total sits beside it as a second figure. Ask uses the same rule and states both date ranges.
 - **6-month chart:** this month plus the five before it, with the current month marked "so far". Months before the first entry are left out, not drawn as zero.
-- **Biggest categories:** this month, top 5 by spending, the rest as "Other". It includes categories since removed from the budget.
-- **Top places:** last 6 months of spending, top 5 by amount with the visit count. Places match after lowercasing, trimming, dropping punctuation and dropping a trailing store number, so "Corner Bistro" and "corner bistro #12" are one. The newest spelling is shown. Real misspellings stay separate, since a wrong merge would silently change a total. Entries with no place are left out, with a line saying how many.
+- **Top spending:** this month, top 5 by spending, the rest as "Other". It includes categories since removed from the budget.
+- **Top places:** last 6 months of spending, top 5 by number of visits, two or more only (see finance-top-places-visits.md). Places match after lowercasing, trimming, dropping punctuation and dropping a trailing store number, so "Corner Bistro" and "corner bistro #12" are one. The newest spelling is shown. Real misspellings stay separate, since a wrong merge would silently change a total. Entries with no place are left out, with a line saying how many.
 - **Split bills:** only `transactions` count toward totals. A group bill is searchable but never summed. If it isn't logged, Ask says "You split this, but it isn't in your entries."
 - **Dates:** "today" is the phone's date. The server accepts it only within a day of its own.
 
@@ -117,7 +117,7 @@ Start on Haiku 5.5 (my call). Move up only if it misses the evaluation bar.
 - **Told in the app:** a line under the Ask box, "Questions and matching entries go to Anthropic's Claude to answer.", with "How it works" opening a sheet with the points above and "Answers can be wrong. Check the entries."
 
 ## Screens and flow
-**Analytics** (`/finance/analytics`, night theme, no cobalt). A tab in the finance nav bar (Home · Budget · Analytics · Split), so no back arrow; Home's Analytics pill goes. Top to bottom: the Ask box (only with access), this month vs last, 6-month chart, biggest categories, top places. It always covers now, whatever month Home is viewing (my call). Charts follow `dataviz`; amounts are tabular and never cut off. The owner picked mock B3 (the dock folds into an Ask button on scroll down; Ask ships in PR 2).
+**Analytics** (`/finance/analytics`, night theme, no cobalt). A tab in the finance nav bar (Home · Budget · Analytics · Split), so no back arrow; Home's Analytics pill goes. Top to bottom: the Ask box (only with access), this month vs last, 6-month chart, top spending, top places. It always covers now, whatever month Home is viewing (my call). Charts follow `dataviz`; amounts are tabular and never cut off. The owner picked mock B3 (the dock folds into an Ask button on scroll down; Ask ships in PR 2).
 
 **Ask.** The box shows sample questions as chips. Sending opens the chat on the same page, with the box at the bottom and the charts a back tap away. An answer is a sentence or two, then its entries (five, then "Show all"). Each opens the existing entry screen. An unlogged group bill is marked "Split only" and opens its group.
 
@@ -142,7 +142,7 @@ Charts load on their own, so an Ask failure never hides them. The first-run tour
 
 ## Added to PR 1 (owner)
 - **Drill in:** tapping a category, a top place or a month bar shows the entries behind that number, newest first; an entry opens the existing Entry screen.
-- **Budget vs actual:** each expense category in Biggest categories shows spent against this month's budget and what's left or over (seal for over). Categories with no budget show the amount only.
+- **Budget vs actual:** each expense category in Top spending shows spent against this month's budget and what's left or over (seal for over). Categories with no budget show the amount only.
 - The owner tests PR 1 on their phone before the PR is opened.
 
 ## Evaluation set

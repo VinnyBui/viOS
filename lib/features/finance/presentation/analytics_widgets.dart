@@ -63,6 +63,7 @@ class AmountRow extends StatelessWidget {
     super.key,
     required this.title,
     required this.cents,
+    this.figure,
     this.subtitle,
     this.below,
     this.onTap,
@@ -72,6 +73,9 @@ class AmountRow extends StatelessWidget {
 
   final String title;
   final int cents;
+
+  /// Shown on the right in place of [cents].
+  final String? figure;
   final String? subtitle;
 
   final Widget? below;
@@ -82,7 +86,7 @@ class AmountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final amountText = formatMoney(cents);
+    final amountText = figure ?? formatMoney(cents);
     final amountStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w700);
     final onTap = this.onTap;
 
