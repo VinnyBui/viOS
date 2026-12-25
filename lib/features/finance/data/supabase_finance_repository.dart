@@ -216,6 +216,8 @@ class SupabaseFinanceRepository implements FinanceRepository {
     });
   }
 
+  /// Items and the bill link are left as the earlier try saved them: the add
+  /// screen can't change them between tries.
   Future<void> _overwriteEarlierTry(
     String id,
     Map<String, Object?> entry, {
