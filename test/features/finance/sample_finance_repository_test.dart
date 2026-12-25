@@ -31,6 +31,7 @@ void main() {
     final before = await repo.loadMonth(now);
     await repo.deleteTransaction(before.transactions.first.id);
     await repo.addTransaction(
+      id: 'new',
       categoryId: before.categories.first.id,
       amountCents: 100,
       date: now,
@@ -45,6 +46,7 @@ void main() {
   test('has no repeats, and ignores the repeat writes', () async {
     final repo = SampleFinanceRepository(now: now);
     await repo.addTransaction(
+      id: 'new',
       categoryId: 'sample-c0',
       amountCents: 100,
       date: now,

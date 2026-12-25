@@ -136,6 +136,7 @@ class SampleFinanceRepository implements FinanceRepository {
 
   @override
   Future<void> addTransaction({
+    required String id,
     required String categoryId,
     required int amountCents,
     required DateTime date,

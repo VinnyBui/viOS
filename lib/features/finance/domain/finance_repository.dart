@@ -17,7 +17,11 @@ abstract interface class FinanceRepository {
   /// Logs [amountCents] (always positive) against [categoryId] on the day
   /// of [date]. [items] and [splitBillId] come from the split it was logged
   /// from. With [everyMonth], it also starts repeating. All or nothing.
+  ///
+  /// [id] is made on the phone. Calling again with it, after a failure that
+  /// may still have saved, leaves one entry with the latest values.
   Future<void> addTransaction({
+    required String id,
     required String categoryId,
     required int amountCents,
     required DateTime date,

@@ -193,6 +193,7 @@ void main() {
     await tester.tap(find.byTooltip('Home'));
     await tester.pumpAndSettle();
     await repository.addTransaction(
+      id: 'new',
       categoryId: 'eat',
       amountCents: 12345,
       date: fixtureToday,

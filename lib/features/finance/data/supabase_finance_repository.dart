@@ -174,6 +174,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
   @override
   Future<void> addTransaction({
+    required String id,
     required String categoryId,
     required int amountCents,
     required DateTime date,
@@ -191,22 +192,61 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'note': note.trim(),
       'location': place.isEmpty ? null : place,
     };
-    return _guard("Couldn't save it. Try again.", () {
-      if (items.isNotEmpty || splitBillId != null) {
-        return _saveEntry(entry, {
-          'p_items': _itemRows(items),
-          'p_split_bill_id': splitBillId,
-          'p_every_month': everyMonth,
-        });
+    return _guard("Couldn't save it. Try again.", () async {
+      try {
+        if (items.isEmpty && splitBillId == null && !everyMonth) {
+          await _client.from('transactions').insert({'id': id, ...entry});
+        } else {
+          await _saveEntry(
+            {'id': id, ...entry},
+            {
+              'p_items': _itemRows(items),
+              'p_split_bill_id': splitBillId,
+              'p_every_month': everyMonth,
+            },
+          );
+        }
+      } on PostgrestException catch (e) {
+        // Only this id being taken means an earlier try landed.
+        if (e.code != _duplicate || !e.message.contains('transactions_pkey')) {
+          rethrow;
+        }
+        await _overwriteEarlierTry(id, entry, everyMonth: everyMonth);
       }
-      return everyMonth
-          ? _client.rpc<void>('add_repeating_transaction', params: _args(entry))
-          : _client.from('transactions').insert(entry);
     });
   }
 
-  /// An entry with items or a bill link goes through one RPC, so none of it
-  /// is saved without the rest.
+  Future<void> _overwriteEarlierTry(
+    String id,
+    Map<String, Object?> entry, {
+    required bool everyMonth,
+  }) async {
+    final row = await _client
+        .from('transactions')
+        .update(entry)
+        .eq('id', id)
+        .select('repeating_id')
+        .single();
+    // start_repeating leaves a running repeat's day and month alone, and
+    // rebuilds them only for a stopped one.
+    if (row['repeating_id'] case final String repeatingId) {
+      await _stop(repeatingId);
+    }
+    if (everyMonth) await _start(id);
+  }
+
+  Future<String> _start(String transactionId) => _client.rpc<String>(
+    'start_repeating',
+    params: {'p_transaction_id': transactionId},
+  );
+
+  Future<void> _stop(String repeatingId) => _client
+      .from('repeating_entries')
+      .update({'stopped_at': _today().toUtc().toIso8601String()})
+      .eq('id', repeatingId);
+
+  /// An entry with items, a bill link or a repeat goes through one RPC, so
+  /// none of it is saved without the rest.
   Future<void> _saveEntry(
     Map<String, Object?> entry,
     Map<String, Object?> more,
@@ -270,19 +310,13 @@ class SupabaseFinanceRepository implements FinanceRepository {
   @override
   Future<String> startRepeating(String transactionId) => _guard(
     "Couldn't turn on Every month. Try again.",
-    () => _client.rpc<String>(
-      'start_repeating',
-      params: {'p_transaction_id': transactionId},
-    ),
+    () => _start(transactionId),
   );
 
   @override
   Future<void> stopRepeating(String repeatingId) => _guard(
     "Couldn't turn off Every month. Try again.",
-    () => _client
-        .from('repeating_entries')
-        .update({'stopped_at': _today().toUtc().toIso8601String()})
-        .eq('id', repeatingId),
+    () => _stop(repeatingId),
   );
 
   @override

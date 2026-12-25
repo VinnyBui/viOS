@@ -6,6 +6,7 @@ import 'package:vi_os/core/router/app_router.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/domain/finance_repository.dart';
 import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
@@ -19,15 +20,18 @@ Future<FixtureFinanceRepository> _pump(
   double textScale = 1,
   String? saveFailsWith,
   bool openAdd = true,
+  FixtureFinanceRepository? fake,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  final repository = FixtureFinanceRepository(
-    month ?? freshMonth,
-    saveFailsWith: saveFailsWith,
-  );
+  final repository =
+      fake ??
+      FixtureFinanceRepository(
+        month ?? freshMonth,
+        saveFailsWith: saveFailsWith,
+      );
   final router = GoRouter(
     initialLocation: Routes.finance,
     routes: [
@@ -67,6 +71,40 @@ Future<FixtureFinanceRepository> _pump(
   await tester.pumpAndSettle();
   if (openAdd) await _openAdd(tester);
   return repository;
+}
+
+/// The first save lands, but the phone never hears back.
+class _LostReply extends FixtureFinanceRepository {
+  _LostReply() : super(freshMonth);
+
+  final ids = <String>[];
+
+  @override
+  Future<void> addTransaction({
+    required String id,
+    required String categoryId,
+    required int amountCents,
+    required DateTime date,
+    String note = '',
+    String? location,
+    bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
+  }) async {
+    ids.add(id);
+    await super.addTransaction(
+      id: id,
+      categoryId: categoryId,
+      amountCents: amountCents,
+      date: date,
+      note: note,
+      location: location,
+      everyMonth: everyMonth,
+      items: items,
+      splitBillId: splitBillId,
+    );
+    if (ids.length == 1) throw const FinanceFailure('No reply.');
+  }
 }
 
 Future<void> _openAdd(WidgetTester tester) async {
@@ -153,6 +191,31 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Every month'), findsOneWidget);
     });
+  });
+
+  testWidgets('a retry reuses the id; the next entry gets a new one', (
+    tester,
+  ) async {
+    final repository = _LostReply();
+    await _pump(tester, fake: repository);
+    await _type(tester, '12');
+    await tester.tap(find.text('Save and add another'));
+    await tester.pumpAndSettle();
+    expect(find.text('No reply.'), findsOneWidget);
+
+    await _type(tester, '5');
+    await tester.tap(find.text('Save and add another'));
+    await tester.pumpAndSettle();
+    expect(repository.month.transactions.single.amountCents, 12500);
+
+    await _type(tester, '7');
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+
+    final [first, retry, next] = repository.ids;
+    expect(retry, first);
+    expect(next, isNot(first));
+    expect(repository.month.transactions, hasLength(2));
   });
 
   testWidgets('save logs the entry and Home shows it', (tester) async {

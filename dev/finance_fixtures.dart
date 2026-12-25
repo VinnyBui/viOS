@@ -720,6 +720,7 @@ class FixtureFinanceRepository implements FinanceRepository {
 
   @override
   Future<void> addTransaction({
+    required String id,
     required String categoryId,
     required int amountCents,
     required DateTime date,
@@ -731,7 +732,7 @@ class FixtureFinanceRepository implements FinanceRepository {
   }) async {
     _check(saveFailsWith ?? failWith);
     final entry = Transaction(
-      id: 'added${_all.length}',
+      id: id,
       categoryId: categoryId,
       amountCents: amountCents,
       date: DateTime(date.year, date.month, date.day),
@@ -740,8 +741,14 @@ class FixtureFinanceRepository implements FinanceRepository {
       items: items,
       splitBillId: splitBillId,
     );
-    _add(entry);
-    if (everyMonth) await startRepeating(entry.id);
+    final old = _find(id);
+    if (old == null) {
+      _add(entry);
+    } else {
+      _replace(entry.copyWith(repeatingId: () => old.repeatingId));
+      if (old.repeatingId case final repeat?) stopped.add(repeat);
+    }
+    if (everyMonth) await startRepeating(id);
   }
 
   @override

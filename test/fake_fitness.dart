@@ -232,6 +232,9 @@ class MemoryFitnessStore implements FitnessStore {
   final values = <String, String>{};
 
   @override
+  Iterable<String> get keys => values.keys;
+
+  @override
   String? read(String key) => values[key];
 
   @override
