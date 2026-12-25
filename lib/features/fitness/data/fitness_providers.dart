@@ -171,13 +171,24 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     return written;
   }
 
-  /// The upload running now. One at a time, and edits wait for it, so it
-  /// can't send a workout back up after it was renamed or deleted.
-  Future<void>? _uploading;
+  /// The upload or edit running now.
+  Future<void>? _busy;
 
-  Future<void> _uploadDone() async {
-    while (_uploading != null) {
-      await _uploading;
+  /// Uploads and edits take turns, so an upload can't send a workout back up
+  /// while it's being renamed or deleted.
+  Future<T> _inTurn<T>(Future<T> Function() run) async {
+    // Checked and claimed here with no await between, so two waiters can't
+    // both get the turn.
+    while (_busy != null) {
+      await _busy;
+    }
+    final done = Completer<void>();
+    _busy = done.future;
+    try {
+      return await run();
+    } finally {
+      _busy = null;
+      done.complete();
     }
   }
 
@@ -236,41 +247,33 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
   /// Uploads waiting workouts oldest first. Being offline stops the queue
   /// where it is, so none is skipped; a workout the server refuses for good
   /// is set aside so the ones after it still go.
-  Future<void> _upload(FitnessRepository repo, {bool skipStuck = false}) async {
-    await _uploadDone();
-    final done = Completer<void>();
-    _uploading = done.future;
-    final keys = _keys;
-    try {
-      for (final next in _queue) {
-        // Someone else signed in: these aren't theirs to send.
-        if (keys.pending != _keys.pending) return;
-        if (skipStuck && _stuck.contains(next.session.id)) continue;
-        try {
-          await repo.save(next.session, next.exercises);
-        } on FitnessFailure catch (f) {
-          if (!f.permanent) return;
-          _stuck.add(next.session.id);
-          continue;
+  Future<void> _upload(FitnessRepository repo, {bool skipStuck = false}) =>
+      _inTurn(() async {
+        final keys = _keys;
+        for (final next in _queue) {
+          // Someone else signed in: these aren't theirs to send.
+          if (keys.pending != _keys.pending) return;
+          if (skipStuck && _stuck.contains(next.session.id)) continue;
+          try {
+            await repo.save(next.session, next.exercises);
+          } on FitnessFailure catch (f) {
+            if (!f.permanent) return;
+            _stuck.add(next.session.id);
+            continue;
+          }
+          if (keys.pending != _keys.pending) return;
+          await _mutatePending(
+            (all) => [
+              for (final p in all)
+                if (p.session.id != next.session.id) p,
+            ],
+          );
         }
-        if (keys.pending != _keys.pending) return;
-        await _mutatePending(
-          (all) => [
-            for (final p in all)
-              if (p.session.id != next.session.id) p,
-          ],
-        );
-      }
-    } finally {
-      _uploading = null;
-      done.complete();
-    }
-  }
+      });
 
   /// Tries the waiting workouts again without reloading unless something
   /// changed. Returns whether any can still be uploaded.
   Future<bool> uploadWaiting() async {
-    await _uploadDone();
     final keys = _keys.pending;
     final before = (_queue.length, _stuck.length);
     await _upload(ref.read(fitnessRepositoryProvider), skipStuck: true);
@@ -504,37 +507,38 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
   Future<void> deleteExercise(String exerciseId) async {
     final before = state.value ?? FitnessLog.empty;
     state = AsyncData(before.withoutExercise(exerciseId));
-    final waited = _uploading != null;
-    await _uploadDone();
-    final onlyHere =
-        _queue.any((p) => p.exercises.any((e) => e.id == exerciseId)) &&
-        _cached()?.exercise(exerciseId) == null;
-    if (!onlyHere) {
-      try {
-        await ref.read(fitnessRepositoryProvider).deleteExercise(exerciseId);
-      } on FitnessFailure {
-        state = AsyncData(before);
-        rethrow;
+    final waited = _busy != null;
+    await _inTurn(() async {
+      final onlyHere =
+          _queue.any((p) => p.exercises.any((e) => e.id == exerciseId)) &&
+          _cached()?.exercise(exerciseId) == null;
+      if (!onlyHere) {
+        try {
+          await ref.read(fitnessRepositoryProvider).deleteExercise(exerciseId);
+        } on FitnessFailure {
+          state = AsyncData(before);
+          rethrow;
+        }
       }
-    }
-    // The queue may have changed while the server was answering.
-    await _mutatePending(
-      (all) => [
-        for (final p in all)
-          if (p.session.withoutExercise(exerciseId) case final kept
-              when kept.exercises.isNotEmpty)
-            (
-              session: kept,
-              exercises: [
-                for (final e in p.exercises)
-                  if (e.id != exerciseId) e,
-              ],
-            ),
-      ],
-    );
-    await _store.write(_keys.log, jsonEncode(state.value!.toJson()));
-    // The upload's reload may have read the server before the delete.
-    if (waited) ref.invalidateSelf();
+      // The queue may have changed while the server was answering.
+      await _mutatePending(
+        (all) => [
+          for (final p in all)
+            if (p.session.withoutExercise(exerciseId) case final kept
+                when kept.exercises.isNotEmpty)
+              (
+                session: kept,
+                exercises: [
+                  for (final e in p.exercises)
+                    if (e.id != exerciseId) e,
+                ],
+              ),
+        ],
+      );
+      await _store.write(_keys.log, jsonEncode(state.value!.toJson()));
+      // The upload's reload may have read the server before the delete.
+      if (waited) ref.invalidateSelf();
+    });
   }
 
   /// Shows [onLog] at once. A workout still waiting to upload is changed in
@@ -548,25 +552,26 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
   ) async {
     final before = state.value ?? FitnessLog.empty;
     state = AsyncData(onLog(before));
-    final waited = _uploading != null;
-    await _uploadDone();
-    if (_queue.any((p) => p.session.id == workoutId)) {
-      await _mutatePending(
-        (all) => [
-          for (final p in all)
-            if (p.session.id != workoutId) p else ?onPending(p),
-        ],
-      );
-      return;
-    }
-    try {
-      await onServer(ref.read(fitnessRepositoryProvider));
-    } on FitnessFailure {
-      state = AsyncData(before);
-      rethrow;
-    }
-    await _store.write(_keys.log, jsonEncode(state.value!.toJson()));
-    if (waited) ref.invalidateSelf();
+    final waited = _busy != null;
+    await _inTurn(() async {
+      if (_queue.any((p) => p.session.id == workoutId)) {
+        await _mutatePending(
+          (all) => [
+            for (final p in all)
+              if (p.session.id != workoutId) p else ?onPending(p),
+          ],
+        );
+        return;
+      }
+      try {
+        await onServer(ref.read(fitnessRepositoryProvider));
+      } on FitnessFailure {
+        state = AsyncData(before);
+        rethrow;
+      }
+      await _store.write(_keys.log, jsonEncode(state.value!.toJson()));
+      if (waited) ref.invalidateSelf();
+    });
   }
 }
 

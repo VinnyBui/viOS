@@ -19,13 +19,21 @@ class _Repo extends FakeFitnessRepository {
   _Repo() : super(sampleLog());
 
   var tries = 0;
+  var running = 0;
+  var mostAtOnce = 0;
   Completer<void>? hold;
 
   @override
   Future<void> save(Workout session, List<Exercise> exercises) async {
     tries++;
-    await hold?.future;
-    await super.save(session, exercises);
+    running++;
+    if (running > mostAtOnce) mostAtOnce = running;
+    try {
+      await hold?.future;
+      await super.save(session, exercises);
+    } finally {
+      running--;
+    }
   }
 }
 
@@ -154,6 +162,24 @@ void main() {
     repo.hold!.complete();
     await tester.pump();
     await tester.pump();
+    expect(repo.saves, 1);
+  });
+
+  testWidgets('two callers waiting on one upload still take turns', (
+    tester,
+  ) async {
+    await pump(tester);
+    await finishOffline(tester);
+    repo
+      ..failWith = null
+      ..hold = Completer();
+    await wait(tester);
+    final notifier = container.read(fitnessLogProvider.notifier);
+    final waiting = [notifier.uploadWaiting(), notifier.uploadWaiting()];
+    repo.hold!.complete();
+    await Future.wait(waiting);
+    await tester.pumpAndSettle();
+    expect(repo.mostAtOnce, 1);
     expect(repo.saves, 1);
   });
 
