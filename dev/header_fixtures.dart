@@ -69,6 +69,23 @@ final headerCases = <(String, FinanceMonth, DateTime)>[
     fixtureToday,
   ),
   ('last_day', _month([('Coffee', 10000, 9999)]), DateTime(2026, 10, 31)),
+  (
+    'mock',
+    _month([
+      ('Miscellaneous', 20000, 29000),
+      ('Shopping', 15000, 23450),
+      ('Transport', 12000, 19000),
+      ('Groceries', 40000, 38000),
+      ('Household', 10000, 9000),
+    ]),
+    DateTime(2026, 10, 24),
+  ),
+  (
+    'nothing_over',
+    _month([('Groceries', 40000, 34000), ('Misc', 25000, 0)]),
+    DateTime(2026, 10, 24),
+  ),
+  ('at_budget', _month([('Coffee', 10000, 10000)]), DateTime(2026, 10, 30)),
 ];
 
 const headerSizes = [

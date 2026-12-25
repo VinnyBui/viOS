@@ -98,8 +98,8 @@ void main() {
         .evaluate()
         .map((e) => (e.renderObject! as RenderBox).size.width)
         .reduce(math.max);
-    // The note line, the longest bar, stays its 300px.
-    expect(widest, 300);
+    // The note line, the longest bar, stays its 240px.
+    expect(widest, 240);
     gate.complete();
     await tester.pumpAndSettle();
   });
@@ -213,7 +213,7 @@ void main() {
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Left overall'), findsOneWidget);
+    expect(find.textContaining('left overall'), findsOneWidget);
     expect(find.text('Still loading. Check your connection.'), findsNothing);
     expect(tester.takeException(), isNull);
   });

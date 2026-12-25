@@ -114,7 +114,7 @@ void main() {
 
     await tester.tap(find.text('Back to October'));
     await tester.pumpAndSettle();
-    expect(find.text('Left overall'), findsOneWidget);
+    expect(find.textContaining('left overall'), findsOneWidget);
     expect(find.text('Past month'), findsNothing);
   });
 
@@ -143,8 +143,31 @@ void main() {
       find.textContaining('${demoMonth.expenses.first.name} ended'),
       findsOneWidget,
     );
-    expect(find.text('Unspent'), findsOneWidget);
+    expect(find.textContaining('unspent'), findsOneWidget);
     expect(find.textContaining('to go'), findsNothing);
+  });
+
+  testWidgets('a past month over overall has no days', (tester) async {
+    final budget = demoMonth.expenses.fold(0, (s, c) => s + c.budgetCents);
+    await _pump(
+      tester,
+      const FinanceHomeScreen(),
+      viewed: DateTime(2026, 9),
+      september: FinanceMonth(
+        month: DateTime(2026, 9),
+        categories: demoMonth.categories,
+        transactions: [
+          Transaction(
+            id: 's1',
+            categoryId: demoMonth.expenses.first.id,
+            amountCents: budget + 6410,
+            date: DateTime(2026, 9, 3),
+          ),
+        ],
+      ),
+    );
+
+    expect(find.text(r'$64.10 over overall'), findsOneWidget);
   });
 
   testWidgets('an entry from a past month is dated its last day', (

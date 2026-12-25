@@ -203,7 +203,7 @@ void main() {
     );
     expect(added.splitBillId, isNull);
     // Back Home, with the split behind it gone.
-    expect(find.text('Left overall'), findsOneWidget);
+    expect(find.textContaining('left overall'), findsOneWidget);
   });
 
   testWidgets('a discount on the whole bill, from the scan or typed', (

@@ -187,7 +187,7 @@ void main() {
     expect(added.location, 'Hayes St');
 
     expect(find.text('New entry'), findsNothing);
-    expect(find.text(r'$751.60'), findsOneWidget);
+    expect(find.textContaining(r'$751.60 left overall'), findsOneWidget);
     expect(find.text('Hayes St'), findsOneWidget);
     expect(find.text('Noodle Bar'), findsNothing);
   });
