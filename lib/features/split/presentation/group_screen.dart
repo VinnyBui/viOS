@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/cobalt.dart';
 import '../../finance/data/finance_providers.dart';
 import '../../finance/domain/money.dart';
 import '../data/split_group_providers.dart';
@@ -526,85 +525,73 @@ class _GroupShareCard extends StatelessWidget {
         color: NightColors.ground,
         child: SizedBox(
           width: 390,
-          child: Stack(
-            children: [
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: CobaltField(height: 220, drift: false),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      group.name,
-                      style: text.headlineMedium?.copyWith(
-                        color: AppColors.ink,
-                      ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  group.name,
+                  style: text.headlineMedium?.copyWith(color: AppColors.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$date · ${formatMoney(_transfersCents(transfers))}',
+                  style: text.bodyMedium?.copyWith(color: NightColors.note),
+                ),
+                const SizedBox(height: 12),
+                for (final (k, t) in transfers.indexed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      border: k == transfers.length - 1
+                          ? null
+                          : const Border(
+                              bottom: BorderSide(color: NightColors.rule),
+                            ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$date · ${formatMoney(_transfersCents(transfers))}',
-                      style: text.bodyMedium?.copyWith(color: NightColors.note),
-                    ),
-                    const SizedBox(height: 12),
-                    for (final (k, t) in transfers.indexed)
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          border: k == transfers.length - 1
-                              ? null
-                              : const Border(
-                                  bottom: BorderSide(color: NightColors.rule),
-                                ),
-                        ),
-                        child: Row(
-                          children: [
-                            Face(
-                              person: _indexOf(t.from),
-                              initials: initials[_indexOf(t.from)],
-                              size: 32,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                _shareLine(group, t),
-                                style: text.titleMedium,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              formatMoney(t.cents),
-                              style: text.titleLarge?.copyWith(
-                                fontFamily: AppFonts.sans,
-                                fontFeatures: AppFonts.tabular,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                    child: Row(
                       children: [
+                        Face(
+                          person: _indexOf(t.from),
+                          initials: initials[_indexOf(t.from)],
+                          size: 32,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _shareLine(group, t),
+                            style: text.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         Text(
-                          'viOS',
-                          style: text.titleSmall?.copyWith(
-                            fontFamily: AppFonts.serif,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.inkSoft,
+                          formatMoney(t.cents),
+                          style: text.titleLarge?.copyWith(
+                            fontFamily: AppFonts.sans,
+                            fontFeatures: AppFonts.tabular,
+                            color: AppColors.ink,
                           ),
                         ),
                       ],
                     ),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      'viOS',
+                      style: text.titleSmall?.copyWith(
+                        fontFamily: AppFonts.serif,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
