@@ -10,12 +10,7 @@ import '../theme/motion.dart';
 /// across it and a faint grain, fading into the ground before the content
 /// starts. Decorative, so it's hidden from screen readers.
 class CobaltField extends StatelessWidget {
-  const CobaltField({
-    super.key,
-    this.height = 400,
-    this.drift = true,
-    this.fade = true,
-  });
+  const CobaltField({super.key, this.height = 400, this.fade = true});
 
   /// Null fills the space it is given.
   final double? height;
@@ -24,9 +19,6 @@ class CobaltField extends StatelessWidget {
   /// cobalt all the way down.
   final bool fade;
 
-  /// False for pictures drawn off screen, which only ever show one frame.
-  final bool drift;
-
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
@@ -34,7 +26,6 @@ class CobaltField extends StatelessWidget {
         height: height,
         width: double.infinity,
         child: _DriftingLight(
-          drift: drift,
           fades: fade,
           painter: (t) => _FieldPainter(t, fade: fade),
         ),
@@ -94,14 +85,9 @@ class CobaltCard extends StatelessWidget {
 /// still under reduced motion. The grain sits on its own layer so it's
 /// painted once, not every frame.
 class _DriftingLight extends StatefulWidget {
-  const _DriftingLight({
-    required this.painter,
-    this.drift = true,
-    this.fades = false,
-  });
+  const _DriftingLight({required this.painter, this.fades = false});
 
   final CustomPainter Function(Animation<double> t) painter;
-  final bool drift;
 
   /// Fades the grain out with the field, so none of it lands on the ground.
   final bool fades;
@@ -121,7 +107,7 @@ class _DriftingLightState extends State<_DriftingLight>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.drift && Motion.ambient && !Motion.reduced(context)) {
+    if (Motion.ambient && !Motion.reduced(context)) {
       if (!_controller.isAnimating) _controller.repeat(reverse: true);
     } else {
       _controller.stop();
