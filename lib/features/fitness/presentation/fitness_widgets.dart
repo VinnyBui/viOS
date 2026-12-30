@@ -592,8 +592,11 @@ String clockTime(DateTime d) {
       '${d.hour < 12 ? 'am' : 'pm'}';
 }
 
-String duration(DateTime from, DateTime to) {
-  final m = to.difference(from).inMinutes.clamp(0, 24 * 60);
+String duration(DateTime from, DateTime to) =>
+    span(Duration(minutes: to.difference(from).inMinutes.clamp(0, 24 * 60)));
+
+String span(Duration d) {
+  final m = d.inMinutes;
   if (m < 60) return '$m min';
   return '${m ~/ 60} h ${m % 60} min';
 }

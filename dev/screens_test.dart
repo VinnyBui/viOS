@@ -322,6 +322,7 @@ Future<void> _app(
 
   FinanceRepository? finance,
   FakeAskRepository? ask,
+  DateTime Function()? fitnessClock,
 }) => _pump(tester, [
   askRepositoryProvider.overrideWithValue(ask ?? FakeAskRepository()),
   walletAccessChannelProvider.overrideWithValue(_WalletAccess(walletOn)),
@@ -366,7 +367,9 @@ Future<void> _app(
   fakeCatalogOverride,
   fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
   fitnessUserIdProvider.overrideWithValue('test-user'),
-  fitnessClockProvider.overrideWithValue(() => DateTime(2026, 11, 16, 18, 34)),
+  fitnessClockProvider.overrideWithValue(
+    fitnessClock ?? () => DateTime(2026, 11, 16, 18, 34),
+  ),
 ]);
 
 /// A lifter with linked, custom and unmatched exercises and eight weeks of
@@ -1003,6 +1006,22 @@ void main() {
     await _shot(tester, 'activities_resume', {
       1: find.text('Resume Chest day'),
     });
+  });
+
+  testWidgets('fitness, a workout left open overnight', (tester) async {
+    var now = DateTime(2026, 11, 16, 18, 24);
+    await _app(tester, fitnessClock: () => now);
+    await _tap(tester, find.bySemanticsLabel('Menu'));
+    await _tap(tester, find.text('Fitness'));
+    await _tap(tester, find.byTooltip('Record'));
+    await _tap(tester, find.text('Chest day'));
+    now = DateTime(2026, 11, 16, 19, 12);
+    await _tap(tester, find.text('Log set 1'));
+    now = DateTime(2026, 11, 17, 6, 4);
+    await _tap(tester, find.text('Finish'));
+    await _shot(tester, 'finish_overnight', {1: find.text('Duration')});
+    await _tap(tester, find.text('Duration'));
+    await _shot(tester, 'finish_duration');
   });
 
   testWidgets('fitness, repeat cards with matched exercises', (tester) async {

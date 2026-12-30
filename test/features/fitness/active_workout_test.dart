@@ -124,6 +124,27 @@ void main() {
   });
 
   group('ActiveWorkout', () {
+    test('the last set time survives a save, edits and deletes', () {
+      final at = DateTime(2026, 11, 16, 19, 12);
+      final w = chest()
+          .logSet(at)
+          .replaceSet(0)
+          .deleteSet(0)
+          .goTo(1)
+          .setWeight(50);
+      expect(w.lastSetAt, at);
+      final back = ActiveWorkout.fromJson(
+        (jsonDecode(jsonEncode(w.toJson())) as Map).cast(),
+      );
+      expect(back.lastSetAt, at);
+    });
+
+    test('a workout saved without a last set time still loads', () {
+      final json = chest().logSet().toJson();
+      expect(json, isNot(contains('last_set_at')));
+      expect(ActiveWorkout.fromJson(json).lastSetAt, isNull);
+    });
+
     test(
       'repeat brings the past exercises, no sets, numbers from last time',
       () {

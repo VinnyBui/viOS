@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +31,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   int? _editing;
   var _saving = false;
 
+  /// The duration picked on the finish screen. Leaving that screen drops it,
+  /// so it's worked out again from what's been logged since.
+  Duration? _length;
+
   WorkoutController get _ctrl => ref.read(workoutProvider.notifier);
 
   FitnessLog get _log => ref.read(fitnessLogProvider).value ?? FitnessLog.empty;
@@ -36,6 +42,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   void _show(_Mode mode) => setState(() {
     _mode = mode;
     _editing = null;
+    _length = null;
   });
 
   void _change(ActiveWorkout Function(ActiveWorkout) edit) =>
@@ -101,7 +108,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   void _logSet() {
     HapticFeedback.lightImpact();
     final editing = _editing;
-    _change((w) => editing == null ? w.logSet() : w.replaceSet(editing));
+    final now = ref.read(fitnessClockProvider)();
+    _change((w) => editing == null ? w.logSet(now) : w.replaceSet(editing));
     setState(() => _editing = null);
   }
 
@@ -124,9 +132,22 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       );
   }
 
-  Future<void> _finish() async {
+  Future<void> _changeLength(Duration? current, Duration open) async {
+    final picked = await showModalBottomSheet<Duration>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: NightColors.card,
+      showDragHandle: true,
+      builder: (context) => _DurationPad(start: current, open: open),
+    );
+    if (picked != null && mounted) setState(() => _length = picked);
+  }
+
+  Future<void> _finish(Duration length) async {
     setState(() => _saving = true);
-    await _ctrl.finish();
+    await _ctrl.finish(length);
     if (mounted) context.go(Routes.fitness);
   }
 
@@ -205,7 +226,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                 workout: workout,
                 now: now,
                 saving: _saving,
+                picked: _length,
                 onBack: () => _show(_Mode.log),
+                onChangeLength: _changeLength,
                 onSave: _finish,
               ),
             },
@@ -1041,31 +1064,18 @@ class _WeightPadState extends State<_WeightPad> {
               ),
             ),
             const SizedBox(height: 8),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              childAspectRatio: 2.2,
-              children: [
-                for (final k in keys)
-                  TextButton(
-                    onPressed: () => _press(k),
-                    style: TextButton.styleFrom(
-                      textStyle: numberStyle(theme.textTheme.headlineSmall)
-                          ?.copyWith(fontWeight: FontWeight.w500),
+            _NumberPad(
+              keys: keys,
+              grid: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                childAspectRatio: 2.2,
+              ),
+              onKey: _press,
+              onDelete: _typed.isEmpty
+                  ? null
+                  : () => setState(
+                      () => _typed = _typed.substring(0, _typed.length - 1),
                     ),
-                    child: Text(k, semanticsLabel: k == '.' ? 'Point' : k),
-                  ),
-                IconButton(
-                  onPressed: _typed.isEmpty
-                      ? null
-                      : () => setState(
-                          () => _typed = _typed.substring(0, _typed.length - 1),
-                        ),
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.backspace_outlined),
-                ),
-              ],
             ),
             const SizedBox(height: 8),
             FilledButton(
@@ -1075,6 +1085,264 @@ class _WeightPadState extends State<_WeightPad> {
               child: const Text('Done'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Digit keys with delete last. An empty key leaves its place blank.
+class _NumberPad extends StatelessWidget {
+  const _NumberPad({
+    required this.keys,
+    required this.grid,
+    required this.onKey,
+    required this.onDelete,
+  });
+
+  final List<String> keys;
+  final SliverGridDelegate grid;
+  final ValueChanged<String> onKey;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GridView(
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: grid,
+      children: [
+        for (final k in keys)
+          if (k.isEmpty)
+            const SizedBox.shrink()
+          else
+            TextButton(
+              onPressed: () => onKey(k),
+              style: TextButton.styleFrom(
+                textStyle: numberStyle(theme.textTheme.headlineSmall)
+                    ?.copyWith(fontWeight: FontWeight.w500),
+              ),
+              child: Text(k, semanticsLabel: k == '.' ? 'Point' : k),
+            ),
+        IconButton(
+          onPressed: onDelete,
+          tooltip: 'Delete',
+          icon: const Icon(Icons.backspace_outlined),
+        ),
+      ],
+    );
+  }
+}
+
+/// Types a workout's duration in minutes, from 1 up to the [open] time.
+class _DurationPad extends StatefulWidget {
+  const _DurationPad({required this.start, required this.open});
+
+  final Duration? start;
+  final Duration open;
+
+  @override
+  State<_DurationPad> createState() => _DurationPadState();
+}
+
+class _DurationPadState extends State<_DurationPad> {
+  var _typed = '';
+
+  void _press(String key) {
+    if (_typed.length >= 5) return;
+    setState(() => _typed = _typed == '0' ? key : '$_typed$key');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final start = widget.start?.inMinutes ?? 0;
+    final minutes = int.tryParse(_typed);
+    final error = switch (minutes) {
+      null => null,
+      < 1 => 'At least 1 min',
+      final m when m > widget.open.inMinutes => 'At most ${span(widget.open)}',
+      _ => null,
+    };
+    final shown = minutes ?? start;
+    final line = error ?? (shown >= 60 ? span(Duration(minutes: shown)) : '');
+    return SingleChildScrollView(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Duration',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                label: _typed.isEmpty ? 'No minutes typed' : '$_typed minutes',
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        _typed.isEmpty ? '$start' : _typed,
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          color: _typed.isEmpty ? AppColors.inkMuted : null,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('min', style: theme.textTheme.titleMedium),
+                    ],
+                  ),
+                ),
+              ),
+              Semantics(
+                liveRegion: error != null,
+                child: Text(
+                  line,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: error == null ? AppColors.inkSoft : AppColors.seal,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              _NumberPad(
+                keys: const [
+                  '1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', //
+                ],
+                grid: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  // Grows with the text so big digits aren't clipped.
+                  mainAxisExtent: math.max(
+                    52,
+                    MediaQuery.textScalerOf(context).scale(36),
+                  ),
+                ),
+                onKey: _press,
+                onDelete: _typed.isEmpty
+                    ? null
+                    : () => setState(
+                        () => _typed = _typed.substring(0, _typed.length - 1),
+                      ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: minutes == null || error != null
+                    ? null
+                    : () =>
+                          Navigator.of(context).pop(Duration(minutes: minutes)),
+                child: const Text('Done'),
+              ),
+              const SizedBox(height: 4),
+              _KeepButton(
+                open: widget.open,
+                onPressed: () => Navigator.of(context).pop(widget.open),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keeps the whole time the workout was open.
+class _KeepButton extends StatelessWidget {
+  const _KeepButton({required this.open, required this.onPressed});
+
+  final Duration open;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: AppColors.inkSoft,
+      minimumSize: const Size.fromHeight(48),
+    ),
+    onPressed: onPressed,
+    child: Text('Keep ${span(open)}', textAlign: TextAlign.center),
+  );
+}
+
+class _DurationCard extends StatelessWidget {
+  const _DurationCard({
+    required this.value,
+    required this.reason,
+    required this.onTap,
+  });
+
+  final String value, reason;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radius = BorderRadius.circular(14);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: 'Duration, $value. $reason',
+      onTapHint: 'change the duration',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: NightColors.card,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          Text(
+                            'Duration',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Text(value, style: theme.textTheme.titleMedium),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: AppColors.inkSoft,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  reason,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.inkSoft,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1320,14 +1588,22 @@ class _DoneView extends StatelessWidget {
     required this.workout,
     required this.now,
     required this.saving,
+    required this.picked,
     required this.onBack,
+    required this.onChangeLength,
     required this.onSave,
   });
 
   final ActiveWorkout workout;
   final DateTime now;
   final bool saving;
-  final VoidCallback onBack, onSave;
+  final Duration? picked;
+  final VoidCallback onBack;
+  final void Function(Duration? current, Duration open) onChangeLength;
+
+  /// Takes the duration on screen, so a screen left open saves what it shows
+  /// and not the time of the tap.
+  final ValueChanged<Duration> onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -1337,6 +1613,23 @@ class _DoneView extends StatelessWidget {
         if (i.sets.isNotEmpty) i,
     ];
     final sets = workout.setCount;
+    final open = now.difference(workout.startedAt);
+    final long = sets > 0 && open > ActiveWorkout.longOpen;
+    final last = workout.lastSetAt;
+    final stopped =
+        long && last != null && now.difference(last) >= ActiveWorkout.idle;
+    Duration? length;
+    if (long) {
+      length = picked;
+      if (length == null && stopped) {
+        final toLast = last.difference(workout.startedAt);
+        length = toLast < ActiveWorkout.minLength
+            ? ActiveWorkout.minLength
+            : toLast;
+      }
+    }
+    final unset = long && last == null && picked == null;
+    final openFor = 'Open for ${span(open)}.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1372,6 +1665,8 @@ class _DoneView extends StatelessWidget {
               Text(
                 sets == 0
                     ? 'Nothing logged, so there is nothing to save.'
+                    : long
+                    ? plural(done.length, 'exercise')
                     : '${plural(done.length, 'exercise')} · '
                           '${duration(workout.startedAt, now)}',
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -1379,6 +1674,19 @@ class _DoneView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              if (long) ...[
+                _DurationCard(
+                  value: unset ? 'Not set' : span(length ?? open),
+                  reason: stopped && picked == null
+                      ? 'Ends at your last set, ${clockTime(last)}. $openFor'
+                      : openFor,
+                  onTap: saving
+                      ? null
+                      : () =>
+                            onChangeLength(unset ? null : length ?? open, open),
+                ),
+                const SizedBox(height: 16),
+              ],
               for (final item in done)
                 ExerciseSetRows(name: item.exercise.name, sets: item.sets),
             ],
@@ -1386,21 +1694,41 @@ class _DoneView extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-          child: FilledButton(
-            onPressed: saving ? null : onSave,
-            child: AnimatedSwitcher(
-              duration: Motion.fast,
-              child: saving
-                  ? const SizedBox.square(
-                      key: ValueKey('saving'),
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      sets == 0 ? 'Close workout' : 'Save workout',
-                      key: const ValueKey('label'),
-                    ),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : unset
+                    ? () => onChangeLength(null, open)
+                    : () => onSave(length ?? open),
+                child: AnimatedSwitcher(
+                  duration: Motion.fast,
+                  child: saving
+                      ? const SizedBox.square(
+                          key: ValueKey('saving'),
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          sets == 0
+                              ? 'Close workout'
+                              : unset
+                              ? 'Add duration'
+                              : 'Save workout',
+                          key: const ValueKey('label'),
+                        ),
+                ),
+              ),
+              if (unset) ...[
+                const SizedBox(height: 4),
+                _KeepButton(
+                  open: open,
+                  onPressed: saving ? null : () => onSave(open),
+                ),
+              ],
+            ],
           ),
         ),
       ],

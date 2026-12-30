@@ -633,11 +633,16 @@ class WorkoutController extends Notifier<ActiveWorkout?> {
 
   void refresh(Exercise exercise) => change((w) => w.refresh(exercise));
 
-  /// A workout with no sets is dropped.
-  Future<void> finish() async {
+  /// A workout with no sets is dropped. It ends now, or [length] after it
+  /// started.
+  Future<void> finish([Duration? length]) async {
     final w = state;
     if (w == null) return;
-    final session = w.finish(ref.read(fitnessClockProvider)());
+    final session = w.finish(
+      length == null
+          ? ref.read(fitnessClockProvider)()
+          : w.startedAt.add(length),
+    );
     if (session.exercises.isNotEmpty) {
       await ref
           .read(fitnessLogProvider.notifier)

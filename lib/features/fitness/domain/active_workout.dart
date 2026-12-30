@@ -66,6 +66,7 @@ class ActiveWorkout {
     required this.startedAt,
     required this.items,
     required this.index,
+    this.lastSetAt,
   });
 
   factory ActiveWorkout.fresh(String name, DateTime now) => ActiveWorkout(
@@ -92,6 +93,14 @@ class ActiveWorkout {
   static const maxWeight = 99999.0;
   static const maxReps = 999;
 
+  /// Open longer than this, the time since [startedAt] is in doubt.
+  static const longOpen = Duration(hours: 3);
+
+  /// No set for this long and the workout is taken to have ended at the last.
+  static const idle = Duration(minutes: 30);
+
+  static const minLength = Duration(minutes: 1);
+
   final String id;
   final String name;
   final DateTime startedAt;
@@ -99,11 +108,19 @@ class ActiveWorkout {
 
   final int index;
 
+  /// Null when no set has been logged, or the workout was saved by a version
+  /// that didn't keep it.
+  final DateTime? lastSetAt;
+
   WorkoutItem? get current => items.isEmpty ? null : items[index];
 
   int get setCount => items.fold(0, (n, i) => n + i.sets.length);
 
-  ActiveWorkout _with({List<WorkoutItem>? items, int? index}) {
+  ActiveWorkout _with({
+    List<WorkoutItem>? items,
+    int? index,
+    DateTime? lastSetAt,
+  }) {
     final next = items ?? this.items;
     final at = index ?? this.index;
     return ActiveWorkout(
@@ -112,6 +129,7 @@ class ActiveWorkout {
       startedAt: startedAt,
       items: next,
       index: next.isEmpty ? 0 : at.clamp(0, next.length - 1),
+      lastSetAt: lastSetAt ?? this.lastSetAt,
     );
   }
 
@@ -136,14 +154,17 @@ class ActiveWorkout {
     (x) => x.copyWith(reps: (x.reps + by).clamp(0, maxReps).toInt()),
   );
 
-  ActiveWorkout logSet() => _current(
-    (x) => x.copyWith(
-      sets: [
-        ...x.sets,
-        SetEntry(id: newId(), weight: x.weight, reps: x.reps),
-      ],
-    ),
-  );
+  ActiveWorkout logSet([DateTime? at]) {
+    if (items.isEmpty) return this;
+    return _current(
+      (x) => x.copyWith(
+        sets: [
+          ...x.sets,
+          SetEntry(id: newId(), weight: x.weight, reps: x.reps),
+        ],
+      ),
+    )._with(lastSetAt: at);
+  }
 
   ActiveWorkout replaceSet(int i) => _current(
     (x) => x.copyWith(
@@ -260,6 +281,7 @@ class ActiveWorkout {
     'started_at': startedAt.toUtc().toIso8601String(),
     'items': [for (final i in items) i.toJson()],
     'index': index,
+    if (lastSetAt case final at?) 'last_set_at': at.toUtc().toIso8601String(),
   };
 
   /// Throws on a workout saved before workouts had names, so the caller
@@ -273,5 +295,9 @@ class ActiveWorkout {
         WorkoutItem.fromJson((i as Map).cast<String, Object?>()),
     ],
     index: (json['index'] as num?)?.toInt() ?? 0,
+    lastSetAt: switch (json['last_set_at']) {
+      final String at => DateTime.parse(at).toLocal(),
+      _ => null,
+    },
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,7 +7,9 @@ import 'package:vi_os/app.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
+import 'package:vi_os/features/fitness/domain/active_workout.dart';
 import 'package:vi_os/features/fitness/domain/fitness.dart';
+import 'package:vi_os/features/fitness/domain/fitness_repository.dart';
 import 'package:vi_os/features/fitness/presentation/fitness_widgets.dart';
 
 import '../../../dev/finance_fixtures.dart';
@@ -18,6 +22,8 @@ Future<FakeFitnessRepository> _pump(
   FitnessLog? log,
   Size size = const Size(390, 844),
   double textScale = 1,
+  DateTime Function()? clock,
+  FitnessStore? store,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -36,11 +42,11 @@ Future<FakeFitnessRepository> _pump(
         ),
         todayProvider.overrideWithValue(fixtureToday),
         fitnessRepositoryProvider.overrideWithValue(repo),
-        fitnessStoreProvider.overrideWithValue(MemoryFitnessStore()),
+        fitnessStoreProvider.overrideWithValue(store ?? MemoryFitnessStore()),
         fitnessUserIdProvider.overrideWithValue('test-user'),
         // Monday 16 Nov.
         fitnessClockProvider.overrideWithValue(
-          () => DateTime(2026, 11, 16, 18, 34),
+          clock ?? () => DateTime(2026, 11, 16, 18, 34),
         ),
         fakeCatalogOverride,
       ],
@@ -512,5 +518,220 @@ void main() {
     );
     await _tap(tester, find.text('Finish'));
     expect(tester.takeException(), isNull);
+  });
+
+  group('a workout left open', () {
+    final start = DateTime(2026, 11, 16, 18, 24);
+    final nextMorning = DateTime(2026, 11, 17, 6, 4);
+    late DateTime now;
+
+    /// Opens Shoulders, logs one set 48 minutes in, then moves to [then] and
+    /// opens the finish screen.
+    Future<FakeFitnessRepository> finishAt(
+      WidgetTester tester,
+      DateTime then,
+    ) async {
+      now = start;
+      final repo = await _pump(tester, clock: () => now);
+      await _openFitness(tester);
+      await _tap(tester, find.byTooltip('Record'));
+      await _tap(tester, find.text('Shoulders'));
+      now = start.add(const Duration(minutes: 48));
+      await _tap(tester, find.text('Log set 1'));
+      now = then;
+      await _tap(tester, find.text('Finish'));
+      return repo;
+    }
+
+    Duration saved(FakeFitnessRepository repo) {
+      final w = repo.workouts.singleWhere((w) => w.startedAt == start);
+      return w.finishedAt.difference(w.startedAt);
+    }
+
+    Future<void> type(WidgetTester tester, String digits) async {
+      for (final k in digits.split('')) {
+        await _tap(tester, find.widgetWithText(TextButton, k));
+      }
+    }
+
+    testWidgets('overnight ends at the last set', (tester) async {
+      final repo = await finishAt(tester, nextMorning);
+      expect(
+        find.bySemanticsLabel(
+          'Duration, 48 min. Ends at your last set, 7:12 pm. '
+          'Open for 11 h 40 min.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('1 exercise'), findsOneWidget);
+      await _tap(tester, find.text('Save workout'));
+      expect(saved(repo), const Duration(minutes: 48));
+    });
+
+    testWidgets('the duration can be typed, within the open time', (
+      tester,
+    ) async {
+      final repo = await finishAt(tester, nextMorning);
+      await _tap(tester, find.text('Duration'));
+      FilledButton done() =>
+          tester.widget(find.widgetWithText(FilledButton, 'Done'));
+      await type(tester, '0');
+      expect(find.text('At least 1 min'), findsOneWidget);
+      expect(done().onPressed, isNull);
+      await type(tester, '701');
+      expect(find.text('At most 11 h 40 min'), findsOneWidget);
+      expect(done().onPressed, isNull);
+      for (var i = 0; i < 3; i++) {
+        await _tap(tester, find.byTooltip('Delete'));
+      }
+      await type(tester, '75');
+      expect(find.text('1 h 15 min'), findsOneWidget);
+      await _tap(tester, find.text('Done'));
+      expect(
+        find.bySemanticsLabel('Duration, 1 h 15 min. Open for 11 h 40 min.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Save workout'));
+      expect(saved(repo), const Duration(minutes: 75));
+    });
+
+    testWidgets('the full time can be kept from the sheet', (tester) async {
+      final repo = await finishAt(tester, nextMorning);
+      await _tap(tester, find.text('Duration'));
+      await _tap(tester, find.text('Keep 11 h 40 min'));
+      await _tap(tester, find.text('Save workout'));
+      expect(saved(repo), const Duration(hours: 11, minutes: 40));
+    });
+
+    testWidgets('logging another set drops the earlier choice', (tester) async {
+      final repo = await finishAt(tester, nextMorning);
+      await _tap(tester, find.text('Duration'));
+      await type(tester, '75');
+      await _tap(tester, find.text('Done'));
+      await _tap(tester, find.byTooltip('Back to the workout'));
+      await _tap(tester, find.text('Log set 2'));
+      await _tap(tester, find.text('Finish'));
+      expect(
+        find.bySemanticsLabel('Duration, 11 h 40 min. Open for 11 h 40 min.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Save workout'));
+      expect(saved(repo), const Duration(hours: 11, minutes: 40));
+    });
+
+    testWidgets('a recent last set means the full time', (tester) async {
+      final repo = await finishAt(
+        tester,
+        start.add(const Duration(hours: 1, minutes: 17)),
+      );
+      // 29 minutes after the set, but not yet long enough to question.
+      expect(find.text('Duration'), findsNothing);
+      await _tap(tester, find.byTooltip('Back to the workout'));
+      now = start.add(const Duration(hours: 4));
+      await _tap(tester, find.text('Log set 2'));
+      now = now.add(const Duration(minutes: 29));
+      await _tap(tester, find.text('Finish'));
+      expect(
+        find.bySemanticsLabel('Duration, 4 h 29 min. Open for 4 h 29 min.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Save workout'));
+      expect(saved(repo), const Duration(hours: 4, minutes: 29));
+    });
+
+    testWidgets('three hours or less is left alone', (tester) async {
+      final repo = await finishAt(tester, start.add(const Duration(hours: 3)));
+      expect(find.text('Duration'), findsNothing);
+      expect(find.text('1 exercise · 3 h 0 min'), findsOneWidget);
+      await _tap(tester, find.text('Save workout'));
+      expect(saved(repo), const Duration(hours: 3));
+    });
+
+    for (final then in [
+      const Duration(minutes: 48),
+      const Duration(hours: 4),
+    ]) {
+      testWidgets(
+        'Save keeps what is shown after a night on the screen, at $then',
+        (tester) async {
+          final repo = await finishAt(tester, start.add(then));
+          now = now.add(const Duration(hours: 11));
+          await _tap(tester, find.text('Save workout'));
+          // At 4 h the last set is long past, so it shows the 48 minutes.
+          expect(saved(repo), const Duration(minutes: 48));
+        },
+      );
+    }
+
+    Future<FakeFitnessRepository> finishWithNoSetTimes(
+      WidgetTester tester,
+    ) async {
+      final store = MemoryFitnessStore();
+      final old = ActiveWorkout.repeat(
+        sampleLog().sessions.firstWhere((w) => w.name == 'Shoulders'),
+        sampleLog(),
+        start,
+      ).logSet();
+      await store.write('fitness.test-user.active', jsonEncode(old.toJson()));
+      final repo = await _pump(tester, store: store, clock: () => nextMorning);
+      await _openFitness(tester);
+      await _tap(tester, find.byTooltip('Resume workout'));
+      await _tap(tester, find.text('Finish'));
+      return repo;
+    }
+
+    for (final keep in [false, true]) {
+      testWidgets('with no set times it asks: ${keep ? 'keep' : 'add'}', (
+        tester,
+      ) async {
+        final repo = await finishWithNoSetTimes(tester);
+        expect(find.text('Not set'), findsOneWidget);
+        expect(find.text('Save workout'), findsNothing);
+        if (keep) {
+          await _tap(tester, find.text('Keep 11 h 40 min'));
+        } else {
+          await _tap(tester, find.text('Add duration'));
+          await type(tester, '50');
+          await _tap(tester, find.text('Done'));
+          expect(find.text('Keep 11 h 40 min'), findsNothing);
+          await _tap(tester, find.text('Save workout'));
+        }
+        expect(
+          saved(repo),
+          keep
+              ? const Duration(hours: 11, minutes: 40)
+              : const Duration(minutes: 50),
+        );
+      });
+    }
+
+    testWidgets('Add duration and Keep fit at 320dp with 200% text', (
+      tester,
+    ) async {
+      await finishWithNoSetTimes(tester);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Not set'), findsOneWidget);
+      expect(find.text('Add duration').hitTestable(), findsOneWidget);
+      expect(find.text('Keep 11 h 40 min').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('card and sheet fit at 320dp with 200% text', (tester) async {
+      await finishAt(tester, nextMorning);
+      // Set here: the Record screen on the way has its own overflow at this
+      // size.
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      expect(find.text('48 min'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tap(tester, find.text('Duration'));
+      await type(tester, '700');
+      await _tap(tester, find.text('Done'));
+      expect(find.text('11 h 40 min'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
