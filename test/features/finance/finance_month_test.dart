@@ -21,6 +21,15 @@ void main() {
     });
   });
 
+  test('mondayOf finds the Monday across months, years and clock changes', () {
+    expect(mondayOf(DateTime(2027, 1, 1, 9)), DateTime(2026, 12, 28));
+    expect(mondayOf(DateTime(2027, 1, 4)), DateTime(2027, 1, 4));
+    expect(mondayOf(DateTime(2027, 1, 10, 23, 59)), DateTime(2027, 1, 4));
+    // US clocks change on Sunday Mar 14 and Nov 7, 2027.
+    expect(mondayOf(DateTime(2027, 3, 14, 12)), DateTime(2027, 3, 8));
+    expect(mondayOf(DateTime(2027, 11, 7, 12)), DateTime(2027, 11, 1));
+  });
+
   group('demo month (the owner sheet, Oct 24)', () {
     test('matches the sheet totals', () {
       expect(demoMonth.expenseBudgetCents, 77000);
