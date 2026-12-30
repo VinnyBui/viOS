@@ -19,10 +19,10 @@ Then run `/empirical-research` on the idea and bring the owner its recommendatio
 Bring its open questions to the owner one at a time, then write the answers into the spec.
 
 ## 3. ★ Mocks and pick
-→ `designer` (mode `draft`, spec path). It gives the feature its own page on the mockups canvas (e.g. "First run (PR 34)") and puts 2–3 `· Draft` flows there.
+→ `designer` (mode `draft`, spec path). It gives the feature its own page on the mockups canvas (e.g. "First run") and puts 2–3 `· Draft` flows there.
 Check the drafts against `design-principles`, choose the one to recommend and log it in `picks.md` before asking.
 Tell the owner which canvas row to look at and ask the pick question with short labels, your recommendation and the principle behind it. The owner still picks; log the pick. Never show options in chat.
-→ `designer` (mode `approve`, the pick and notes). It critiques, fixes, marks the pick `· Approved`, removes the other drafts and adds it to the App Map as "Approved, not built". The approved mocks stay on the feature page, in app-flow order, through build and QA, so the owner sees exactly what the PR ships before merging.
+→ `designer` (mode `approve`, the pick and notes). It critiques, fixes, marks the pick `· Approved`, removes the other drafts and adds it to the App Map as "Approved, not built". The approved mocks stay on the feature page, in app-flow order, through build and QA, so the owner sees exactly what will ship.
 Add `/prototype` only if a gesture or motion needs feeling (throw it away after).
 
 ## 4. Build plan (main session)
@@ -40,7 +40,7 @@ Run `/device-check` with the owner. Fix what it finds through `flutter-engineer`
 Run `/security-review` on the branch.
 
 ## 8. App Map
-→ `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`. Leave the feature page in place until the owner signs off after merge.
+→ `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`. Leave the feature page in place until the owner signs off after it lands.
 
 ## Token budget
 - Brief each agent once, with every instruction and all feedback in one message. A rerun rebuilds its whole context.
@@ -49,6 +49,6 @@ Run `/security-review` on the branch.
 - After steps 4, 6 and 8, tell the owner this is a good point to `/compact` or start a fresh session. The spec holds the state.
 
 ## 9. ★ Approve and close
-Report what every step found (and which couldn't run). Ask the owner to approve. Then commit on a branch off `main` and have `pr-writer` open a PR (no Claude attribution). Work through the Claude review until it says the PR is clean (see PR review in AGENTS.md), merge when the owner says go, and delete the branch.
-→ `release-docs` (mode docs, spec path): updates the docs and deletes the spec. Add the feature's row to `project-goals`. Put those changes in their own PR, the same way.
-Once merged and the owner signs off: move the finished boards onto the App Map page and delete the feature page.
+Report what every step found (and which couldn't run). Ask the owner to approve. Their yes covers landing: squash to one commit and run `/land`.
+→ `release-docs` (spec path): updates the docs and deletes the spec. Add the feature's row to `project-goals`. Land those as a second commit, the same way.
+Once landed and the owner signs off: move the finished boards onto the App Map page and delete the feature page.

@@ -8,6 +8,8 @@ on:
       - 'docs/**'
       - '.claude/**'
       - 'dev/**'
+      - '.github/**'
+      - 'scripts/**'
   # PRs only run analyze and tests (no APK, no secrets).
   pull_request:
     paths-ignore:

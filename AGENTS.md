@@ -11,12 +11,13 @@ Read `README.md` for setup, `PRODUCT.md` for product context and `DESIGN.md` bef
 - Short, direct answers. Ask one question at a time.
 - A question isn't a go-ahead: answer it and wait.
 - Before designing tables or screens for a module, ask what the owner wants to see. Don't guess.
-- Commit only when asked. Branch off `main`. Once the owner approves, open a PR, wait for the Claude review, and merge when the owner says go. Delete the branch after merging.
+- The owner decides looks, features, live database changes, and edits to skills and agents. Bug fixes with one clear right answer go ahead without asking.
+- Nothing is pushed to `main` directly. Every change goes through `/land`.
 
 ## Stack
 
 - Flutter + Supabase (Postgres + Auth), Riverpod 3, go_router.
-- Android only, shipped as a sideloaded release APK. CI builds and signs it on each push to main, except pushes that only touch `.md` files, `docs/`, `.claude/` or `dev/`, and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`), with notes built from each merged PR's `## What's new` section (`scripts/release-notes.sh`). The APK is arm64 only. Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
+- Android only, shipped as a sideloaded release APK. CI builds and signs it each time app code lands on `main` and publishes a GitHub Release for Obtainium (`.github/workflows/release-apk.yml`), with notes built from each commit's `## What's new` section (`scripts/release-notes.sh`). The APK is arm64 only. Local release builds use `android/key.properties` when present; one-time setup: `scripts/setup-release-signing.ps1`.
 - Email/password auth. Sign-ups are disabled: the owner creates each account in the Supabase dashboard. Don't build a sign-up screen.
 - Per-user app settings (nickname, which module opens first) live in Supabase Auth `user_metadata`, not a table. Never use them in RLS or for any permission.
 
@@ -44,7 +45,8 @@ docs/specs/                one spec per feature in progress; deleted once it shi
 .claude/agents/            the team (below)
 .claude/skills/            design-principles, project-goals, empirical-research;
                            team playbooks: feature, tweak, ui-design,
-                           app-map-update, device-check, new-table, release
+                           app-map-update, device-check, new-table, land;
+                           loops: nightly-fix, weekly-audit, skill-check
 ```
 
 Screens depend on the repository interface in `domain/`, never on Supabase directly. Tests override the provider with a fake.
@@ -61,14 +63,15 @@ The main session is PM and tech lead. It's the only one that talks to the owner.
 | `flutter-engineer` | sonnet | Screens and widgets from the spec's implementation plan, polish, fixes |
 | `qa` | sonnet | analyze, test, break-ui, impeccable audit → punch list |
 | `map-keeper` | haiku | App Map renders and status labels (`app-map-update`) |
-| `release-docs` | sonnet | Docs after each merge; release APK (`release`) |
-| `pr-writer` | sonnet | PR title and description; opens the PR with the owner's OK |
+| `release-docs` | sonnet | Docs after each feature lands |
+| `reviewer` | opus | Approves or blocks each change before it lands; runs in the Land workflow |
 
 - **Deciding:** `design-principles` says how the owner chooses, `project-goals` what success is, and `/empirical-research` checks a new idea against both before a spec. The owner still decides at every ★.
 - **New feature or screen:** `/feature`. Research → spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
-- **Token use:** the main session does the planning and brainstorming; every coding agent runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
-- **Small tweak:** `/tweak`. **Release:** `/release` (owner only).
-- **PR review:** `.github/workflows/claude-review.yml` reviews each PR on GitHub when it's opened and after each push, and posts its comments as the Claude bot. The owner can comment `@claude` on a PR to ask again. The main session works through the review until it comes back clean: read the findings, fix them, push, and wait for the next review, which each push starts by itself. Where a finding is wrong, reply on the PR with the reason; if there's nothing to push, add `@claude` to that reply, since a plain comment doesn't start a review. If the same finding comes back after that, ask the owner. Only then report it as ready to merge.
+- **Token use:** the main session does the planning and brainstorming; every agent that writes code runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
+- **Small tweak:** `/tweak`.
+- **Landing:** `/land`. One commit goes to a `land/` branch; `.github/workflows/land.yml` runs analyze and tests on that exact commit, `reviewer` approves or blocks it without having written it, and only then does `main` move. One change at a time, no merge commits. Only changes under `.github/` still use a pull request, which the owner merges.
+- **Loops:** `nightly-fix` takes one bug a night, `weekly-audit` files new ones, `skill-check` tests the skills monthly. An open issue labelled `loops-paused` stops all landings and loops.
 - **Specs:** `product-researcher` drafts `docs/specs/<module>-<feature>.md`. The main session settles its open questions with the owner and adds the implementation plan. `release-docs` deletes it after the feature ships.
 
 ## Commands
@@ -149,8 +152,6 @@ Report what each step found before calling a change done. If a step can't run, s
 11. **Close out:** rename the artboard `· Shipped Mon YYYY`, swap its App Map screens for real renders, and update `DESIGN.md` if the screen added a pattern.
 
 **Small tweaks** (spacing, colour, copy, one widget on an existing screen): steps 8 and 10. If the change is visible, re-render the affected screens and update the App Map.
-
-Run `impeccable audit` across the app before building a release APK.
 
 ### Code style
 - Match the surrounding code: Riverpod providers sit next to their implementation, and small private widgets stay in the same file.

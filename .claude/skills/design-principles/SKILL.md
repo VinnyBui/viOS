@@ -33,4 +33,4 @@ When two clash, the lower number wins. *Inferred.*
 ## Keeping score
 Before showing the owner a choice, add a row to `picks.md` with your recommendation. Fill in the pick afterwards, and never change the recommendation. When the pick differs, ask why in one question and propose a change to the principle.
 
-Once 10 rows of one kind exist and at least 9 match, ask the owner whether that kind of choice still needs them. Only the owner can drop a checkpoint. Merging, live database changes and anything that can't be undone always stay with the owner.
+Once 10 rows of one kind exist and at least 9 match, ask the owner whether that kind of choice still needs them. Only the owner can drop a checkpoint. New features, visible changes, live database changes and anything that can't be undone always stay with the owner.

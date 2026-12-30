@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Prints the "What's new" notes for a release: one entry per pull request
-# merged since the previous GitHub Release. Obtainium shows these notes when
-# someone updates the app.
+# Prints the "What's new" notes for a release: one entry per commit landed (or
+# pull request merged) since the previous GitHub Release. Obtainium shows these
+# notes when someone updates the app.
 #
-# Each entry is the PR's "## What's new" section, or its title when it has none.
-# PRs that only touch docs, agent files, dev tools, CI or build scripts are left out, since
-# they change nothing in the app.
+# Each entry is the "## What's new" section, or the title when there is none.
+# Changes outside the app itself (docs, tests, agent files, CI) are left out.
 #
 # Usage: scripts/release-notes.sh <owner/repo> <commit sha>
 # Needs: gh (authenticated), jq.
@@ -14,8 +13,8 @@ set -euo pipefail
 repo="$1"
 sha="$2"
 
-# Same paths the release workflow ignores, plus CI and build scripts.
-not_in_app='(\.md$|^docs/|^\.claude/|^dev/|^\.github/|^scripts/)'
+# Same list as land-gate.sh.
+in_app='^(lib|assets|android)/|^pubspec\.'
 
 prev_tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null || true)
 if [ -n "$prev_tag" ]; then
@@ -24,23 +23,19 @@ else
   commits="$sha"
 fi
 
-prs=$(for c in $commits; do
-  gh api "repos/$repo/commits/$c/pulls" --jq '.[] | select(.merged_at != null) | .number'
-done | sort -n | uniq)
-
 entries=""
-for n in $prs; do
-  files=$(gh api --paginate "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename')
-  if [ -n "$files" ] && ! grep -qvE "$not_in_app" <<<"$files"; then
-    continue
+
+# add_entry <title> <body> <changed files>
+add_entry() {
+  local title="$1" body="$2" files="$3" section entry
+  if [ -n "$files" ] && ! grep -qE "$in_app" <<<"$files"; then
+    return
   fi
 
-  pr=$(gh api "repos/$repo/pulls/$n")
-  title=$(jq -r .title <<<"$pr")
-  # Text under a "What's new" heading, up to the next heading or rule.
-  section=$(jq -r '.body // ""' <<<"$pr" | tr -d '\r' | awk '
+  # Text under a "What's new" heading, up to the next heading, rule or trailer.
+  section=$(tr -d '\r' <<<"$body" | awk '
     /^#+[[:space:]]*What.?s new/ { on = 1; next }
-    on && (/^#/ || /^---/) { exit }
+    on && (/^#/ || /^---/ || /^(Fixes #|Owner-approved:)/) { exit }
     on && !/^<!--/ { print }
   ' | sed '/^[[:space:]]*$/d')
 
@@ -52,6 +47,24 @@ for n in $prs; do
     entry="- $(tr '\n' ' ' <<<"$section" | sed 's/[[:space:]]*$//')"
   fi
   entries+="$entry"$'\n'
+}
+
+seen=" "
+for c in $commits; do
+  prs=$(gh api "repos/$repo/commits/$c/pulls" --jq '.[] | select(.merged_at != null) | .number')
+  if [ -z "$prs" ]; then
+    commit=$(gh api "repos/$repo/commits/$c")
+    message=$(jq -r .commit.message <<<"$commit")
+    add_entry "$(head -n1 <<<"$message")" "$message" "$(jq -r '.files[].filename' <<<"$commit")"
+    continue
+  fi
+  for n in $prs; do
+    [[ "$seen" == *" $n "* ]] && continue
+    seen+="$n "
+    pr=$(gh api "repos/$repo/pulls/$n")
+    add_entry "$(jq -r .title <<<"$pr")" "$(jq -r '.body // ""' <<<"$pr")" \
+      "$(gh api --paginate "repos/$repo/pulls/$n/files?per_page=100" --jq '.[].filename')"
+  done
 done
 
 echo "## What's new"

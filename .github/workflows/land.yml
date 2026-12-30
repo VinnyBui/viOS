@@ -1,0 +1,165 @@
+name: Land
+
+# How changes reach main. Push one commit to land/<name>: it is checked,
+# reviewed by a Claude that didn't write it, and main moves to that exact
+# commit. A job that fails or can't run means nothing lands.
+on:
+  push:
+    branches: ['land/**']
+
+# One landing at a time.
+concurrency:
+  group: land
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+      app: ${{ steps.gate.outputs.app }}
+      fix: ${{ steps.gate.outputs.fix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Paused?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          paused=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=loops-paused&state=open" --jq length)
+          if [ "$paused" != 0 ]; then
+            echo "::error title=Paused::An open issue is labelled loops-paused. Close it to land again."
+            exit 1
+          fi
+
+      - id: base
+        run: echo "base=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
+
+      - name: Commit rules
+        id: gate
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          git show "$BASE:scripts/land-gate.sh" > "$RUNNER_TEMP/gate.sh"
+          bash "$RUNNER_TEMP/gate.sh" "$BASE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          # Keep in step with release-apk.yml.
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: The new test fails without the fix
+        if: needs.gate.outputs.fix == 'true'
+        env:
+          BASE: ${{ needs.gate.outputs.base }}
+        run: |
+          mapfile -t tests < <(git -c core.quotepath=off diff --name-only --diff-filter=d "$BASE" "$GITHUB_SHA" -- 'test/*_test.dart')
+          git restore --source="$BASE" --no-overlay -- lib
+          if flutter test "${tests[@]}"; then
+            echo "::error title=Weak test::The changed tests also pass on the old code, so they don't prove the fix."
+            exit 1
+          fi
+
+  review:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+
+      - name: Review
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.gate.outputs.base }}
+        run: |
+          git show "$BASE:scripts/land-review.sh" > "$RUNNER_TEMP/review.sh"
+          git show "$BASE:.claude/agents/reviewer.md" > "$RUNNER_TEMP/reviewer.md"
+          bash "$RUNNER_TEMP/review.sh" "$BASE" "$GITHUB_SHA" "$RUNNER_TEMP/reviewer.md"
+
+  land:
+    needs: [gate, check, review]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Not forced: if main moved since the checks, this fails and nothing lands.
+      - name: Move main to this commit
+        run: git push origin "$GITHUB_SHA:refs/heads/main"
+
+      - name: Close the issue
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(git show -s --format=%B "$GITHUB_SHA" | sed -nE 's/^Fixes #([0-9]+)$/\1/p' | head -n1)
+          if [ -n "$issue" ]; then gh issue close "$issue"; fi
+
+      # A push made with the workflow token doesn't start other workflows.
+      - name: Start the release
+        if: needs.gate.outputs.app == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-apk.yml --ref main
+
+  tidy:
+    # The branch goes either way, so a second try can reuse its name.
+    if: always() && github.event.deleted == false
+    needs: [land]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        # Only if nobody has pushed a newer commit to it since.
+        run: |
+          now=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha || true)
+          if [ "$now" = "$GITHUB_SHA" ]; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+          fi

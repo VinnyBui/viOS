@@ -12,4 +12,4 @@ For changes too small for `/feature`: no spec, no mocks. If it adds a screen or 
 2. **Device check.** Run `/device-check` on the changed screen with the owner.
 3. **App Map.** If the change is visible, send `map-keeper` with the screens it touches.
 4. **Security review.** Run `/security-review` if code logic changed (skip for pure style/copy).
-5. **Report** what each step found, then ask before committing.
+5. **Report** what each step found, then ask. The owner's yes covers landing it with `/land`.
