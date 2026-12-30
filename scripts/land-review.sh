@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
-# Has a separate Claude review one commit, and exits 0 only on a clear approve.
-# It sees the issue, the diff and the repository, but not the commit message,
-# so the author's reasoning can't sway it.
+# Has two separate Claudes review one commit, and exits 0 only when both
+# clearly approve. They run on the models pinned in their agent files. Each sees
+# the issue, the diff and the repository, but not the commit message or the
+# other's answer, so neither the author nor the other reviewer can sway it.
 #
-# Usage: scripts/land-review.sh <base sha> <commit sha> <reviewer.md>
+# Usage: scripts/land-review.sh <base sha> <commit sha> [ignored]
+# (land.yml still passes a third argument from when there was one reviewer.)
 # Needs: claude (signed in through CLAUDE_CODE_OAUTH_TOKEN), gh, jq. Run from
 # the commit's checkout.
 set -euo pipefail
 
 base="$1"
 sha="$2"
-rules="$3"
+reviewers=(reviewer second-reviewer)
 
-prompt=$(mktemp)
-issue=$(git show -s --format=%B "$sha" | sed -nE 's/^Fixes #([0-9]+).*/\1/p' | head -n1)
+work=$(mktemp -d)
+message=$(git show -s --format=%B "$sha")
+issue=$(sed -nE 's/^Fixes #([0-9]+).*/\1/p' <<<"$message" | head -n1)
+approved=$(sed -n 's/^Owner-approved: //p' <<<"$message")
 {
-  sed '1,/^---$/d' "$rules"
-  echo
-  approved=$(git show -s --format=%B "$sha" | sed -n 's/^Owner-approved: //p')
   echo "What the owner approved, as recorded by the author: ${approved:-nothing}"
   if [ -n "$issue" ]; then
     echo; echo "# Issue"
@@ -27,22 +28,34 @@ issue=$(git show -s --format=%B "$sha" | sed -nE 's/^Fixes #([0-9]+).*/\1/p' | h
   fi
   echo; echo "# Diff"
   git diff "$base" "$sha"
-} > "$prompt"
+} > "$work/change"
 
 schema='{"type":"object","properties":{"verdict":{"type":"string","enum":["approve","block"]},"blockers":{"type":"array","items":{"type":"string"}},"notes":{"type":"array","items":{"type":"string"}}},"required":["verdict","blockers","notes"]}'
 
-result=$(claude -p --model opus --restricted --strict-mcp-config --tools "Read,Grep,Glob" \
-  --no-session-persistence --output-format json --json-schema "$schema" < "$prompt") || true
-if ! answer=$(jq -ce 'select(.is_error != true) | .structured_output | objects' <<<"$result"); then
-  reason=$(jq -r '.result // "no answer"' <<<"$result" 2>/dev/null | head -c 300 | tr '\n' ' ')
-  echo "::error title=Review didn't run::${reason:-no answer}"
-  exit 1
-fi
+# Both read main's copy of their rules, so a change can't soften its own review.
+for name in "${reviewers[@]}"; do
+  git show "$base:.claude/agents/$name.md" > "$work/$name.md"
+  model=$(sed -n 's/^model: //p' "$work/$name.md" | head -n1)
+  { sed '1,/^---$/d' "$work/$name.md"; echo; cat "$work/change"; } > "$work/$name.prompt"
+  claude -p --model "${model:?no model in $name.md}" --restricted --strict-mcp-config --tools "Read,Grep,Glob" \
+    --no-session-persistence --output-format json --json-schema "$schema" \
+    < "$work/$name.prompt" > "$work/$name.json" &
+done
+wait
 
-{
-  echo "## Review: $(jq -r .verdict <<<"$answer")"
-  jq -r '(.blockers[] | "- **Blocker:** \(.)"), (.notes[] | "- Note: \(.)")' <<<"$answer"
-} | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-jq -r '(.blockers[] | "::error title=Reviewer::" + gsub("\n"; " ")), (.notes[] | "::notice title=Reviewer::" + gsub("\n"; " "))' <<<"$answer"
-
-jq -e '.verdict == "approve" and (.blockers | length) == 0' <<<"$answer" >/dev/null
+failed=0
+for name in "${reviewers[@]}"; do
+  if ! answer=$(jq -ce 'select(.is_error != true) | .structured_output | objects' "$work/$name.json"); then
+    reason=$(jq -r '.result // "no answer"' "$work/$name.json" 2>/dev/null | head -c 300 | tr '\n' ' ') || true
+    echo "::error title=$name didn't run::${reason:-no answer}"
+    failed=1
+    continue
+  fi
+  {
+    echo "## $name: $(jq -r .verdict <<<"$answer")"
+    jq -r '(.blockers[] | "- **Blocker:** \(.)"), (.notes[] | "- Note: \(.)")' <<<"$answer"
+  } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  jq -r --arg name "$name" '(.blockers[] | "::error title=\($name)::" + gsub("\n"; " ")), (.notes[] | "::notice title=\($name)::" + gsub("\n"; " "))' <<<"$answer"
+  jq -e '.verdict == "approve" and (.blockers | length) == 0' <<<"$answer" >/dev/null || failed=1
+done
+exit $failed

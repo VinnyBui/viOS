@@ -5,7 +5,7 @@ description: Use when a finished viOS change is ready for main. How every change
 
 # Land a change
 
-Nobody pushes to `main`. Push one commit to a `land/` branch and `.github/workflows/land.yml` checks that exact commit, has a separate Claude review it, and moves `main` to it. If anything fails or can't run, nothing lands.
+Nobody pushes to `main`. Push one commit to a `land/` branch and `.github/workflows/land.yml` checks that exact commit, has two separate Claudes review it (`reviewer` and `second-reviewer`, on different models, neither seeing the other's answer), and moves `main` to it. If anything fails or can't run, nothing lands.
 
 ## Before landing
 - Features and visible changes: the owner has approved them (`/feature`, `/tweak`). Bug fixes with one clear right answer need no approval.

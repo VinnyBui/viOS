@@ -65,12 +65,13 @@ The main session is PM and tech lead. It's the only one that talks to the owner.
 | `map-keeper` | haiku | App Map renders and status labels (`app-map-update`) |
 | `release-docs` | sonnet | Docs after each feature lands |
 | `reviewer` | opus | Approves or blocks each change before it lands; runs in the Land workflow |
+| `second-reviewer` | sonnet | Reviews the same change without seeing `reviewer`'s answer; both must approve |
 
 - **Deciding:** `design-principles` says how the owner chooses, `project-goals` what success is, and `/empirical-research` checks a new idea against both before a spec. The owner still decides at every ★.
 - **New feature or screen:** `/feature`. Research → spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
 - **Token use:** the main session does the planning and brainstorming; every agent that writes code runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
 - **Small tweak:** `/tweak`.
-- **Landing:** `/land`. One commit goes to a `land/` branch; `.github/workflows/land.yml` runs analyze and tests on that exact commit, `reviewer` approves or blocks it without having written it, and only then does `main` move. One change at a time, no merge commits. Only changes under `.github/` still use a pull request, which the owner merges.
+- **Landing:** `/land`. One commit goes to a `land/` branch; `.github/workflows/land.yml` runs analyze and tests on that exact commit, `reviewer` and `second-reviewer` each judge it without having written it or seeing the other's answer, and only when both approve does `main` move. One change at a time, no merge commits. Only changes under `.github/` still use a pull request, which the owner merges.
 - **Loops:** `nightly-fix` takes one bug a night, `weekly-audit` files new ones, `skill-check` tests the skills monthly. An open issue labelled `loops-paused` stops all landings and loops.
 - **Specs:** `product-researcher` drafts `docs/specs/<module>-<feature>.md`. The main session settles its open questions with the owner and adds the implementation plan. `release-docs` deletes it after the feature ships.
 

@@ -15,7 +15,7 @@ One bug per run, start to finish. The run leads; agents build.
    - a database change, a server function, or a new package or permission,
    - more than about 5 app files.
 5. **Build.** Label it `in progress`. → `flutter-engineer` in Fix mode with the issue, the exact files and the constraints. It adds a test that fails without the fix.
-6. **Land** with `/land`. The reviewer there is the only approval. Two rounds at most.
+6. **Land** with `/land`. Both reviewers there must approve; nobody else has to. Two rounds at most.
 7. **Close out.** Landed: check the issue closed and the release published, and remove `in progress`. Not landed: swap `in progress` for `needs you` and comment what blocked it.
 8. **Report** to the owner in under 60 words: what changed for them, what to try on the phone, and any question from step 4.
 
