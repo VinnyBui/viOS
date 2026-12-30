@@ -78,6 +78,9 @@ class SupabaseReceiptScanner implements ReceiptScanner {
         'That photo is too big to send. Try again, or type it in.',
       (_, 'not_a_receipt') =>
         "That doesn't look like a receipt. Try again, or type it in.",
+      (_, 'daily_limit') =>
+        "You've used today's 20 scans. Type the items in, or scan again "
+            'tomorrow.',
       (429, _) => 'Too many scans at once. Wait a minute, or type it in.',
       _ => "Couldn't read this receipt. $_typeIt",
     };

@@ -4,9 +4,10 @@
 // Needs the ANTHROPIC_API_KEY secret:
 //   supabase secrets set ANTHROPIC_API_KEY=...
 // JWT verification stays on (the default), so only a signed-in user can
-// call it.
+// call it. Each person gets a daily number of scans, counted by scan_begin.
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 import { type Bill, finish, gap, MAX_CENTS, readLines, reconcile, subtotalGap } from "./receipt_math.ts";
 
@@ -178,6 +179,20 @@ Deno.serve(async (req) => {
   if (typeof mediaType !== "string" || !MEDIA_TYPES.has(mediaType)) {
     return json({ error: "bad_request" }, 400);
   }
+
+  const token = req.headers.get("Authorization");
+  if (!token) return json({ error: "unauthorized" }, 401);
+  const url = Deno.env.get("SUPABASE_URL");
+  const publishable = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !publishable) return json({ error: "not_configured" }, 503);
+  const db = createClient(url, publishable, {
+    global: { headers: { Authorization: token } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  // Counted before the read and never given back: a failed read costs too.
+  const begun = await db.rpc("scan_begin");
+  if (begun.error) return json({ error: "read_failed" }, 502);
+  if ((begun.data as { error?: string }).error) return json({ error: "daily_limit" }, 429);
 
   const client = new Anthropic({ apiKey });
   // Two independent reads side by side: one slip rarely repeats, so the
