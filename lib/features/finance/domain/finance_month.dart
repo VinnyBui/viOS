@@ -5,6 +5,11 @@ import 'wallet_payment.dart';
 export 'receipt_line.dart';
 export 'repeating_entry.dart';
 
+/// The Monday of [day]'s week, at midnight. Built from the date parts, since
+/// subtracting a Duration can land on another day across a clock change.
+DateTime mondayOf(DateTime day) =>
+    DateTime(day.year, day.month, day.day - (day.weekday - 1));
+
 /// The five groups of the monthly plan, in the owner's sheet order.
 enum BudgetGroup { income, savings, bills, expenses, debt }
 
@@ -269,11 +274,17 @@ class FinanceMonth {
     return last ?? newestFirst.firstOrNull;
   }
 
-  int outThisWeekCents(DateTime today) {
-    final day = DateTime(today.year, today.month, today.day);
-    final monday = day.subtract(Duration(days: day.weekday - 1));
+  /// [alsoPlan] recognises income too: an entry dated before the first budget
+  /// borrows a later month's categories, which this month's plan lacks.
+  int outThisWeekCents(DateTime today, {FinanceMonth? alsoPlan}) {
+    final monday = mondayOf(today);
     return transactions
-        .where((t) => !isIncome(t) && !t.date.isBefore(monday))
+        .where(
+          (t) =>
+              !isIncome(t) &&
+              !(alsoPlan?.isIncome(t) ?? false) &&
+              !t.date.isBefore(monday),
+        )
         .fold(0, (s, t) => s + t.amountCents);
   }
 
