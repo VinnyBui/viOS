@@ -42,8 +42,9 @@ supabase/migrations/       schema as SQL
 test/                      tests; fake repositories in test/fake_*.dart
 docs/specs/                one spec per feature in progress; deleted once it ships
 .claude/agents/            the team (below)
-.claude/skills/            team playbooks: feature, tweak, ui-design, app-map-update,
-                           device-check, new-table, release
+.claude/skills/            design-principles, project-goals, empirical-research;
+                           team playbooks: feature, tweak, ui-design,
+                           app-map-update, device-check, new-table, release
 ```
 
 Screens depend on the repository interface in `domain/`, never on Supabase directly. Tests override the provider with a fake.
@@ -63,7 +64,8 @@ The main session is PM and tech lead. It's the only one that talks to the owner.
 | `release-docs` | sonnet | Docs after each merge; release APK (`release`) |
 | `pr-writer` | sonnet | PR title and description; opens the PR with the owner's OK |
 
-- **New feature or screen:** `/feature`. Spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
+- **Deciding:** `design-principles` says how the owner chooses, `project-goals` what success is, and `/empirical-research` checks a new idea against both before a spec. The owner still decides at every ★.
+- **New feature or screen:** `/feature`. Research → spec → mocks → owner picks → the main session writes the spec's implementation plan → backend and Flutter build in parallel → QA → device check → App Map → owner approves → docs.
 - **Token use:** the main session does the planning and brainstorming; every coding agent runs on Sonnet. Work of about a dozen tool calls or fewer is done in the main session, not an agent. Each agent gets one scoped brief with exact file paths. Full `flutter analyze` and `flutter test` run once, in QA.
 - **Small tweak:** `/tweak`. **Release:** `/release` (owner only).
 - **PR review:** `.github/workflows/claude-review.yml` reviews each PR on GitHub when it's opened and after each push, and posts its comments as the Claude bot. The owner can comment `@claude` on a PR to ask again. The main session works through the review until it comes back clean: read the findings, fix them, push, and wait for the next review, which each push starts by itself. Where a finding is wrong, reply on the PR with the reason; if there's nothing to push, add `@claude` to that reply, since a plain comment doesn't start a review. If the same finding comes back after that, ask the owner. Only then report it as ready to merge.
