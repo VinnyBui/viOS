@@ -1,9 +1,9 @@
 ---
 name: device-check
-description: Use when a viOS UI change needs checking on a real device (UI workflow step 10) — the owner's phone over wireless adb or the viOS emulator — with screenshots, a 130% font pass, TalkBack and Accessibility Scanner.
+description: Use when a viOS UI change needs checking on a real device — the owner's phone over wireless adb or the viOS emulator — with screenshots, a 130% font pass, TalkBack and Accessibility Scanner.
 ---
 
-# Device check (UI workflow step 10)
+# Device check
 
 The main session runs this with the owner, since it needs their phone.
 

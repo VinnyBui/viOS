@@ -14,7 +14,7 @@ Input: the spec path that shipped, or a commit range.
 2. Update only what changed:
    - `PRODUCT.md`: what the module does for the user.
    - `DESIGN.md`: any new pattern, colour or type, in plain terms.
-   - `AGENTS.md`: layout, commands or rules that changed.
+   - `AGENTS.md`: commands, rules or facts that the code doesn't show.
    - `README.md`: the module table.
 3. Delete the shipped spec file from `docs/specs/`.
 

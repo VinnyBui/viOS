@@ -1,9 +1,9 @@
 ---
 name: ui-design
-description: The viOS design playbook — Mobbin research, impeccable brief, draft flows on the mockups canvas, and the after-pick critique/approve pass. Use for UI workflow steps 2–5, normally run by the designer agent.
+description: The viOS design playbook — Mobbin research, impeccable brief, draft flows on the mockups canvas, and the after-pick critique/approve pass. Normally run by the designer agent.
 ---
 
-# viOS UI design (workflow steps 2–5)
+# viOS UI design
 
 ## The canvas
 - One canvas for the whole app: the **mockups canvas**, slug `d3f497c9-d89d-46c8-a833-42bffa5c7a67` (https://claude.ai/artifact/TB3WtE3p3zSQwAmKWx3EAi). Never publish a separate artifact for a mock.

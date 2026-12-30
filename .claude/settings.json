@@ -1,4 +1,30 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(//**/env/*.json)"
+    ],
+    "ask": [
+      "mcp__*__apply_migration",
+      "mcp__*__execute_sql",
+      "mcp__*__deploy_edge_function",
+      "Bash(supabase db push *)",
+      "PowerShell(supabase db push *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-git.sh\""
+          }
+        ]
+      }
+    ]
+  },
   "skillOverrides": {
     "animate-expo": "off",
     "animation-performance": "off",
