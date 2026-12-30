@@ -152,12 +152,10 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
   });
 
   @override
-  Future<void> deleteGroup(String id) =>
-      _guard("Couldn't delete the group. Try again.", () async {
-        // Bills first: people can't go while a bill still points at them.
-        await _client.from('split_bills').delete().eq('group_id', id);
-        await _client.from('split_groups').delete().eq('id', id);
-      });
+  Future<void> deleteGroup(String id) => _guard(
+    "Couldn't delete the group. Try again.",
+    () => _client.rpc<void>('delete_split_group', params: {'p_id': id}),
+  );
 
   @override
   Future<String> saveBill({

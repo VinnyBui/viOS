@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vi_os/features/split/data/supabase_split_group_repository.dart';
+import 'package:vi_os/features/split/domain/split_group_repository.dart';
 
 void main() {
   test('people and bills load oldest first, so the owner leads', () async {
@@ -35,14 +36,17 @@ void main() {
     expect(order['split_bills'], contains(',created_at.asc'));
   });
 
-  test('a group loses its bills before itself', () async {
+  test('deleting a group is one request', () async {
     final calls = <String>[];
     final repository = SupabaseSplitGroupRepository(
       SupabaseClient(
         'https://worst.case.supabase.co',
         'publishable-key',
         httpClient: MockClient((request) async {
-          calls.add('${request.method} ${request.url.pathSegments.last}');
+          calls.add(
+            '${request.method} ${request.url.pathSegments.last} '
+            '${request.body}',
+          );
           return http.Response('', 204, request: request);
         }),
         authOptions: const AuthClientOptions(autoRefreshToken: false),
@@ -51,7 +55,36 @@ void main() {
 
     await repository.deleteGroup('group');
 
-    expect(calls, ['DELETE split_bills', 'DELETE split_groups']);
+    expect(calls, ['POST delete_split_group {"p_id":"group"}']);
+  });
+
+  test('a group that could not be deleted says so', () async {
+    final repository = SupabaseSplitGroupRepository(
+      SupabaseClient(
+        'https://worst.case.supabase.co',
+        'publishable-key',
+        httpClient: MockClient(
+          (request) async => http.Response(
+            '{"message":"boom","code":"XX000"}',
+            500,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          ),
+        ),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      ),
+    );
+
+    await expectLater(
+      repository.deleteGroup('group'),
+      throwsA(
+        isA<SplitGroupFailure>().having(
+          (f) => f.message,
+          'message',
+          "Couldn't delete the group. Try again.",
+        ),
+      ),
+    );
   });
 
   test(
