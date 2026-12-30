@@ -7,7 +7,7 @@ description: Use when choosing between options for viOS — a layout, a behaviou
 
 How the owner decides. `DESIGN.md` covers how things look and `PRODUCT.md` what the app is for; this covers which option to choose.
 
-**Status: draft.** The owner hasn't confirmed these yet. **Picked** means the owner made that choice. **Inferred** means the choices are real but the general rule is a guess.
+**Status: draft.** The owner is still correcting these. **Picked** means the owner made that choice. **Inferred** means the choices are real but the general rule is a guess.
 
 ## The principles
 
@@ -17,12 +17,11 @@ How the owner decides. `DESIGN.md` covers how things look and `PRODUCT.md` what 
 4. **Money already spent logs itself. Money not yet spent waits for a tap.** *Inferred* from two picks: wallet payments add themselves (PR 20); a repeating bill shows 7 days early and waits (PR 36).
 5. **Rank by the question the list answers.** *Inferred* from two picks: Top places ranks by visits, not dollars, and hides places visited once (PR 42); the worst category is the one most dollars over (PR 40).
 6. **Extra steps live in a sheet.** The screen keeps one button or summary card, and the rest opens from it. *Picked:* "Add a bill" sheet (PR 31), repeating bills card and sheet (PR 36), Ask box that folds away (PR 39).
-7. **Don't be clever with the owner's words.** Reuse the spelling they typed; don't guess that two different names match. *Picked:* no "7" = "Seven" matching (PR 38).
-8. **Exact numbers come from the database, never from AI.** AI may find and explain. *Picked* for Ask (PR 39).
-9. **Try costly or experimental things on the owner first.** Family gets the simple version. *Picked:* family sees charts, only the owner has Ask (PR 39).
-10. **Keep only what's needed.** *Picked:* Ask chats are gone when the app closes (PR 39).
-11. **Gestures do what the phone already taught you.** *Picked:* edge swipe goes back; a swipe inside the screen opens the sidebar (PR 33, replacing PR 30).
-12. **No invented data.** *Picked:* the one exception is the first-run tour's labelled sample data (PR 34).
+7. **Answers come from the database first.** When it doesn't hold enough to answer, AI uses its judgement and says that it did. *Picked* (Dec 30, 2026); saying so is *inferred*. Ask doesn't do this yet: it declines.
+8. **Try costly or experimental things on the owner first.** Family gets the simple version. *Picked:* family sees charts, only the owner has Ask (PR 39).
+9. **Keep only what's needed.** *Picked:* Ask chats are gone when the app closes (PR 39).
+10. **Gestures do what the phone already taught you.** *Picked:* edge swipe goes back; a swipe inside the screen opens the sidebar (PR 33, replacing PR 30).
+11. **No invented data.** *Picked:* the one exception is the first-run tour's labelled sample data (PR 34).
 
 When two clash, the lower number wins. *Inferred.*
 
