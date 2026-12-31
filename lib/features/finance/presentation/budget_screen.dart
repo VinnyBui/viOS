@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../fitness/domain/fitness.dart' show newId;
 import '../data/finance_providers.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
@@ -1367,6 +1368,7 @@ class _CategorySheetState extends State<_CategorySheet> {
       _Updated(
         c == null
             ? PlanCategory(
+                newId: newId(),
                 group: widget.group,
                 name: name,
                 icon: _icon,

@@ -3,6 +3,7 @@ import 'finance_month.dart';
 class PlanCategory {
   const PlanCategory({
     this.id,
+    this.newId,
     required this.group,
     required this.name,
     required this.icon,
@@ -13,6 +14,11 @@ class PlanCategory {
 
   /// Null until a new category is saved.
   final String? id;
+
+  /// Made on the phone for a new category and kept while it's edited, so
+  /// saving again after a failure that may still have saved doesn't add it
+  /// twice.
+  final String? newId;
   final BudgetGroup group;
   final String name;
   final CategoryIcon icon;
@@ -34,6 +40,7 @@ class PlanCategory {
     bool? removed,
   }) => PlanCategory(
     id: id,
+    newId: newId,
     group: group,
     name: name ?? this.name,
     icon: icon ?? this.icon,

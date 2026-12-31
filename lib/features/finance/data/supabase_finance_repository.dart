@@ -423,6 +423,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
             for (final e in edits)
               {
                 'id': e.category.id,
+                'new_id': ?e.category.newId,
                 'group': e.category.group.name,
                 'name': e.category.name.trim(),
                 'icon': e.category.icon.name,

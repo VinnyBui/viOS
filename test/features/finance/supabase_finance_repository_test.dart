@@ -568,6 +568,7 @@ void main() {
       ),
       const PlanEdit(
         category: PlanCategory(
+          newId: 'gym',
           group: BudgetGroup.expenses,
           name: 'Gym',
           icon: CategoryIcon.misc,
@@ -596,6 +597,7 @@ void main() {
       },
       {
         'id': null,
+        'new_id': 'gym',
         'group': 'expenses',
         'name': 'Gym',
         'icon': 'misc',

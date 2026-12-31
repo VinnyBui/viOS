@@ -408,6 +408,41 @@ void main() {
     expect(find.text('Save 1 change'), findsOneWidget);
   });
 
+  testWidgets('a retry sends a new category under the same id, edited or not', (
+    tester,
+  ) async {
+    final repo = await _pump(tester, _sheet);
+    final name = find.widgetWithText(TextField, 'Name');
+    Future<void> saveSheet(String button) async {
+      await tester.tap(find.widgetWithText(FilledButton, button));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save 1 change'));
+      await tester.pumpAndSettle();
+    }
+
+    repo.saveFailsWith = "Supabase didn't respond. Try again.";
+    await _tapRow(tester, 'Expenses');
+    await _tapRow(tester, 'Add to Expenses');
+    await tester.enterText(name, 'Pet');
+    await saveSheet('Add');
+
+    repo.saveFailsWith = null;
+    await _tapRow(tester, 'Expenses');
+    await _tapRow(tester, 'Pet');
+    await tester.enterText(name, 'Vet');
+    await saveSheet('Save');
+
+    final [first, retry] = [
+      for (final edits in repo.triedEdits) edits.single.category,
+    ];
+    expect((first.id, retry.id), (null, null));
+    expect((first.name, retry.name), ('Pet', 'Vet'));
+    expect(first.newId, isNotNull);
+    expect(retry.newId, first.newId);
+  });
+
   testWidgets('first run: nothing planned yet', (tester) async {
     await _pump(tester, BudgetPlan(month: DateTime(2026, 10), categories: []));
 

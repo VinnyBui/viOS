@@ -671,6 +671,9 @@ class FixtureFinanceRepository implements FinanceRepository {
   BudgetPlan? plan;
 
   List<PlanEdit>? savedEdits;
+
+  /// Every savePlan call's edits, failed ones included.
+  final triedEdits = <List<PlanEdit>>[];
   String? failWith;
 
   /// Fails only saves, so a loaded screen can show a save error.
@@ -968,6 +971,7 @@ class FixtureFinanceRepository implements FinanceRepository {
 
   @override
   Future<void> savePlan(DateTime month, List<PlanEdit> edits) async {
+    triedEdits.add(edits);
     final failure = saveFailsWith ?? failWith;
     if (failure != null) throw FinanceFailure(failure);
     savedEdits = edits;
