@@ -464,6 +464,7 @@ void main() {
     repository.others[DateTime(2026, 12)] = FinanceMonth(
       month: DateTime(2026, 12),
       categories: const [],
+      incomeIds: const {'pay-1'},
       transactions: [
         Transaction(
           id: 'early-pay',

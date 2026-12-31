@@ -164,7 +164,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final earlierWeekCents = switch (earlier) {
       null => 0,
       AsyncValue(hasError: false, :final value?) =>
-        value.without(_hidden).outThisWeekCents(today, alsoPlan: data.value),
+        value.without(_hidden).outThisWeekCents(today),
       _ => null,
     };
 

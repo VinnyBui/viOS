@@ -507,6 +507,33 @@ void main() {
     expect(month.categories, isEmpty);
   });
 
+  test('pay logged under a removed income category is not money out', () async {
+    final month = await _repo((request) async {
+      return switch (request.url.pathSegments.last) {
+        'categories' => _json([_category('ot', 'income', 'OT', 1)]),
+        'category_budgets' => _json([
+          _budget('ot', '2026-01-01', 5000),
+          {..._budget('ot', '2026-10-01', 0), 'removed': true},
+        ]),
+        'transactions' => _json([
+          for (final id in ['t1', 't2'])
+            {
+              'id': id,
+              'category_id': 'ot',
+              'amount_cents': 100000,
+              'occurred_on': '2026-10-15',
+            },
+        ]),
+        _ => _json([]),
+      };
+    }).loadMonth(DateTime(2026, 10));
+    expect(month.categories, isEmpty);
+    expect(month.outCents, 0);
+    expect(month.outThisWeekCents(DateTime(2026, 10, 17)), 0);
+    // A swiped-away row rebuilds the month.
+    expect(month.without({'t2'}).outCents, 0);
+  });
+
   test('savePlan sends one call with every edit', () async {
     late Uri url;
     late Map<String, Object?> body;

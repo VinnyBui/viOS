@@ -152,6 +152,7 @@ class FinanceMonth {
     required this.categories,
     required this.transactions,
     this.repeating = const [],
+    this.incomeIds = const {},
   }) : month = DateTime(month.year, month.month);
 
   final DateTime month;
@@ -160,6 +161,10 @@ class FinanceMonth {
 
   /// The user's active repeats, whether or not this month has logged them.
   final List<RepeatingEntry> repeating;
+
+  /// Every income category's id, including those this month's plan lacks, so
+  /// pay already logged stays income.
+  final Set<String> incomeIds;
 
   late final Map<String, Category> _byId = {
     for (final c in categories) c.id: c,
@@ -247,6 +252,7 @@ class FinanceMonth {
   ];
 
   bool isIncome(Transaction t) =>
+      incomeIds.contains(t.categoryId) ||
       _byId[t.categoryId]?.group == BudgetGroup.income;
 
   /// Everything that left: savings, bills, expenses and debt.
@@ -274,17 +280,10 @@ class FinanceMonth {
     return last ?? newestFirst.firstOrNull;
   }
 
-  /// [alsoPlan] recognises income too: an entry dated before the first budget
-  /// borrows a later month's categories, which this month's plan lacks.
-  int outThisWeekCents(DateTime today, {FinanceMonth? alsoPlan}) {
+  int outThisWeekCents(DateTime today) {
     final monday = mondayOf(today);
     return transactions
-        .where(
-          (t) =>
-              !isIncome(t) &&
-              !(alsoPlan?.isIncome(t) ?? false) &&
-              !t.date.isBefore(monday),
-        )
+        .where((t) => !isIncome(t) && !t.date.isBefore(monday))
         .fold(0, (s, t) => s + t.amountCents);
   }
 
@@ -315,6 +314,7 @@ class FinanceMonth {
           if (!ids.contains(t.id)) t,
       ],
       repeating: repeating,
+      incomeIds: incomeIds,
     );
   }
 

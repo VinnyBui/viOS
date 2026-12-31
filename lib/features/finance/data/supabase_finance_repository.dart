@@ -79,6 +79,10 @@ class SupabaseFinanceRepository implements FinanceRepository {
     return FinanceMonth(
       month: first,
       categories: planned,
+      incomeIds: {
+        for (final row in categories)
+          if (row['group'] == BudgetGroup.income.name) row['id'] as String,
+      },
       transactions: [for (final row in transactions) transactionFromRow(row)],
       repeating: [
         for (final row in repeats)
