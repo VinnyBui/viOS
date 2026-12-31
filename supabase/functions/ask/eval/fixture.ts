@@ -1,4 +1,4 @@
-// The evaluation set from docs/specs/finance-analytics-ask.md: user Anna,
+// The evaluation set for Ask (see README.md): user Anna,
 // today = 15 Dec 2026, and Ben at the same places to catch leaks. Ids are
 // fixed so scoring can name entries.
 
