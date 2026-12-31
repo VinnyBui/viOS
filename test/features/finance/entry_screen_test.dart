@@ -115,6 +115,46 @@ Future<void> _switch(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('an entry under a removed category keeps its name and place', (
+    tester,
+  ) async {
+    const overtime = Category(
+      id: 'ot',
+      name: 'Overtime',
+      group: BudgetGroup.income,
+      budgetCents: 0,
+      icon: CategoryIcon.pay,
+    );
+    final repository = await _pump(
+      tester,
+      month: FinanceMonth(
+        month: demoMonth.month,
+        categories: demoMonth.categories,
+        unplannedIncome: const [overtime],
+        transactions: [
+          Transaction(
+            id: 'ot-pay',
+            categoryId: overtime.id,
+            amountCents: 15000,
+            date: fixtureToday,
+            location: 'Acme',
+          ),
+        ],
+      ),
+    );
+    await _open(tester, find.text('Acme'));
+
+    expect(find.text('Overtime'), findsOneWidget);
+    expect(find.text('No category'), findsNothing);
+    await tester.enterText(_amount, '175');
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    final saved = repository.month.transactions.single;
+    expect((saved.amountCents, saved.categoryId), (17500, 'ot'));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   group('every month', () {
     testWidgets('on links the entry and says when it falls due', (
       tester,

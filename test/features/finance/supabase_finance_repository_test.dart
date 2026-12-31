@@ -507,10 +507,13 @@ void main() {
     expect(month.categories, isEmpty);
   });
 
-  test('pay logged under a removed income category is not money out', () async {
+  test('pay logged under a removed income category stays its income', () async {
     final month = await _repo((request) async {
       return switch (request.url.pathSegments.last) {
-        'categories' => _json([_category('ot', 'income', 'OT', 1)]),
+        'categories' => _json([
+          _category('ot', 'income', 'OT', 1, icon: 'pay'),
+          _category('bonus', 'income', 'Bonus', 2),
+        ]),
         'category_budgets' => _json([
           _budget('ot', '2026-01-01', 5000),
           {..._budget('ot', '2026-10-01', 0), 'removed': true},
@@ -528,6 +531,14 @@ void main() {
       };
     }).loadMonth(DateTime(2026, 10));
     expect(month.categories, isEmpty);
+    expect(month.category('ot'), isNull);
+    final ot = month.loggedCategory('ot')!;
+    expect((ot.name, ot.icon, ot.budgetCents), ('OT', CategoryIcon.pay, 0));
+    // Nothing was logged under it, so this month doesn't have it.
+    expect(month.loggedCategory('bonus'), isNull);
+    expect(month.loggedCents(BudgetGroup.income), 200000);
+    expect(month.plannedCents(BudgetGroup.income), 0);
+    expect(month.without({'t1', 't2'}).hasGroup(BudgetGroup.income), isFalse);
     expect(month.outCents, 0);
     expect(month.outThisWeekCents(DateTime(2026, 10, 17)), 0);
     // A swiped-away row rebuilds the month.

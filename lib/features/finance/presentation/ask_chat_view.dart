@@ -342,7 +342,7 @@ class _EntryRow extends ConsumerWidget {
           .value;
       current = month?.transactions.where((e) => e.id == t.id).firstOrNull;
       if (current != null) {
-        category = month!.category(current.categoryId)?.name ?? category;
+        category = month!.loggedCategory(current.categoryId)?.name ?? category;
       }
     }
     t = current ?? t;

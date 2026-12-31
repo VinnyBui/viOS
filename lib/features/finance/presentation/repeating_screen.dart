@@ -120,7 +120,7 @@ class _RepeatingScreenState extends ConsumerState<RepeatingScreen> {
         : ref
                   .read(financeMonthProvider(ref.read(thisMonthProvider)))
                   .value
-                  ?.category(t.categoryId)
+                  ?.loggedCategory(t.categoryId)
                   ?.name ??
               'No category';
     try {

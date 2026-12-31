@@ -51,7 +51,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final c = ref
         .read(financeMonthProvider(_monthOf(t)))
         .value
-        ?.category(t.categoryId);
+        ?.loggedCategory(t.categoryId);
     return deleteEntry(
       context,
       t,
@@ -140,7 +140,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final value = data.value;
     final filter = switch (ref.watch(homeFilterProvider)) {
       final CategoryFilter f when value?.category(f.categoryId) != null => f,
-      final GroupFilter f when value?.inGroup(f.group).isNotEmpty ?? false => f,
+      final GroupFilter f when value?.hasGroup(f.group) ?? false => f,
       final WalletFilter f => f,
       _ => null,
     };
@@ -149,7 +149,8 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final entryCategory = switch (filter) {
       CategoryFilter(:final categoryId) => categoryId,
       GroupFilter(:final group) =>
-        (value!.unpaid(group).firstOrNull ?? value.inGroup(group).first).id,
+        (value!.unpaid(group).firstOrNull ?? value.inGroup(group).firstOrNull)
+            ?.id,
       WalletFilter() || null => null,
     };
 
@@ -553,7 +554,7 @@ class _MonthBody extends StatelessWidget {
 
     final theme = Theme.of(context);
     final tour = TourTargets.maybeOf(context);
-    final colors = CategoryColors(month.categories);
+    final colors = CategoryColors(month.loggedCategories);
     final filter = this.filter;
     final picked = switch (filter) {
       CategoryFilter(:final categoryId) => month.category(categoryId),
@@ -566,7 +567,8 @@ class _MonthBody extends StatelessWidget {
     bool shows(Transaction t) => switch (filter) {
       null => true,
       CategoryFilter(:final categoryId) => t.categoryId == categoryId,
-      GroupFilter(:final group) => month.category(t.categoryId)?.group == group,
+      GroupFilter(:final group) =>
+        month.loggedCategory(t.categoryId)?.group == group,
       WalletFilter() => t.wallet != null,
     };
     final recent = month.newestFirst.where(shows).toList();
@@ -725,7 +727,7 @@ class _MonthBody extends StatelessWidget {
                         child: _TransactionRow(
                           key: i == 0 ? tour?.recent : null,
                           transaction: t,
-                          category: month.category(t.categoryId),
+                          category: month.loggedCategory(t.categoryId),
                           income: month.isIncome(t),
                           colors: colors,
                           onOpen: () => onOpen(t),
@@ -1042,7 +1044,7 @@ class _CardRow extends StatelessWidget {
 
   List<BudgetGroup> get groups => [
     for (final g in _cardGroups)
-      if (month.inGroup(g).isNotEmpty) g,
+      if (month.hasGroup(g)) g,
   ];
 
   Widget _expenseCard(Category c) {

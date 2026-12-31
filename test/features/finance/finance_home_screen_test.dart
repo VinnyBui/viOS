@@ -115,6 +115,32 @@ class _WeekRepository extends FixtureFinanceRepository {
   }
 }
 
+const _overtime = Category(
+  id: 'ot',
+  name: 'Overtime',
+  group: BudgetGroup.income,
+  budgetCents: 0,
+  icon: CategoryIcon.pay,
+);
+
+/// The demo month with no income planned, and pay under a removed category.
+final _removedPay = FinanceMonth(
+  month: demoMonth.month,
+  categories: [
+    for (final c in demoMonth.categories)
+      if (c.group != BudgetGroup.income) c,
+  ],
+  unplannedIncome: const [_overtime],
+  transactions: [
+    Transaction(
+      id: 'ot-pay',
+      categoryId: _overtime.id,
+      amountCents: 15000,
+      date: fixtureToday,
+    ),
+  ],
+);
+
 final _header = find.byKey(const ValueKey('home header'));
 
 Finder _inHeader(Finder finder) =>
@@ -442,6 +468,24 @@ void main() {
     expect(find.text('Income'), findsOneWidget);
   });
 
+  testWidgets('pay under a removed category keeps its name and counts in', (
+    tester,
+  ) async {
+    await _pump(tester, _removedPay);
+
+    expect(find.text('Overtime'), findsOneWidget);
+    expect(find.text('No category'), findsNothing);
+    final card = find.text(r'$150.00 of $0.00 in');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'$150.00 in this month'), findsOneWidget);
+    expect(find.text('Overtime'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('this week counts the days that fell in last month', (
     tester,
   ) async {
@@ -464,7 +508,15 @@ void main() {
     repository.others[DateTime(2026, 12)] = FinanceMonth(
       month: DateTime(2026, 12),
       categories: const [],
-      incomeIds: const {'pay-1'},
+      unplannedIncome: const [
+        Category(
+          id: 'pay-1',
+          name: 'Pay',
+          group: BudgetGroup.income,
+          budgetCents: 0,
+          icon: CategoryIcon.pay,
+        ),
+      ],
       transactions: [
         Transaction(
           id: 'early-pay',

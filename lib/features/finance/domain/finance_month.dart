@@ -152,8 +152,12 @@ class FinanceMonth {
     required this.categories,
     required this.transactions,
     this.repeating = const [],
-    this.incomeIds = const {},
-  }) : month = DateTime(month.year, month.month);
+    List<Category> unplannedIncome = const [],
+  }) : month = DateTime(month.year, month.month),
+       unplannedIncome = [
+         for (final c in unplannedIncome)
+           if (transactions.any((t) => t.categoryId == c.id)) c,
+       ];
 
   final DateTime month;
   final List<Category> categories;
@@ -162,9 +166,15 @@ class FinanceMonth {
   /// The user's active repeats, whether or not this month has logged them.
   final List<RepeatingEntry> repeating;
 
-  /// Every income category's id, including those this month's plan lacks, so
-  /// pay already logged stays income.
-  final Set<String> incomeIds;
+  /// Income categories this month's plan lacks but has pay logged under, so
+  /// it keeps its name and stays income. Those with no entry are dropped.
+  final List<Category> unplannedIncome;
+
+  /// What an entry can be filed under: the plan, then [unplannedIncome].
+  late final List<Category> loggedCategories = [
+    ...categories,
+    ...unplannedIncome,
+  ];
 
   late final Map<String, Category> _byId = {
     for (final c in categories) c.id: c,
@@ -182,7 +192,15 @@ class FinanceMonth {
     return totals;
   }();
 
+  late final Map<String, Category> _loggedById = {
+    for (final c in loggedCategories) c.id: c,
+  };
+
+  /// Only what's in the plan; null means [id] can't take a new entry.
   Category? category(String id) => _byId[id];
+
+  /// The category to show for something already logged.
+  Category? loggedCategory(String id) => _loggedById[id];
 
   int spentCents(String categoryId) => _spent[categoryId] ?? 0;
 
@@ -194,8 +212,12 @@ class FinanceMonth {
   int plannedCents(BudgetGroup group) =>
       inGroup(group).fold(0, (s, c) => s + c.budgetCents);
 
-  int loggedCents(BudgetGroup group) =>
-      inGroup(group).fold(0, (s, c) => s + spentCents(c.id));
+  int loggedCents(BudgetGroup group) => loggedCategories
+      .where((c) => c.group == group)
+      .fold(0, (s, c) => s + spentCents(c.id));
+
+  bool hasGroup(BudgetGroup group) =>
+      loggedCategories.any((c) => c.group == group);
 
   /// [group]'s categories that haven't reached their plan yet: bills still
   /// due, savings still to make.
@@ -252,8 +274,7 @@ class FinanceMonth {
   ];
 
   bool isIncome(Transaction t) =>
-      incomeIds.contains(t.categoryId) ||
-      _byId[t.categoryId]?.group == BudgetGroup.income;
+      _loggedById[t.categoryId]?.group == BudgetGroup.income;
 
   /// Everything that left: savings, bills, expenses and debt.
   int get outCents => transactions
@@ -314,7 +335,7 @@ class FinanceMonth {
           if (!ids.contains(t.id)) t,
       ],
       repeating: repeating,
-      incomeIds: incomeIds,
+      unplannedIncome: unplannedIncome,
     );
   }
 
@@ -323,7 +344,7 @@ class FinanceMonth {
     if (place.isNotEmpty) return place;
     final note = repeat.note.trim();
     if (note.isNotEmpty) return note;
-    return _byId[repeat.categoryId]?.name ?? 'No category';
+    return _loggedById[repeat.categoryId]?.name ?? 'No category';
   }
 
   /// The repeats still to log for this month, by due day then title. The

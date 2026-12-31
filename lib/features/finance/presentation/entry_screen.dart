@@ -320,7 +320,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final theme = Theme.of(context);
     final today = ref.watch(todayProvider);
     final month = ref.watch(financeMonthProvider(_monthOf(_saved.date))).value;
-    final category = month?.category(_entry.categoryId);
+    final category = month?.loggedCategory(_entry.categoryId);
     final location = _entry.location?.trim() ?? '';
     final repeats = _repeats = month?.repeating ?? _repeats;
     final repeat = repeats?.where((r) => r.id == _repeatingId).firstOrNull;
@@ -409,7 +409,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                             child: IconTile(
                               color: category == null
                                   ? NightColors.rule
-                                  : CategoryColors(month!.categories)
+                                  : CategoryColors(month!.loggedCategories)
                                         .of(category),
                               icon: category == null
                                   ? Icons.help_outline
@@ -445,7 +445,7 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                               category: category,
                               color: category == null
                                   ? NightColors.rule
-                                  : CategoryColors(month!.categories)
+                                  : CategoryColors(month!.loggedCategories)
                                         .of(category),
                               onTap: month == null
                                   ? null

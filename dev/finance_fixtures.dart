@@ -689,7 +689,7 @@ class FixtureFinanceRepository implements FinanceRepository {
       month: stored.month,
       categories: stored.categories,
       transactions: stored.transactions,
-      incomeIds: stored.incomeIds,
+      unplannedIncome: stored.unplannedIncome,
       repeating: [
         for (final r in repeats)
           if (!stopped.contains(r.id)) r,
@@ -955,7 +955,7 @@ class FixtureFinanceRepository implements FinanceRepository {
     categories: m.categories,
     transactions: transactions,
     repeating: m.repeating,
-    incomeIds: m.incomeIds,
+    unplannedIncome: m.unplannedIncome,
   );
 
   @override

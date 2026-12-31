@@ -144,6 +144,47 @@ bool _enabled(WidgetTester tester, Finder button) =>
     tester.widget<ButtonStyleButton>(button).onPressed != null;
 
 void main() {
+  testWidgets('a new entry is never filed under a removed category', (
+    tester,
+  ) async {
+    const overtime = Category(
+      id: 'ot',
+      name: 'Overtime',
+      group: BudgetGroup.income,
+      budgetCents: 0,
+      icon: CategoryIcon.pay,
+    );
+    final month = FinanceMonth(
+      month: demoMonth.month,
+      categories: [
+        for (final c in demoMonth.categories)
+          if (c.group != BudgetGroup.income) c,
+      ],
+      unplannedIncome: const [overtime],
+      transactions: [
+        Transaction(
+          id: 'ot-pay',
+          categoryId: overtime.id,
+          amountCents: 15000,
+          date: fixtureToday,
+          createdAt: fixtureToday,
+        ),
+      ],
+    );
+    final repository = FixtureFinanceRepository(month);
+    await _pump(tester, fake: repository, openAdd: false);
+    await tester.ensureVisible(find.text(r'$150.00 of $0.00 in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(r'$150.00 of $0.00 in'));
+    await tester.pumpAndSettle();
+    await _openAdd(tester);
+
+    expect(find.bySemanticsLabel(RegExp('^Category, Overtime')), findsNothing);
+    await tester.tap(_card);
+    await tester.pumpAndSettle();
+    expect(find.text('Overtime'), findsNothing);
+  });
+
   group('every month', () {
     Future<void> turnOn(WidgetTester tester) async {
       await tester.tap(find.text('Details'));

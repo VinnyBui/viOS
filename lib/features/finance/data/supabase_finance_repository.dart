@@ -67,22 +67,19 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
     final planned = [
       for (final (row, budget) in _inPlan(categories, budgets, first))
-        Category(
-          id: row['id'] as String,
-          name: row['name'] as String,
-          group: BudgetGroup.values.byName(row['group'] as String),
-          budgetCents: (budget['amount_cents'] as num).toInt(),
-          icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
-        ),
+        _category(row, budgetCents: (budget['amount_cents'] as num).toInt()),
     ];
+    final plannedIds = {for (final c in planned) c.id};
 
     return FinanceMonth(
       month: first,
       categories: planned,
-      incomeIds: {
+      unplannedIncome: [
         for (final row in categories)
-          if (row['group'] == BudgetGroup.income.name) row['id'] as String,
-      },
+          if (row['group'] == BudgetGroup.income.name &&
+              !plannedIds.contains(row['id']))
+            _category(row),
+      ],
       transactions: [for (final row in transactions) transactionFromRow(row)],
       repeating: [
         for (final row in repeats)
@@ -135,16 +132,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
         return SpendingHistory(
           today: today,
           entries: list,
-          categories: [
-            for (final row in categories)
-              Category(
-                id: row['id'] as String,
-                name: row['name'] as String,
-                group: BudgetGroup.values.byName(row['group'] as String),
-                budgetCents: 0,
-                icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
-              ),
-          ],
+          categories: [for (final row in categories) _category(row)],
           hasEarlier: earlier.isNotEmpty,
         );
       });
@@ -450,6 +438,15 @@ class SupabaseFinanceRepository implements FinanceRepository {
       ),
     );
   }
+
+  static Category _category(Map<String, dynamic> row, {int budgetCents = 0}) =>
+      Category(
+        id: row['id'] as String,
+        name: row['name'] as String,
+        group: BudgetGroup.values.byName(row['group'] as String),
+        budgetCents: budgetCents,
+        icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
+      );
 
   /// (category, budget row) pairs, in group then sheet order.
   ///
