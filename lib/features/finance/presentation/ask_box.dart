@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,13 +6,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/press_in.dart';
 import '../domain/ask.dart';
 
-List<String> sampleQuestions(String? topPlace) => [
+const sampleQuestions = [
   'How much did I spend this month compared with last?',
   'What did I spend most on in the last 3 months?',
-  if (topPlace != null) 'When did I last go to $topPlace?',
 ];
 
-class AskField extends StatelessWidget {
+class AskField extends StatefulWidget {
   const AskField({
     super.key,
     required this.controller,
@@ -28,13 +28,21 @@ class AskField extends StatelessWidget {
   final ValueChanged<String>? onSend;
   final bool failed;
 
+  @override
+  State<AskField> createState() => _AskFieldState();
+}
+
+class _AskFieldState extends State<AskField> {
+  Offset? _downOutside;
+
   void _send() {
-    final question = controller.text.trim();
-    if (question.isNotEmpty) onSend?.call(question);
+    final question = widget.controller.text.trim();
+    if (question.isNotEmpty) widget.onSend?.call(question);
   }
 
   @override
   Widget build(BuildContext context) {
+    final AskField(:controller, :focus, :hint, :onSend, :failed) = widget;
     final fields = Theme.of(context).inputDecorationTheme;
     return TextField(
       controller: controller,
@@ -47,6 +55,15 @@ class AskField extends StatelessWidget {
       inputFormatters: [LengthLimitingTextInputFormatter(maxQuestion)],
       // Not onSubmitted: that closes the keyboard even with nothing to send.
       onEditingComplete: _send,
+      // Flutter keeps focus on a touch outside by default. A scroll starts
+      // with the same touch, so only one that stays put lets the field go.
+      onTapOutside: (event) => _downOutside = event.position,
+      onTapUpOutside: (event) {
+        final down = _downOutside;
+        if (down != null && (event.position - down).distance < kTouchSlop) {
+          focus.unfocus();
+        }
+      },
       decoration: InputDecoration(
         hintText: hint,
         hintMaxLines: 2,

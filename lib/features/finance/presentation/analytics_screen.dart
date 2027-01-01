@@ -172,9 +172,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     child: AskDock(
                       controller: _question,
                       focus: _focus,
-                      questions: sampleQuestions(
-                        loaded.topPlaces().places.firstOrNull?.name,
-                      ),
+                      questions: sampleQuestions,
                       onSend: chat.sending ? null : _send,
                       onBackToChat: chat.turns.isEmpty
                           ? null

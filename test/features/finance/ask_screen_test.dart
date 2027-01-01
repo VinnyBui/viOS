@@ -92,7 +92,7 @@ void main() {
     await _open(tester, ask);
     expect(find.text(_hint), findsOneWidget);
     expect(find.text(_compare), findsOneWidget);
-    expect(find.textContaining('When did I last go to '), findsOneWidget);
+    expect(find.textContaining('When did I last go to '), findsNothing);
     expect(ask.refreshes, 1);
   });
 
@@ -137,6 +137,39 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
       isTrue,
     );
+  });
+
+  testWidgets('a tap outside the text box lets it go', (tester) async {
+    await _open(tester, FakeAskRepository());
+    final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+
+    await tester.tapAt(const Offset(195, 200));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
+  });
+
+  testWidgets('a scroll keeps the keyboard, a tap in the chat lets go', (
+    tester,
+  ) async {
+    await _open(tester, FakeAskRepository());
+    final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.dragFrom(const Offset(195, 300), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await _send(tester, _compare);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+    await tester.tapAt(const Offset(195, 400));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
   });
 
   testWidgets('How it works opens and closes', (tester) async {
