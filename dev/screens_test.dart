@@ -238,6 +238,13 @@ List<SplitGroup> _groups() => [
     people: _people,
     bills: [_bill('power', 'ben', 'Power bill', 20, 3100)],
   ),
+  SplitGroup(
+    id: 'camping',
+    name: 'Camping',
+    people: _people,
+    settledAt: DateTime(2026, 9, 28),
+    bills: [_bill('site', 'me', 'Campsite', 18, 4200)],
+  ),
 ];
 
 final _september = FinanceMonth(
@@ -1038,6 +1045,12 @@ void main() {
 
     await _tap(tester, find.text('New group'));
     await _shot(tester, 'group_new');
+    await _back(tester);
+
+    await _tap(tester, find.text('Settled'));
+    await _tap(tester, find.text('Camping'));
+    await _tap(tester, find.byTooltip('Group options'));
+    await _shot(tester, 'group_settled_menu', {1: find.text('Delete')});
   });
 
   testWidgets('fitness', (tester) async {

@@ -149,60 +149,56 @@ class _GroupState extends ConsumerState<_Group> {
           card: _GroupShareCard(group: group, date: shareDate(today)),
         ),
         SplitPage(
-          action: group.settled
-              ? null
-              : PopupMenuButton<_GroupAction>(
-                  tooltip: 'Group options',
-                  enabled: !_busy,
-                  iconColor: AppColors.ink,
-                  color: NightColors.card,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+          action: PopupMenuButton<_GroupAction>(
+            tooltip: 'Group options',
+            enabled: !_busy,
+            iconColor: AppColors.ink,
+            color: NightColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            onSelected: (action) => switch (action) {
+              _GroupAction.share => _share(),
+              _GroupAction.edit => context.push(
+                Routes.splitGroupEdit(group.id),
+              ),
+              _GroupAction.delete => _delete(),
+            },
+            itemBuilder: (_) => [
+              if (!group.settled && group.bills.isNotEmpty)
+                const PopupMenuItem(
+                  value: _GroupAction.share,
+                  child: Row(
+                    children: [
+                      Icon(Icons.ios_share, color: AppColors.ink),
+                      SizedBox(width: 12),
+                      Text('Share totals'),
+                    ],
                   ),
-                  onSelected: (action) => switch (action) {
-                    _GroupAction.share => _share(),
-                    _GroupAction.edit => context.push(
-                      Routes.splitGroupEdit(group.id),
-                    ),
-                    _GroupAction.delete => _delete(),
-                  },
-                  itemBuilder: (_) => [
-                    if (group.bills.isNotEmpty)
-                      const PopupMenuItem(
-                        value: _GroupAction.share,
-                        child: Row(
-                          children: [
-                            Icon(Icons.ios_share, color: AppColors.ink),
-                            SizedBox(width: 12),
-                            Text('Share totals'),
-                          ],
-                        ),
-                      ),
-                    const PopupMenuItem(
-                      value: _GroupAction.edit,
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined, color: AppColors.ink),
-                          SizedBox(width: 12),
-                          Text('Edit'),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: _GroupAction.delete,
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, color: AppColors.seal),
-                          SizedBox(width: 12),
-                          Text(
-                            'Delete',
-                            style: TextStyle(color: AppColors.seal),
-                          ),
-                        ],
-                      ),
-                    ),
+                ),
+              if (!group.settled)
+                const PopupMenuItem(
+                  value: _GroupAction.edit,
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, color: AppColors.ink),
+                      SizedBox(width: 12),
+                      Text('Edit'),
+                    ],
+                  ),
+                ),
+              const PopupMenuItem(
+                value: _GroupAction.delete,
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, color: AppColors.seal),
+                    SizedBox(width: 12),
+                    Text('Delete', style: TextStyle(color: AppColors.seal)),
                   ],
                 ),
+              ),
+            ],
+          ),
           header: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Column(

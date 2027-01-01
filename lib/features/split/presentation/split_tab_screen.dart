@@ -681,12 +681,12 @@ class _GroupRow extends ConsumerWidget {
         ? 'you owe'
         : 'even';
     // As on Home: right opens the group's edit screen and the row springs
-    // back, left deletes. A settled group is read-only, so it stays put.
-    // Screen readers get both as actions, since they can't swipe the row.
+    // back, left deletes. A settled group is read-only, so it only deletes.
+    // Screen readers get these as actions, since they can't swipe the row.
     return Dismissible(
       key: ValueKey(group.id),
       direction: group.settled
-          ? DismissDirection.none
+          ? DismissDirection.endToStart
           : DismissDirection.horizontal,
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
@@ -708,13 +708,11 @@ class _GroupRow extends ConsumerWidget {
         button: true,
         label: '${group.name}, $subtitle, $amount $word',
         excludeSemantics: true,
-        customSemanticsActions: group.settled
-            ? null
-            : {
-                const CustomSemanticsAction(label: 'Edit'): edit,
-                const CustomSemanticsAction(label: 'Delete'): () =>
-                    _delete(context, ref),
-              },
+        customSemanticsActions: {
+          if (!group.settled) const CustomSemanticsAction(label: 'Edit'): edit,
+          const CustomSemanticsAction(label: 'Delete'): () =>
+              _delete(context, ref),
+        },
         // Opaque, so the tiles only show once the row moves.
         child: Material(
           color: NightColors.card,

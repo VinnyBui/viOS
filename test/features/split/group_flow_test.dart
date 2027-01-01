@@ -459,8 +459,8 @@ void main() {
     expect(find.text('Weekend trip deleted'), findsOneWidget);
   });
 
-  testWidgets('a settled group has no Edit group', (tester) async {
-    await _pump(tester, groups: [_trip(settled: true)]);
+  testWidgets('a settled group can be deleted but not edited', (tester) async {
+    final repository = await _pump(tester, groups: [_trip(settled: true)]);
     await _tap(tester, find.text('Settled'));
 
     await tester.drag(find.text('Weekend trip'), const Offset(300, 0));
@@ -468,7 +468,35 @@ void main() {
     expect(find.text('Edit group'), findsNothing);
 
     await _tap(tester, find.text('Weekend trip'));
-    expect(find.byTooltip('Group options'), findsNothing);
+    await _tap(tester, find.byTooltip('Group options'));
+    expect(find.text('Edit'), findsNothing);
+    await _tap(tester, find.text('Delete'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Delete group'));
+    expect(repository.groups, isEmpty);
+    expect(find.text('Nothing settled yet.'), findsOneWidget);
+    expect(find.text('Weekend trip deleted'), findsOneWidget);
+  });
+
+  testWidgets('swiping a settled group left deletes it, with Undo', (
+    tester,
+  ) async {
+    final repository = await _pump(tester, groups: [_trip(settled: true)]);
+    await _tap(tester, find.text('Settled'));
+
+    await tester.drag(find.text('Weekend trip'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend trip'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend trip'), findsOneWidget);
+    expect(repository.groups.single.settled, isTrue);
+
+    await tester.drag(find.text('Weekend trip'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await tester.pump(Motion.undo);
+    await tester.pumpAndSettle();
+    expect(repository.groups, isEmpty);
+    expect(find.text('Nothing settled yet.'), findsOneWidget);
   });
 
   testWidgets('swiping a group right edits it and left deletes it', (
