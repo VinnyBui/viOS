@@ -122,6 +122,7 @@ jobs:
       contents: write
       actions: write
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +149,8 @@ jobs:
 
       - name: Delete branches whose work is on main
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/tidy-branches.sh
 
   tidy:
