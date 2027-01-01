@@ -77,6 +77,17 @@ Future<bool> mayLeaveBudget(BuildContext context, WidgetRef ref) async {
   return unsaved == 0 || await confirmDiscard(context, unsaved);
 }
 
+/// "Choose a month" with [selected] checked; null when nothing else is picked.
+Future<DateTime?> showMonthSheet(BuildContext context, DateTime selected) =>
+    showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: NightColors.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (_) => _MonthSheet(selected),
+    );
+
 /// The month being viewed; tapping it picks another. It stays paper white on a
 /// past month, so that's hard to miss.
 class MonthPill extends ConsumerStatefulWidget {
@@ -93,14 +104,7 @@ class _MonthPillState extends ConsumerState<MonthPill> {
 
   Future<void> _pick() async {
     setState(() => _open = true);
-    final picked = await showModalBottomSheet<DateTime>(
-      context: context,
-      backgroundColor: NightColors.card,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      builder: (_) => const _MonthSheet(),
-    );
+    final picked = await showMonthSheet(context, ref.read(viewedMonthProvider));
     if (!mounted) return;
     setState(() => _open = false);
     if (picked != null) await showMonth(context, ref, picked);
@@ -324,7 +328,9 @@ class _MonthTurnState extends State<MonthTurn>
 }
 
 class _MonthSheet extends ConsumerStatefulWidget {
-  const _MonthSheet();
+  const _MonthSheet(this.selected);
+
+  final DateTime selected;
 
   @override
   ConsumerState<_MonthSheet> createState() => _MonthSheetState();
@@ -349,7 +355,7 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
 
   void _choose(DateTime month) {
     if (_picked != null) return;
-    if (month == ref.read(viewedMonthProvider)) {
+    if (month == widget.selected) {
       return Navigator.of(context).pop();
     }
     HapticFeedback.selectionClick();
@@ -375,7 +381,7 @@ class _MonthSheetState extends ConsumerState<_MonthSheet>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final viewed = ref.watch(viewedMonthProvider);
+    final viewed = widget.selected;
     final current = ref.watch(thisMonthProvider);
     final data = ref.watch(firstDataMonthProvider);
 

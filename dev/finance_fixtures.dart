@@ -698,12 +698,13 @@ class FixtureFinanceRepository implements FinanceRepository {
   }
 
   @override
-  Future<SpendingHistory> loadHistory(DateTime today) async {
+  Future<SpendingHistory> loadHistory(DateTime today, {DateTime? from}) async {
     await hold;
     _check(failWith);
-    final start = historyStart(today);
+    final start = from ?? historyStart(today);
     return SpendingHistory(
       today: today,
+      start: start,
       entries: _all.toList(),
       categories: {
         for (final m in [...others.values, month])

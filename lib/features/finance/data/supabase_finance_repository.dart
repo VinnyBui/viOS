@@ -105,9 +105,10 @@ class SupabaseFinanceRepository implements FinanceRepository {
   }
 
   @override
-  Future<SpendingHistory> loadHistory(DateTime today) =>
+  Future<SpendingHistory> loadHistory(DateTime today, {DateTime? from}) =>
       _guard("Couldn't load your spending. Try again.", () async {
-        final start = _date(historyStart(today));
+        final first = from ?? historyStart(today);
+        final start = _date(first);
         final next = _date(DateTime(today.year, today.month + 1));
 
         Future<List<Transaction>> entries() async {
@@ -139,6 +140,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
         ).wait;
         return SpendingHistory(
           today: today,
+          start: first,
           entries: list,
           categories: [for (final row in categories) _category(row)],
           hasEarlier: earlier.isNotEmpty,

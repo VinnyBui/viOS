@@ -323,8 +323,8 @@ class QueuedFinanceRepository implements FinanceRepository {
   Future<DateTime?> firstDataMonth() => _server.firstDataMonth();
 
   @override
-  Future<SpendingHistory> loadHistory(DateTime today) =>
-      _server.loadHistory(today);
+  Future<SpendingHistory> loadHistory(DateTime today, {DateTime? from}) =>
+      _server.loadHistory(today, from: from);
 
   @override
   Future<String> startRepeating(String transactionId) =>

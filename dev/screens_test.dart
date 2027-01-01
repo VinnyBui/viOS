@@ -28,6 +28,7 @@ import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
 import 'package:vi_os/features/finance/domain/waiting_entry.dart';
 import 'package:vi_os/features/finance/presentation/analytics_widgets.dart';
+import 'package:vi_os/core/widgets/lit_tabs.dart';
 import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/fitness/domain/fitness.dart';
@@ -686,46 +687,69 @@ void main() {
   testWidgets('analytics', (tester) async {
     await _app(
       tester,
-      finance: FixtureFinanceRepository(analyticsMonth, others: analyticsPast),
+      finance: FixtureFinanceRepository(
+        analyticsMonth,
+        others: analyticsPast,
+        firstMonth: DateTime(2026, 5),
+      ),
     );
     await _tap(tester, find.byTooltip('Analytics'));
-    final september = find.bySemanticsLabel(RegExp('^September, '));
-    Finder row(String title) => find.widgetWithText(AmountRow, title);
-    await _shot(tester, 'analytics', {1: september});
-
-    ScrollPosition page() => tester
-        .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byKey(const PageStorageKey('page')),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        )
-        .position;
-    Future<void> scrollTo(double offset) async {
-      page().jumpTo(offset);
-      await tester.pumpAndSettle();
-    }
-
-    await scrollTo(520);
-    await _shot(tester, 'analytics_categories', {2: row('Eat Out')});
-    await scrollTo(page().maxScrollExtent);
-    await _shot(tester, 'analytics_places', {3: row('Corner Bistro')});
-
-    await scrollTo(0);
-    await _tap(tester, september);
-    await _shot(tester, 'analytics_month', {1: find.byType(AmountRow).first});
+    Finder row(String title) => find.widgetWithText(SpendRow, title);
+    Finder tab(String title) =>
+        find.descendant(of: find.byType(LitTabs), matching: find.text(title));
+    final bars = find.bySemanticsLabel('Bar chart');
+    final line = find.bySemanticsLabel('Line chart');
+    final week = find.bySemanticsLabel(RegExp('^15–21 October, '));
+    await _shot(tester, 'analytics', {
+      1: find.text('3 months'),
+      2: bars,
+      3: row('Eat Out'),
+      4: tab('Places'),
+    });
+    await _tap(tester, bars);
+    await _shot(tester, 'analytics_bars', {1: week});
+    await _tap(tester, week);
+    await _shot(tester, 'analytics_week', {1: find.byType(AmountRow).first});
     await _back(tester);
+
+    await _tap(tester, find.text('3 months'));
+    await _shot(tester, 'analytics_3_months_bars', {1: line});
+    await _tap(tester, line);
+    await _shot(tester, 'analytics_3_months');
+    await _tap(tester, find.text('6 months'));
+    await _shot(tester, 'analytics_6_months', {
+      1: find.bySemanticsLabel(RegExp('^September, ')),
+    });
+    await _tap(tester, bars);
+    await _shot(tester, 'analytics_6_months_bars');
+    await _tap(tester, line);
+
+    await _tap(tester, find.text('This month'));
+    await _tap(tester, tab('Places'));
+    await _shot(tester, 'analytics_places', {3: row('Corner Bistro')});
+    await _tap(tester, row('Corner Bistro'));
+    await _shot(tester, 'analytics_place', {1: find.byType(AmountRow).first});
+    await _tap(tester, find.byType(AmountRow).first);
+    await _shot(tester, 'analytics_entry');
+    await _back(tester);
+    await _back(tester);
+
+    await _tap(tester, tab('Categories'));
+    await _tap(tester, find.text('See all'));
+    await _shot(tester, 'analytics_categories', {1: find.text('Show less')});
+    await _tap(tester, find.text('Show less'));
     await _tap(tester, row('Eat Out'));
     await _shot(tester, 'analytics_category', {
       1: find.byType(AmountRow).first,
     });
     await _back(tester);
-    await _tap(tester, row('Corner Bistro'));
-    await _shot(tester, 'analytics_place', {1: find.byType(AmountRow).first});
-    await _tap(tester, find.byType(AmountRow).first);
-    await _shot(tester, 'analytics_entry');
+
+    await _tap(tester, find.text('October'));
+    await _shot(tester, 'analytics_month_sheet', {
+      1: find.text('September 2026'),
+    });
+    await _tap(tester, find.text('September 2026'));
+    await _shot(tester, 'analytics_past');
   });
 
   testWidgets('analytics, ask', (tester) async {
@@ -737,19 +761,14 @@ void main() {
     );
     await _tap(tester, find.byTooltip('Analytics'));
     const compare = 'How much did I spend this month compared with last?';
-    await _shot(tester, 'ask_dock', {
+    await _shot(tester, 'ask_button', {1: find.text('Ask')});
+    await _tap(tester, find.text('Ask'));
+    await _shot(tester, 'ask_sheet', {
       1: find.text(compare),
       2: find.textContaining('How it works'),
       3: find.byType(TextField),
     });
 
-    await tester.drag(
-      find.byKey(const PageStorageKey('page')),
-      const Offset(0, -500),
-    );
-    await _shot(tester, 'ask_folded', {1: find.text('Ask')});
-    await _tap(tester, find.text('Ask'));
-    await _shot(tester, 'ask_unfolded', {1: find.byType(TextField)});
     await _tap(tester, find.textContaining('How it works'));
     await _shot(tester, 'ask_how', {1: find.text('Got it')});
     await _tap(tester, find.text('Got it'));
@@ -801,6 +820,7 @@ void main() {
     await followUp('and last month?', 'ask_failed', error: AskError.failed);
     await followUp('and last month?', 'ask_limit', error: AskError.dailyLimit);
     await _tap(tester, find.byTooltip('Back'));
+    await _tap(tester, find.text('Ask'));
     await _shot(tester, 'ask_charts_again', {
       1: find.text('Back to your chat'),
     });

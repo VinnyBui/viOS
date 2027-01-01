@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/app.dart';
+import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/finance/data/ask_providers.dart';
@@ -26,6 +27,7 @@ final _page = find.byKey(const PageStorageKey('page'));
 Future<FakeAuthRepository> _open(
   WidgetTester tester,
   FakeAskRepository ask, {
+  bool open = true,
   FixtureFinanceRepository? finance,
   Size size = const Size(390, 844),
   double textScale = 1,
@@ -57,6 +59,10 @@ Future<FakeAuthRepository> _open(
   await tester.pump(const Duration(seconds: 2));
   await tester.tap(find.byTooltip('Analytics'));
   await tester.pumpAndSettle();
+  if (open && find.text('Ask').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+  }
   return auth;
 }
 
@@ -93,6 +99,10 @@ void main() {
     expect(find.text(_hint), findsOneWidget);
     expect(find.text(_compare), findsOneWidget);
     expect(find.textContaining('When did I last go to '), findsNothing);
+    expect(
+      tester.getTopLeft(find.text(_compare)).dy,
+      tester.getTopLeft(find.textContaining('last 3 months')).dy,
+    );
     expect(ask.refreshes, 1);
   });
 
@@ -116,27 +126,18 @@ void main() {
     });
   }
 
-  testWidgets('scrolling down folds the dock into Ask, up brings it back', (
-    tester,
-  ) async {
-    await _open(tester, FakeAskRepository());
+  testWidgets('the page has an Ask button and no box', (tester) async {
+    await _open(tester, FakeAskRepository(), open: false);
+    expect(find.byType(TextField), findsNothing);
     await tester.drag(_page, const Offset(0, -400));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
     expect(find.text('Ask'), findsOneWidget);
 
-    await tester.drag(_page, const Offset(0, 100));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('Ask'), findsNothing);
-
-    await tester.drag(_page, const Offset(0, -100));
-    await tester.pumpAndSettle();
     await _tap(tester, find.text('Ask'));
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
-      isTrue,
-    );
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('a tap outside the text box lets it go', (tester) async {
@@ -146,30 +147,75 @@ void main() {
     await tester.pump();
     expect(focus.hasFocus, isTrue);
 
-    await tester.tapAt(const Offset(195, 200));
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(BottomSheet)) + const Offset(8, 8),
+    );
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isFalse);
   });
 
-  testWidgets('a scroll keeps the keyboard, a tap in the chat lets go', (
+  testWidgets('in the chat a scroll keeps the keyboard, a tap lets go', (
     tester,
   ) async {
     await _open(tester, FakeAskRepository());
+    await _send(tester, _compare);
     final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
     await tester.tap(find.byType(TextField));
     await tester.pump();
-    await tester.dragFrom(const Offset(195, 300), const Offset(0, -200));
+    await tester.dragFrom(const Offset(195, 400), const Offset(0, -200));
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isTrue);
-    expect(find.byType(TextField), findsOneWidget);
 
-    await _send(tester, _compare);
-    await tester.tap(find.byType(TextField));
-    await tester.pump();
-    expect(focus.hasFocus, isTrue);
     await tester.tapAt(const Offset(195, 400));
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isFalse);
+  });
+
+  testWidgets('a sample question keeps a typed draft', (tester) async {
+    await _open(tester, FakeAskRepository());
+    await tester.enterText(find.byType(TextField), 'half a thought');
+    await _tap(tester, find.text(_compare));
+    expect(_typed(tester), 'half a thought');
+  });
+
+  testWidgets('samples are off while a question is out', (tester) async {
+    final hold = Completer<void>();
+    final ask = FakeAskRepository()..hold = hold.future;
+    await _open(tester, ask);
+    await tester.tap(find.text(_compare));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('Back'));
+    // Two frames: one starts the switch back to the charts, one ends it.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Ask'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.widget<Text>(find.text(_compare)).style!.color,
+      AppColors.inkMuted,
+    );
+    hold.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the whole field is in view above the keyboard at 200%', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      FakeAskRepository(),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.tap(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    final field = tester.getRect(find.byType(TextField));
+    expect(field.bottom, lessThanOrEqualTo(640 - 300));
+    expect(field.top, greaterThanOrEqualTo(0));
+    tester.view.resetViewInsets();
   });
 
   testWidgets('How it works opens and closes', (tester) async {
@@ -216,12 +262,13 @@ void main() {
     await _open(tester, FakeAskRepository());
     await _tap(tester, find.text(_compare));
     await _back(tester);
-    expect(find.text('Spent, 1–24 October'), findsOneWidget);
+    expect(_page, findsOneWidget);
+    await _tap(tester, find.text('Ask'));
     await _tap(tester, find.text('Back to your chat'));
     expect(find.text('Ask a follow-up'), findsOneWidget);
 
     await _tap(tester, find.byTooltip('Analytics'));
-    expect(find.text('Back to your chat'), findsOneWidget);
+    expect(find.text('Ask'), findsOneWidget);
     await _back(tester);
     expect(find.byKey(const ValueKey('home header')), findsOneWidget);
   });
@@ -279,7 +326,7 @@ void main() {
     ask.enabled = false;
     await _tap(tester, find.text(_compare));
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('Spent, 1–24 October'), findsOneWidget);
+    expect(_page, findsOneWidget);
   });
 
   testWidgets('another account starts with an empty chat', (tester) async {

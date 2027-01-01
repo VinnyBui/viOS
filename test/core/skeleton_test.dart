@@ -62,4 +62,38 @@ void main() {
     expect(early.any((v) => v > base + 4), isTrue);
     expect(later.any((v) => v > base + 4), isTrue);
   });
+
+  testWidgets('says nothing about loading while its tab is hidden', (
+    tester,
+  ) async {
+    Widget app({required bool visible}) => MaterialApp(
+      theme: AppTheme.night(),
+      home: Scaffold(
+        body: TickerMode(
+          enabled: visible,
+          child: Skeleton(
+            label: 'Loading',
+            onRetry: () {},
+            child: const SkeletonBox(width: 100, height: 20),
+          ),
+        ),
+      ),
+    );
+    final slow = find.textContaining('Still loading');
+
+    await tester.pumpWidget(app(visible: false));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 1));
+    expect(slow, findsNothing);
+
+    await tester.pumpWidget(app(visible: true));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 1));
+    expect(slow, findsOneWidget);
+
+    await tester.pumpWidget(app(visible: false));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(slow, findsNothing);
+  });
 }

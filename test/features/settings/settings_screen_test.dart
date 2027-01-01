@@ -252,6 +252,22 @@ void main() {
     });
   });
 
+  testWidgets('signing out puts Analytics back to its start', (tester) async {
+    await _pump(tester, _auth());
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    container.listen(analyticsViewProvider, (_, _) {});
+    container.listen(analyticsMonthProvider, (_, _) {});
+    container.read(analyticsViewProvider.notifier).period(6);
+    container.read(analyticsMonthProvider.notifier).show(DateTime(2026, 5));
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(container.read(analyticsViewProvider).months, 1);
+    expect(container.read(analyticsMonthProvider), DateTime(2026, 10));
+  });
+
   testWidgets('worst case: no nickname, long email, 320dp, 200% text', (
     tester,
   ) async {

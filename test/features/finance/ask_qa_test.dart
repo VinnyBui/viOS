@@ -23,6 +23,7 @@ const _compare = 'How much did I spend this month compared with last?';
 Future<void> _open(
   WidgetTester tester,
   FakeAskRepository ask, {
+  bool open = true,
   Size size = const Size(390, 844),
   double scale = 1,
 }) async {
@@ -53,6 +54,10 @@ Future<void> _open(
   await tester.pump(const Duration(seconds: 2));
   await tester.tap(find.byTooltip('Analytics'));
   await tester.pumpAndSettle();
+  if (open && find.text('Ask').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _send(WidgetTester tester, String q) async {

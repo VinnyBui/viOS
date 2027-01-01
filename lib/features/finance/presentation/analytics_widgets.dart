@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -11,10 +13,6 @@ const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 String shortDay(DateTime d) =>
     '${_weekdays[d.weekday - 1]} ${d.day} '
     '${monthLong(d).substring(0, 3)}';
-
-/// "1–21 December", or "1 December" on the 1st.
-String monthSoFar(DateTime to) =>
-    '${to.day == 1 ? '1' : '1–${to.day}'} ${monthLong(to)}';
 
 class BudgetLine extends StatelessWidget {
   const BudgetLine({
@@ -157,6 +155,140 @@ class AmountRow extends StatelessWidget {
     );
 
     if (onTap == null) return MergeSemantics(child: row);
+    return Semantics(
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: PressIn(
+          onTap: onTap,
+          child: MergeSemantics(child: row),
+        ),
+      ),
+    );
+  }
+}
+
+/// A category or place: its name, a small graphic, a whole figure. The graphic
+/// and the figure drop under the name when they would squeeze it.
+class SpendRow extends StatelessWidget {
+  const SpendRow({
+    super.key,
+    required this.name,
+    required this.value,
+    required this.onTap,
+    this.over,
+    this.graphic,
+    this.graphicWidth = 0,
+  });
+
+  final String name, value;
+  final VoidCallback onTap;
+
+  /// "$86 over", under the name.
+  final String? over;
+
+  final Widget? graphic;
+  final double graphicWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final valueStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w700);
+    double widthOf(String s, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: text.bodyLarge),
+        if (over case final over?)
+          Text(over, style: text.labelMedium?.copyWith(color: AppColors.seal)),
+      ],
+    );
+    final figure = Text(value, style: valueStyle);
+    const chevron = Icon(
+      Icons.chevron_right,
+      size: 18,
+      color: AppColors.inkSoft,
+    );
+
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: NightColors.rule)),
+      ),
+      alignment: Alignment.center,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final longestWord = name
+              .split(' ')
+              .map((w) => widthOf(w, text.bodyLarge))
+              .fold(0.0, math.max);
+          final nameNeeds = math.max(
+            longestWord,
+            math.min(widthOf(name, text.bodyLarge), scaler.scale(88)),
+          );
+          final figureWidth = math.max(52.0, widthOf(value, valueStyle));
+          final stacked =
+              nameNeeds +
+                  (graphic == null ? 0 : graphicWidth + 12) +
+                  figureWidth +
+                  26 >
+              constraints.maxWidth;
+          if (stacked) {
+            return Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      Wrap(
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ?graphic,
+                          FittedBox(fit: BoxFit.scaleDown, child: figure),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                chevron,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: title),
+              const SizedBox(width: 12),
+              if (graphic case final graphic?) ...[
+                graphic,
+                const SizedBox(width: 12),
+              ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 52),
+                child: Text(value, textAlign: TextAlign.end, style: valueStyle),
+              ),
+              const SizedBox(width: 8),
+              chevron,
+            ],
+          );
+        },
+      ),
+    );
+
     return Semantics(
       button: true,
       child: Material(

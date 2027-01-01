@@ -100,12 +100,13 @@ class SampleFinanceRepository implements FinanceRepository {
   /// The sample month, and five before it at a little more or less, so the
   /// tour's charts have something to compare.
   @override
-  Future<SpendingHistory> loadHistory(DateTime today) async {
+  Future<SpendingHistory> loadHistory(DateTime today, {DateTime? from}) async {
     // Percent of this month, oldest first.
     const past = [92, 108, 97, 115, 104];
     final current = _transactions;
     return SpendingHistory(
       today: _today,
+      start: from,
       categories: _categories,
       entries: [
         for (final (i, percent) in past.indexed)

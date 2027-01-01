@@ -34,6 +34,7 @@ class _SkeletonState extends State<Skeleton>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(vsync: this);
   bool? _reduced;
+  bool _visible = true;
 
   Timer? _slow;
   ScaffoldMessengerState? _messenger;
@@ -47,7 +48,7 @@ class _SkeletonState extends State<Skeleton>
 
   void _waitForSlow() {
     _slow?.cancel();
-    if (widget.onRetry == null) return;
+    if (widget.onRetry == null || !_visible) return;
     _slow = Timer(Motion.stillLoading, _showStillLoading);
   }
 
@@ -68,6 +69,17 @@ class _SkeletonState extends State<Skeleton>
     });
   }
 
+  void _closeStillLoading() {
+    // Closed after this frame: the messenger is mid-rebuild while the
+    // skeleton leaves the tree, and may itself be gone by then.
+    if ((_stillLoading, _messenger) case (final open?, final messenger?)) {
+      _stillLoading = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (messenger.mounted) open.close();
+      });
+    }
+  }
+
   /// The action closes the snackbar itself; the wait starts over.
   void _retry() {
     widget.onRetry?.call();
@@ -86,6 +98,18 @@ class _SkeletonState extends State<Skeleton>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _messenger = ScaffoldMessenger.maybeOf(context);
+    // A hidden tab mutes its tickers, so a skeleton there can sit half faded
+    // out long after its data landed. It says nothing until it's seen again.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible != _visible) {
+      _visible = visible;
+      if (visible) {
+        _waitForSlow();
+      } else {
+        _slow?.cancel();
+        _closeStillLoading();
+      }
+    }
     final reduced = Motion.reduced(context);
     if (reduced == _reduced) return;
     _reduced = reduced;
@@ -97,13 +121,7 @@ class _SkeletonState extends State<Skeleton>
   @override
   void dispose() {
     _slow?.cancel();
-    // Closed after this frame: the messenger is mid-rebuild while the
-    // skeleton leaves the tree, and may itself be gone by then.
-    if ((_stillLoading, _messenger) case (final open?, final messenger?)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (messenger.mounted) open.close();
-      });
-    }
+    _closeStillLoading();
     _controller.dispose();
     super.dispose();
   }

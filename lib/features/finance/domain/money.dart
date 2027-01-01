@@ -18,6 +18,12 @@ String formatMoney(int cents, {bool signed = false}) {
   return '$sign\$$grouped.$rest';
 }
 
+/// [cents] to the nearest dollar, for the figures that sum up many entries.
+String formatDollars(int cents) {
+  final full = formatMoney((cents / 100).round() * 100);
+  return full.substring(0, full.length - 3);
+}
+
 /// Cents from a typed amount such as `1,234.5` or `$20`; null when it isn't
 /// one, has more than two decimals, or is above $99,999.99.
 int? parseMoney(String text) {

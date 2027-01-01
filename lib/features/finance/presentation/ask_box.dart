@@ -19,6 +19,8 @@ class AskField extends StatefulWidget {
     required this.hint,
     required this.onSend,
     this.failed = false,
+    this.fill,
+    this.scrollPadding = const EdgeInsets.all(20),
   });
 
   final TextEditingController controller;
@@ -27,6 +29,12 @@ class AskField extends StatefulWidget {
 
   final ValueChanged<String>? onSend;
   final bool failed;
+
+  /// For a field on a card, where the usual fill would vanish.
+  final Color? fill;
+
+  /// How much around the cursor a scroll view keeps in sight.
+  final EdgeInsets scrollPadding;
 
   @override
   State<AskField> createState() => _AskFieldState();
@@ -42,11 +50,20 @@ class _AskFieldState extends State<AskField> {
 
   @override
   Widget build(BuildContext context) {
-    final AskField(:controller, :focus, :hint, :onSend, :failed) = widget;
+    final AskField(
+      :controller,
+      :focus,
+      :hint,
+      :onSend,
+      :failed,
+      :fill,
+      :scrollPadding,
+    ) = widget;
     final fields = Theme.of(context).inputDecorationTheme;
     return TextField(
       controller: controller,
       focusNode: focus,
+      scrollPadding: scrollPadding,
       minLines: 1,
       maxLines: 4,
       keyboardType: TextInputType.text,
@@ -66,6 +83,7 @@ class _AskFieldState extends State<AskField> {
       },
       decoration: InputDecoration(
         hintText: hint,
+        fillColor: fill,
         hintMaxLines: 2,
         enabledBorder: failed ? fields.errorBorder : null,
         focusedBorder: failed ? fields.focusedErrorBorder : null,
@@ -120,82 +138,83 @@ class AskDock extends StatelessWidget {
     final chipWidth = MediaQuery.textScalerOf(context)
         .scale(248)
         .clamp(0.0, MediaQuery.sizeOf(context).width - 64);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: NightColors.ground,
-        border: Border(top: BorderSide(color: NightColors.rule)),
-      ),
-      child: SingleChildScrollView(
-        reverse: true,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (onBackToChat case final back?)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: back,
-                  icon: const Icon(Icons.forum_outlined, size: 18),
-                  label: const Text('Back to your chat'),
-                ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onBackToChat case final back?)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: back,
+                icon: const Icon(Icons.forum_outlined, size: 18),
+                label: const Text('Back to your chat'),
               ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, q) in questions.indexed) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      SizedBox(
-                        width: chipWidth,
-                        child: _Sample(
-                          question: q,
-                          onTap: () => onSend?.call(q),
+            ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, q) in questions.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    SizedBox(
+                      width: chipWidth,
+                      child: _Sample(
+                        question: q,
+                        onTap: onSend == null ? null : () => onSend!(q),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AskField(
+            controller: controller,
+            focus: focus,
+            hint: 'Ask about your money',
+            onSend: onSend,
+            fill: NightColors.rule,
+            // Enough under the cursor for the rest of the field at any size.
+            scrollPadding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.textScalerOf(context).scale(32) + 24,
+            ),
+          ),
+          Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => showHowAskWorks(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text.rich(
+                  TextSpan(
+                    text:
+                        'Questions and matching entries go to '
+                        "Anthropic's Claude to answer. ",
+                    children: [
+                      TextSpan(
+                        text: 'How it works',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.underline,
                         ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            AskField(
-              controller: controller,
-              focus: focus,
-              hint: 'Ask about your money',
-              onSend: onSend,
-            ),
-            Semantics(
-              button: true,
-              child: InkWell(
-                onTap: () => showHowAskWorks(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text.rich(
-                    TextSpan(
-                      text:
-                          'Questions and matching entries go to '
-                          "Anthropic's Claude to answer. ",
-                      children: [
-                        TextSpan(
-                          text: 'How it works',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.ink,
-                            fontWeight: FontWeight.w500,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ],
-                    ),
-                    style: theme.textTheme.bodySmall,
                   ),
+                  style: theme.textTheme.bodySmall,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -205,28 +224,31 @@ class _Sample extends StatelessWidget {
   const _Sample({required this.question, required this.onTap});
 
   final String question;
-  final VoidCallback onTap;
+
+  /// Null while a question is out, which dims it.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tap = onTap;
+    final style = Theme.of(context).textTheme.labelLarge;
+    final card = Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Text(
+        question,
+        style: tap == null ? style?.copyWith(color: AppColors.inkMuted) : style,
+      ),
+    );
     return Semantics(
       button: true,
+      enabled: tap != null,
       child: Material(
-        color: NightColors.card,
+        color: NightColors.rule,
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
-        child: PressIn(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Text(
-              question,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-          ),
-        ),
+        child: tap == null ? card : PressIn(onTap: tap, child: card),
       ),
     );
   }

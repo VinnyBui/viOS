@@ -92,6 +92,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final auth = ref.read(authRepositoryProvider);
     // The next account starts on this month, with its own name and home.
     ref.invalidate(viewedMonthProvider);
+    ref.invalidate(analyticsMonthProvider);
+    ref.invalidate(analyticsViewProvider);
     ref.invalidate(displayNameProvider);
     ref.invalidate(homeModuleProvider);
     // The router redirect sends us to login once the session clears.

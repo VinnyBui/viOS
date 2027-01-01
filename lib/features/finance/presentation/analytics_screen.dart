@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +9,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/lit_tabs.dart';
 import '../../../core/widgets/module_title.dart';
+import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../data/ask_providers.dart';
 import '../data/finance_providers.dart';
@@ -24,11 +25,12 @@ import 'analytics_widgets.dart';
 import 'ask_box.dart';
 import 'ask_chat.dart';
 import 'ask_chat_view.dart';
+import 'category_style.dart';
 import 'month_switcher.dart';
 import 'spending_chart.dart';
 
-/// How this month compares: the total, six months, the top categories
-/// and the top places. It covers now, whatever month Home is viewing.
+/// One month, or the last three or six: the total, a chart, and the categories
+/// or places behind it.
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
 
@@ -40,8 +42,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   final _question = TextEditingController();
   final _focus = FocusNode();
 
-  bool _folded = false;
-
   @override
   void dispose() {
     _question.dispose();
@@ -51,7 +51,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   Future<void> _send(String question) async {
     _focus.unfocus();
-    _question.clear();
+    // A sample question leaves a typed draft alone.
+    if (_question.text.trim() == question) _question.clear();
     final error = await ref.read(askChatProvider.notifier).send(question);
     final keep = switch (error) {
       AskError.offline || AskError.failed || AskError.signedOut => true,
@@ -60,22 +61,25 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     if (keep && mounted && _question.text.isEmpty) _question.text = question;
   }
 
-  bool _onScroll(UserScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    final folded = switch (n.direction) {
-      ScrollDirection.reverse => !_focus.hasFocus,
-      ScrollDirection.forward => false,
-      ScrollDirection.idle => _folded,
-    };
-    if (folded != _folded) setState(() => _folded = folded);
-    return false;
-  }
-
-  void _unfold() {
-    setState(() => _folded = false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
-    });
+  Future<void> _openAsk() async {
+    final question = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: NightColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      builder: (_) => _AskSheet(controller: _question),
+    );
+    if (question == null || !mounted) return;
+    if (question.isEmpty) {
+      ref.read(askChatProvider.notifier).show();
+    } else {
+      await _send(question);
+    }
   }
 
   @override
@@ -89,100 +93,92 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final canAsk = !access.hasError && access.value?.enabled == true;
     final chat = ref.watch(askChatProvider);
     final chatOpen = canAsk && chat.open;
+    final view = ref.watch(analyticsViewProvider);
     final thisMonth = ref.watch(thisMonthProvider);
+    final picked = ref.watch(analyticsMonthProvider);
+    final shown = view.months == 1 ? picked : thisMonth;
+    final start = ref.watch(analyticsStartProvider);
     final history = ref.watch(spendingHistoryProvider);
-    final month = ref.watch(financeMonthProvider(thisMonth));
-    final failed = [
-      history,
-      month,
-    ].where((v) => !v.hasValue && v.hasError && !v.isLoading).firstOrNull;
+    final month = ref.watch(financeMonthProvider(shown));
+    // Reaching back to an older month keeps the shorter history until the
+    // longer one lands, which would add up to less than was spent.
+    final loaded = switch (history.value) {
+      final value? when !value.start.isAfter(start) => value,
+      _ => null,
+    };
+    // Only one month's rows have budget bars.
+    final unbudgeted =
+        view.months == 1 &&
+        !(loaded?.isEmpty ?? false) &&
+        !month.hasValue &&
+        month.hasError;
+    final AsyncValue<Object?>? failed =
+        loaded == null && history.hasError && !history.isLoading
+        ? history
+        : unbudgeted && !month.isLoading
+        ? month
+        : null;
     void retry() {
       ref.invalidate(spendingHistoryProvider);
-      ref.invalidate(financeMonthProvider(thisMonth));
+      ref.invalidate(financeMonthProvider(shown));
     }
 
-    final loaded = history.value;
-    final box = canAsk && loaded != null && month.hasValue && !loaded.isEmpty;
+    final box = canAsk && loaded != null && !loaded.isEmpty && !unbudgeted;
 
-    final charts = LayoutBuilder(
-      builder: (context, available) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Align(alignment: Alignment.centerLeft, child: ModuleTitle()),
+    final charts = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(alignment: Alignment.centerLeft, child: ModuleTitle()),
+        ),
+        if (!(loaded?.isEmpty ?? false))
+          _PeriodSwitch(
+            months: view.months,
+            picked: picked,
+            thisMonth: thisMonth,
+            stuck: loaded == null || unbudgeted,
+            onChanged: (months) {
+              ref.read(analyticsMonthProvider.notifier).show(thisMonth);
+              ref.read(analyticsViewProvider.notifier).period(months);
+            },
           ),
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: NotificationListener<UserScrollNotification>(
-                    onNotification: _onScroll,
-                    child: AnimatedSwitcher(
-                      duration: Motion.fast,
-                      reverseDuration: Motion.exit,
-                      switchInCurve: Motion.easeOut,
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.topCenter,
-                        children: [...previous, ?current],
-                      ),
-                      child: switch ((history.value, month.value)) {
-                        (final history?, final month?) => SingleChildScrollView(
-                          key: const PageStorageKey('page'),
-                          padding: EdgeInsets.only(bottom: box ? 56 : 0),
-                          child: history.isEmpty
-                              ? const _Empty()
-                              : _Page(history: history, month: month),
-                        ),
-                        _ when failed != null => SingleChildScrollView(
-                          key: const ValueKey('error'),
-                          child: _Error(
-                            message: switch (failed.error) {
-                              final FinanceFailure e => e.message,
-                              _ => "Couldn't load your spending. Try again.",
-                            },
-                            onRetry: retry,
-                          ),
-                        ),
-                        _ => SingleChildScrollView(
-                          key: const ValueKey('loading'),
-                          child: _Loading(onRetry: retry),
-                        ),
-                      },
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 16,
-                  bottom: 16,
-                  child: _AskButton(show: box && _folded, onTap: _unfold),
-                ),
-              ],
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: Motion.fast,
+            reverseDuration: Motion.exit,
+            switchInCurve: Motion.easeOut,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: [...previous, ?current],
             ),
+            child: switch (loaded) {
+              final history? when !unbudgeted => SingleChildScrollView(
+                key: const PageStorageKey('page'),
+                // Room under the last row for the Ask button.
+                padding: EdgeInsets.only(bottom: box ? 88 : 24),
+                child: history.isEmpty
+                    ? const _Empty()
+                    : _Page(history: history, budgets: month.value),
+              ),
+              _ when failed != null => SingleChildScrollView(
+                key: const ValueKey('error'),
+                child: _Error(
+                  message: switch (failed.error) {
+                    final FinanceFailure e => e.message,
+                    _ => "Couldn't load your spending. Try again.",
+                  },
+                  onRetry: retry,
+                ),
+              ),
+              _ => SingleChildScrollView(
+                key: const ValueKey('loading'),
+                child: _Loading(onRetry: retry),
+              ),
+            },
           ),
-          _Fold(
-            child: box && !_folded
-                ? ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: math.min(
-                        MediaQuery.sizeOf(context).height * 0.45,
-                        available.maxHeight * 0.55,
-                      ),
-                    ),
-                    child: AskDock(
-                      controller: _question,
-                      focus: _focus,
-                      questions: sampleQuestions,
-                      onSend: chat.sending ? null : _send,
-                      onBackToChat: chat.turns.isEmpty
-                          ? null
-                          : ref.read(askChatProvider.notifier).show,
-                    ),
-                  )
-                : null,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
 
     return PopScope(
@@ -193,6 +189,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
+          floatingActionButton: _AskButton(
+            show: box && !chatOpen,
+            onTap: _openAsk,
+          ),
           body: SafeArea(
             bottom: false,
             child: AnimatedSwitcher(
@@ -211,36 +211,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Fold extends StatelessWidget {
-  const _Fold({required this.child});
-
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = child ?? const SizedBox(width: double.infinity);
-    // AnimatedSize throws on a zero duration, so under reduced motion it's
-    // left out and the child only fades in.
-    if (Motion.reduced(context)) {
-      return TweenAnimationBuilder(
-        key: ValueKey(child != null),
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: Motion.fast,
-        curve: Motion.easeOut,
-        builder: (context, opacity, child) =>
-            Opacity(opacity: opacity, child: child),
-        child: content,
-      );
-    }
-    return AnimatedSize(
-      duration: Motion.medium,
-      curve: Motion.easeOut,
-      alignment: Alignment.topCenter,
-      child: content,
     );
   }
 }
@@ -279,130 +249,352 @@ class _AskButton extends StatelessWidget {
   }
 }
 
-class _Page extends StatelessWidget {
-  const _Page({required this.history, required this.month});
+class _AskSheet extends ConsumerStatefulWidget {
+  const _AskSheet({required this.controller});
 
-  final SpendingHistory history;
-  final FinanceMonth month;
+  final TextEditingController controller;
 
-  void _open(BuildContext context, DrillIn filter, String name) => context.push(
-    Routes.analyticsEntries,
-    extra: AnalyticsDrill(filter, name),
-  );
+  @override
+  ConsumerState<_AskSheet> createState() => _AskSheetState();
+}
+
+/// Pops the question to send, or an empty string for the chat as it is.
+class _AskSheetState extends ConsumerState<_AskSheet> {
+  // Its own, as the chat's field takes over the page's while this one leaves.
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chat = ref.watch(askChatProvider);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: AskDock(
+          controller: widget.controller,
+          focus: _focus,
+          questions: sampleQuestions,
+          onSend: chat.sending
+              ? null
+              : (question) => Navigator.of(context).pop(question),
+          onBackToChat: chat.turns.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(''),
+        ),
+      ),
+    );
+  }
+}
+
+class _PeriodSwitch extends StatelessWidget {
+  const _PeriodSwitch({
+    required this.months,
+    required this.picked,
+    required this.thisMonth,
+    required this.stuck,
+    required this.onChanged,
+  });
+
+  final int months;
+  final DateTime picked, thisMonth;
+
+  /// Nothing to show for the picked month, loading or failed, so its segment
+  /// is the way back.
+  final bool stuck;
+
+  final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final categories = history.biggestCategories();
-    final places = history.topPlaces();
-    final unplaced = places.unplacedCount;
-    final nothing = theme.textTheme.bodyLarge?.copyWith(
-      color: AppColors.inkSoft,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Totals(history: history),
-        const _Heading('6 months'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: SpendingChart(
-            months: history.monthly,
-            onTap: (m) => _open(context, DrillMonth(m), monthLong(m)),
-          ),
+    final style = theme.textTheme.labelLarge!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final labels = [
+      (
+        1,
+        months == 1 && picked != thisMonth
+            ? _monthTitle(picked, thisMonth)
+            : 'This month',
+      ),
+      (3, '3 months'),
+      (6, '6 months'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: NightColors.card,
+          borderRadius: BorderRadius.circular(14),
         ),
-        const _Heading('Top spending', 'This month'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (categories.top.isEmpty)
-                Text('Nothing spent this month yet.', style: nothing),
-              for (final c in categories.top)
-                AmountRow(
-                  title: c.category.name,
-                  cents: c.cents,
-                  below: switch (c.budgetCents(month)) {
-                    final budget? => BudgetLine(
-                      name: c.category.name,
-                      spentCents: c.cents,
-                      budgetCents: budget,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Labels wrap between words; a label only shrinks when one of its
+            // words is wider than its segment.
+            final room = constraints.maxWidth / labels.length - 8;
+            final size = style.fontSize!;
+            TextScaler fitted(String label) {
+              var widest = 0.0;
+              for (final word in label.split(' ')) {
+                final painter = TextPainter(
+                  text: TextSpan(
+                    text: word,
+                    style: style.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  textDirection: TextDirection.ltr,
+                  textScaler: scaler,
+                )..layout();
+                widest = math.max(widest, painter.width);
+                painter.dispose();
+              }
+              return widest > room
+                  ? TextScaler.linear(scaler.scale(size) / size * room / widest)
+                  : scaler;
+            }
+
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (value, label) in labels)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: value == months,
+                        inMutuallyExclusiveGroup: true,
+                        child: PressScale(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              final back =
+                                  value == 1 && stuck && picked != thisMonth;
+                              if (value == months && !back) return;
+                              HapticFeedback.selectionClick();
+                              onChanged(value);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: AnimatedContainer(
+                                duration: Motion.fast,
+                                curve: Motion.easeOut,
+                                constraints: const BoxConstraints(
+                                  minHeight: 40,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: value == months
+                                      ? NightColors.rule
+                                      : NightColors.card,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  label,
+                                  textAlign: TextAlign.center,
+                                  textScaler: fitted(label),
+                                  style: style.copyWith(
+                                    color: value == months
+                                        ? AppColors.ink
+                                        : AppColors.inkSoft,
+                                    fontWeight: value == months
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    null => null,
-                  },
-                  onTap: () => _open(
-                    context,
-                    DrillCategory(c.category.id),
-                    c.category.name,
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ChartToggle extends StatelessWidget {
+  const _ChartToggle({required this.bars, required this.onChanged});
+
+  final bool bars;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(bool value, IconData icon, String label) {
+      final on = bars == value;
+      return Semantics(
+        button: true,
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        label: label,
+        child: PressScale(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (on) return;
+              HapticFeedback.selectionClick();
+              onChanged(value);
+            },
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: Motion.fast,
+                  curve: Motion.easeOut,
+                  width: 44,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: on ? NightColors.rule : NightColors.card,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: on ? AppColors.ink : AppColors.inkMuted,
                   ),
                 ),
-            ],
+              ),
+            ),
           ),
         ),
-        const _Heading('Top places', 'Last 6 months'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (places.places.isEmpty)
-                Text(
-                  places.anyPlaced
-                      ? 'No repeat visits yet. A place shows up here once '
-                            "you've been twice."
-                      : 'No places yet. Add one to an entry and it shows up '
-                            'here.',
-                  style: nothing,
-                ),
-              for (final p in places.places)
-                AmountRow(
-                  title: p.name,
-                  titleWeight: FontWeight.w500,
-                  subtitle: formatMoney(p.cents),
-                  figure: '${p.visits} visits',
-                  cents: p.cents,
-                  onTap: () => _open(context, DrillPlace(p.key), p.name),
-                ),
-            ],
+      );
+    }
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          top: 4,
+          bottom: 4,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: NightColors.card,
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-          child: unplaced == 0 || places.places.isEmpty
-              ? null
-              : Text(
-                  unplaced == 1
-                      ? "1 entry has no place and isn't counted."
-                      : "$unplaced entries have no place and aren't counted.",
-                  style: theme.textTheme.bodySmall,
-                ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            button(false, Icons.show_chart, 'Line chart'),
+            button(true, Icons.bar_chart, 'Bar chart'),
+          ],
         ),
       ],
     );
   }
 }
 
-class _Totals extends StatelessWidget {
-  const _Totals({required this.history});
+const _rows = 4;
+
+class _Page extends ConsumerStatefulWidget {
+  const _Page({required this.history, required this.budgets});
 
   final SpendingHistory history;
+
+  /// The shown month's, for the budget bars; null until it has loaded.
+  final FinanceMonth? budgets;
+
+  @override
+  ConsumerState<_Page> createState() => _PageState();
+}
+
+class _PageState extends ConsumerState<_Page> {
+  bool _all = false;
+
+  Future<void> _pickMonth(DateTime shown) async {
+    final picked = await showMonthSheet(context, shown);
+    if (picked != null && mounted) {
+      ref.read(analyticsMonthProvider.notifier).show(picked);
+    }
+  }
+
+  void _openMonth(DateTime month) {
+    ref.read(analyticsMonthProvider.notifier).show(month);
+    ref.read(analyticsViewProvider.notifier).period(1);
+  }
+
+  void _open(DrillIn filter, String name, String period) => context.push(
+    Routes.analyticsEntries,
+    extra: AnalyticsDrill(filter, name, period),
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final spending = history.spending;
-    final comparison = history.comparison;
+    final history = widget.history;
+    final view = ref.watch(analyticsViewProvider);
+    final one = view.months == 1;
+    final shown = one ? ref.watch(analyticsMonthProvider) : history.thisMonth;
+    final months = one ? const <MonthSpend>[] : history.monthly(view.months);
+    final span = one
+        ? Span.month(shown)
+        : Span(months.first.month, Span.month(history.thisMonth).last);
+    final period = switch (months) {
+      [] => _monthTitle(shown, history.thisMonth),
+      [final only] => _short(only.month),
+      _ => '${_short(months.first.month)} to ${_short(months.last.month)}',
+    };
+    final average = one ? null : history.average(view.months);
+    final note = one
+        ? comparisonLine(history.comparison(shown))
+        : averageLine(average);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Spent, ${monthSoFar(history.today)}',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: AppColors.inkSoft,
-            ),
+          const SizedBox(height: 8),
+          // At large text the chart buttons drop under the month.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              if (one)
+                Semantics(
+                  button: true,
+                  label: '$period. Choose a month',
+                  excludeSemantics: true,
+                  onTap: () => _pickMonth(shown),
+                  child: InkWell(
+                    onTap: () => _pickMonth(shown),
+                    borderRadius: BorderRadius.circular(8),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(child: _PeriodName(period)),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.expand_more,
+                            size: 18,
+                            color: AppColors.inkSoft,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                _PeriodName(period),
+              _ChartToggle(
+                bars: view.bars,
+                onChanged: (bars) =>
+                    ref.read(analyticsViewProvider.notifier).chart(bars: bars),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           // Never truncate an amount: shrink it to fit instead.
@@ -410,105 +602,327 @@ class _Totals extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              formatMoney(spending.totalCents),
+              formatDollars(history.total(span)),
               style: theme.textTheme.displayLarge,
             ),
           ),
-          if (comparison != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              comparisonLine(comparison),
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: NightColors.note,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'All of ${monthLong(comparison.lastFrom)}: '
-              '${formatMoney(comparison.lastFullCents)}',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: const BoxDecoration(
-              border: Border.symmetric(
-                horizontal: BorderSide(color: NightColors.rule),
-              ),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) => Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  for (final (label, cents) in [
-                    ('Expenses', spending.expensesCents),
-                    ('Bills', spending.billsCents),
-                    ('Debt', spending.debtCents),
-                  ])
-                    // Thirds, until an amount needs more and they wrap.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: (constraints.maxWidth - 24) / 3,
-                      ),
-                      child: MergeSemantics(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(label, style: theme.textTheme.labelMedium),
-                            Text(
-                              formatMoney(cents),
-                              style: theme.textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+          const SizedBox(height: 4),
+          Text(
+            note,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: NightColors.note,
+              fontWeight: FontWeight.w500,
             ),
           ),
+          const SizedBox(height: 8),
+          // A past month with nothing spent has nothing to draw.
+          if (!one ||
+              shown == history.thisMonth ||
+              history.total(span) > 0) ...[
+            AnimatedSwitcher(
+              duration: Motion.fast,
+              reverseDuration: Motion.exit,
+              switchInCurve: Motion.easeOut,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, ?current],
+              ),
+              child: KeyedSubtree(
+                key: ValueKey((view.months, view.bars, shown)),
+                child: _chart(shown, months, average),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          ..._list(shown, span, period),
         ],
       ),
     );
   }
+
+  Widget _chart(
+    DateTime shown,
+    List<MonthSpend> months,
+    MonthAverage? average,
+  ) {
+    final history = widget.history;
+    final view = ref.read(analyticsViewProvider);
+    if (view.months > 1) {
+      return view.bars
+          ? MonthChart(
+              months: months,
+              // One finished month is no average to draw.
+              averageCents: (average?.months ?? 0) > 1 ? average!.cents : null,
+              onTap: _openMonth,
+            )
+          : TrendChart(months: months, onTap: _openMonth);
+    }
+    final before = DateTime(shown.year, shown.month - 1);
+    final soFar = shown == history.thisMonth;
+    if (!view.bars) {
+      return RunningChart(
+        month: shown,
+        current: history.running(shown),
+        previous: history.running(before),
+        soFar: soFar,
+      );
+    }
+    return WeekChart(
+      month: shown,
+      current: history.weekly(shown),
+      previous: history.running(before).isEmpty ? null : history.weekly(before),
+      soFarDay: soFar ? history.today.day : null,
+      onTap: [
+        for (var i = 0; i < weekDays.length; i++)
+          switch (weekOf(shown, i)) {
+            final week? when history.drillIn(DrillDays(week)).isNotEmpty =>
+              () => _open(
+                DrillDays(week),
+                '${dayRange(week.first.day, week.last.day)} '
+                '${monthLong(shown)}',
+                _monthTitle(shown, history.thisMonth),
+              ),
+            _ => null,
+          },
+      ],
+    );
+  }
+
+  List<Widget> _list(DateTime shown, Span span, String period) {
+    final theme = Theme.of(context);
+    final history = widget.history;
+    final view = ref.watch(analyticsViewProvider);
+    final one = view.months == 1;
+    final categories = view.places ? null : history.categorySpend(span);
+    final places = view.places ? history.places(span) : null;
+    final count = categories?.length ?? places!.places.length;
+    final take = _all ? count : math.min(count, _rows);
+    final nothing = theme.textTheme.bodyLarge?.copyWith(
+      color: AppColors.inkSoft,
+    );
+    final months = one ? const <MonthSpend>[] : history.monthly(view.months);
+
+    return [
+      Container(
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: NightColors.rule)),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            LitTabs(
+              labels: const ['Categories', 'Places'],
+              selected: view.places ? 1 : 0,
+              ruled: false,
+              style: theme.textTheme.bodyLarge!.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              onChanged: (i) {
+                setState(() => _all = false);
+                ref.read(analyticsViewProvider.notifier).tab(places: i == 1);
+              },
+            ),
+            if (count > _rows)
+              TextButton(
+                onPressed: () => setState(() => _all = !_all),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.only(left: 16),
+                ),
+                child: Text(_all ? 'Show less' : 'See all'),
+              ),
+          ],
+        ),
+      ),
+      if (categories != null) ...[
+        if (categories.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              !one
+                  ? 'Nothing spent in these months.'
+                  : shown == history.thisMonth
+                  ? 'Nothing spent this month yet.'
+                  : 'Nothing spent in '
+                        '${_monthTitle(shown, history.thisMonth)}.',
+              style: nothing,
+            ),
+          ),
+        for (final c in categories.take(take))
+          _categoryRow(
+            c,
+            switch (widget.budgets) {
+              final budgets? when one => c.budgetCents(budgets),
+              _ => null,
+            },
+            months,
+            () {
+              _open(
+                DrillCategory(c.category.id, span),
+                c.category.name,
+                period,
+              );
+            },
+          ),
+      ],
+      if (places != null) ...[
+        if (places.places.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              places.anyPlaced
+                  ? 'No repeat visits yet. A place shows up here once '
+                        "you've been twice."
+                  : 'No places yet. Add one to an entry and it shows up here.',
+              style: nothing,
+            ),
+          ),
+        for (final p in places.places.take(take))
+          SpendRow(
+            key: ValueKey(('place', p.key)),
+            name: p.name,
+            value: '${p.visits} visits',
+            onTap: () => _open(DrillPlace(p.key, span), p.name, period),
+          ),
+      ],
+    ];
+  }
+
+  Widget _categoryRow(
+    CategorySpend c,
+    int? budget,
+    List<MonthSpend> months,
+    VoidCallback onTap,
+  ) {
+    final over = budget == null ? 0 : c.cents - budget;
+    final Widget? graphic;
+    final double width;
+    if (months.isNotEmpty) {
+      width = 58;
+      graphic = _MiniBars(
+        months: months,
+        cents: [
+          for (final m in months)
+            widget.history.categoryTotal(c.category.id, Span.month(m.month)),
+        ],
+      );
+    } else if (budget != null) {
+      width = 96;
+      graphic = SizedBox(
+        width: width,
+        child: LinearProgressIndicator(
+          value: (c.cents / budget).clamp(0, 1).toDouble(),
+          minHeight: 4,
+          borderRadius: BorderRadius.circular(2),
+          backgroundColor: NightColors.rule,
+          color: spendColor(c.cents, budget),
+          semanticsLabel: '${c.category.name} budget used',
+        ),
+      );
+    } else {
+      width = 0;
+      graphic = null;
+    }
+    return SpendRow(
+      key: ValueKey(('category', c.category.id)),
+      name: c.category.name,
+      value: formatDollars(c.cents),
+      // Under a dollar over would round to "$0 over".
+      over: over <= 0
+          ? null
+          : '${over < 100 ? formatMoney(over) : formatDollars(over)} over',
+      graphic: graphic,
+      graphicWidth: width,
+      onTap: onTap,
+    );
+  }
 }
 
-@visibleForTesting
-String comparisonLine(Comparison c) {
-  final last = '${monthSoFar(c.lastTo)}, ${formatMoney(c.lastCents)}.';
-  final difference = c.differenceCents;
-  if (difference == 0) return 'The same as $last';
-  return '${formatMoney(difference.abs())} '
-      '${difference > 0 ? 'more' : 'less'} than $last';
-}
+/// A category's months side by side, this one outlined while it runs.
+class _MiniBars extends StatelessWidget {
+  const _MiniBars({required this.months, required this.cents});
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.title, [this.note]);
-
-  final String title;
-  final String? note;
+  final List<MonthSpend> months;
+  final List<int> cents;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(title, style: theme.textTheme.headlineSmall),
-          ),
-          if (note case final note?)
-            Text(note, style: theme.textTheme.bodySmall),
-        ],
+    final most = cents.fold(1, math.max);
+    final few = months.length <= 3;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 58,
+        height: 22,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: few ? 3 : 2,
+          children: [
+            for (final (i, m) in months.indexed)
+              Container(
+                width: few ? 10 : 8,
+                height: cents[i] == 0 ? 0 : math.max(3, 21 * cents[i] / most),
+                decoration: BoxDecoration(
+                  color: m.soFar ? null : NightColors.azure,
+                  border: m.soFar
+                      ? Border.all(color: NightColors.azure, width: 1.5)
+                      : null,
+                  borderRadius: BorderRadius.circular(1.5),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _PeriodName extends StatelessWidget {
+  const _PeriodName(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    name,
+    style: Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+  );
+}
+
+String _short(DateTime month) => monthLong(month).substring(0, 3);
+
+/// The year joins in once the month's name alone could mean this one.
+String _monthTitle(DateTime month, DateTime thisMonth) {
+  final back =
+      (thisMonth.year - month.year) * 12 + thisMonth.month - month.month;
+  return back > 11 ? monthName(month) : monthLong(month);
+}
+
+/// The line under one month's total; empty with nothing before it.
+@visibleForTesting
+String comparisonLine(Comparison? c) {
+  if (c == null) return '';
+  final before = monthLong(c.before);
+  final difference = c.differenceCents;
+  if (difference == null) {
+    return '${formatDollars(c.beforeCents)} in $before';
+  }
+  final than = c.sameDays ? 'this time last month' : before;
+  if (difference.abs() < 50) return 'The same as $than';
+  return '${formatDollars(difference.abs())} '
+      '${difference > 0 ? 'more' : 'less'} than $than';
+}
+
+/// The line under several months' total; empty before one has finished.
+@visibleForTesting
+String averageLine(MonthAverage? a) {
+  if (a == null) return '';
+  if (a.months == 1) {
+    return '${formatDollars(a.cents)} in ${monthLong(a.latest)}';
+  }
+  return '${formatDollars(a.cents)} a month on average';
 }
 
 class _Empty extends StatelessWidget {
@@ -581,26 +995,26 @@ class _Loading extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SkeletonText(style: text.bodyLarge, width: 150),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                heightFactor: 1,
+                child: SkeletonText(style: text.bodyLarge, width: 100),
+              ),
+            ),
             gap(4),
-            SkeletonText(style: text.displayLarge, width: 250),
+            SkeletonText(style: text.displayLarge, width: 180),
+            gap(4),
+            SkeletonText(style: text.bodyLarge, width: 260),
             gap(8),
-            SkeletonText(style: text.bodyLarge, width: 300),
-            SkeletonText(style: text.bodySmall, width: 180),
-            gap(16),
-            const SkeletonBox(width: double.infinity, height: 56),
-            gap(12),
-            const SkeletonBox(width: double.infinity, height: 48, radius: 14),
-            gap(32),
-            SkeletonText(style: text.headlineSmall, width: 120),
-            gap(12),
-            const SkeletonBox(width: double.infinity, height: 180, radius: 14),
-            gap(32),
-            SkeletonText(style: text.headlineSmall, width: 200),
-            gap(12),
-            const SkeletonBox(width: double.infinity, height: 44),
-            gap(12),
-            const SkeletonBox(width: double.infinity, height: 44),
+            const SkeletonBox(width: double.infinity, height: 112, radius: 14),
+            gap(8),
+            SkeletonText(style: text.bodyLarge, width: 180),
+            for (var i = 0; i < _rows; i++) ...[
+              gap(12),
+              const SkeletonBox(width: double.infinity, height: 40),
+            ],
           ],
         ),
       ),

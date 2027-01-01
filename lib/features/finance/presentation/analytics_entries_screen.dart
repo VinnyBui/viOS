@@ -15,10 +15,13 @@ import 'analytics_widgets.dart';
 import 'delete_entry.dart';
 
 class AnalyticsDrill {
-  const AnalyticsDrill(this.filter, this.name);
+  const AnalyticsDrill(this.filter, this.name, this.period);
 
   final DrillIn filter;
   final String name;
+
+  /// How the summary line names [DrillIn.span].
+  final String period;
 }
 
 class AnalyticsEntriesScreen extends ConsumerStatefulWidget {
@@ -136,18 +139,20 @@ class _AnalyticsEntriesScreenState
     ];
     final total = entries.fold(0, (s, t) => s + t.amountCents);
     final count = entries.length;
-    final counted = count == 1 ? '1 entry' : '$count entries';
-    final summary = switch (filter) {
-      _ when count == 0 => 'No entries here.',
-      DrillCategory() => '$counted · ${monthSoFar(history.today)}',
-      DrillPlace() =>
-        '${count == 1 ? '1 visit' : '$count visits'} · last 6 months',
-      DrillMonth() || DrillOther() => counted,
+    final counted = switch (filter) {
+      DrillPlace() => count == 1 ? '1 visit' : '$count visits',
+      _ => count == 1 ? '1 entry' : '$count entries',
     };
+    final summary = count == 0
+        ? 'No entries here.'
+        : '$counted · ${widget.drill.period}';
 
     int? budget;
-    if (filter case DrillCategory(:final categoryId)) {
-      final month = ref.watch(financeMonthProvider(history.thisMonth)).value;
+    final DrillIn(:span) = filter;
+    final oneMonth = DateTime(span.first.year, span.first.month);
+    if (filter case DrillCategory(:final categoryId)
+        when oneMonth == DateTime(span.last.year, span.last.month)) {
+      final month = ref.watch(financeMonthProvider(oneMonth)).value;
       final category = history.categories[categoryId];
       if (month != null && category != null) {
         budget = CategorySpend(

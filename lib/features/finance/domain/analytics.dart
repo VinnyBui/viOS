@@ -16,40 +16,55 @@ const historyMonths = 6;
 DateTime historyStart(DateTime today) =>
     DateTime(today.year, today.month - (historyMonths - 1));
 
-class Spending {
-  const Spending({
-    this.expensesCents = 0,
-    this.billsCents = 0,
-    this.debtCents = 0,
-  });
+/// A run of days, both ends included.
+class Span {
+  const Span(this.first, this.last);
 
-  final int expensesCents, billsCents, debtCents;
+  Span.month(DateTime month)
+    : first = DateTime(month.year, month.month),
+      last = DateTime(month.year, month.month + 1, 0);
 
-  int get totalCents => expensesCents + billsCents + debtCents;
+  final DateTime first, last;
+
+  bool contains(DateTime date) =>
+      !date.isBefore(first) &&
+      date.isBefore(DateTime(last.year, last.month, last.day + 1));
 }
 
-/// This month so far against the same days of last month.
+/// The days of each weekly bar.
+const weekDays = [(1, 7), (8, 14), (15, 21), (22, 28), (29, 31)];
+
+/// [month]'s days in the given week; null when it is too short to have any.
+Span? weekOf(DateTime month, int week) {
+  final (from, to) = weekDays[week];
+  final length = DateTime(month.year, month.month + 1, 0).day;
+  if (from > length) return null;
+  return Span(
+    DateTime(month.year, month.month, from),
+    DateTime(month.year, month.month, to < length ? to : length),
+  );
+}
+
+/// What one month is set against: the month before it.
 class Comparison {
   const Comparison({
-    required this.from,
-    required this.to,
-    required this.cents,
-    required this.lastFrom,
-    required this.lastTo,
-    required this.lastCents,
-    required this.lastFullCents,
+    required this.before,
+    required this.beforeCents,
+    this.differenceCents,
+    this.sameDays = false,
   });
 
-  final DateTime from, to;
-  final int cents;
+  final DateTime before;
 
-  final DateTime lastFrom, lastTo;
-  final int lastCents;
+  /// What [before] had spent: by the same day when [sameDays], else in all.
+  final int beforeCents;
 
-  final int lastFullCents;
+  /// Positive when more has been spent this time. Null on the 1st, when there
+  /// is too little to compare and only [before]'s total is worth saying.
+  final int? differenceCents;
 
-  /// Positive when more has been spent this time.
-  int get differenceCents => cents - lastCents;
+  /// The month isn't over, so only the days so far of [before] count.
+  final bool sameDays;
 }
 
 class MonthSpend {
@@ -63,6 +78,22 @@ class MonthSpend {
   final int cents;
 
   final bool soFar;
+}
+
+/// The average over the finished months of a period.
+class MonthAverage {
+  const MonthAverage({
+    required this.cents,
+    required this.months,
+    required this.latest,
+  });
+
+  final int cents;
+
+  /// How many finished months went into it.
+  final int months;
+
+  final DateTime latest;
 }
 
 class CategorySpend {
@@ -83,20 +114,6 @@ class CategorySpend {
     }
     return planned.budgetCents;
   }
-
-  /// What's left of the budget, negative once over; null without one.
-  int? leftCents(FinanceMonth month) => switch (budgetCents(month)) {
-    final budget? => budget - cents,
-    null => null,
-  };
-}
-
-class CategoryBreakdown {
-  const CategoryBreakdown({required this.top, required this.otherCents});
-
-  final List<CategorySpend> top;
-
-  final int otherCents;
 }
 
 class PlaceSpend {
@@ -116,42 +133,33 @@ class PlaceSpend {
 }
 
 class TopPlaces {
-  const TopPlaces({
-    required this.places,
-    required this.unplacedCount,
-    required this.anyPlaced,
-  });
+  const TopPlaces({required this.places, required this.anyPlaced});
 
   final List<PlaceSpend> places;
-
-  /// Spending entries left out for having no place.
-  final int unplacedCount;
 
   /// True even when no place has been visited twice.
   final bool anyPlaced;
 }
 
 sealed class DrillIn {
-  const DrillIn();
+  const DrillIn(this.span);
+
+  /// The period it was opened from, so the entries match the row.
+  final Span span;
 }
 
 final class DrillCategory extends DrillIn {
-  const DrillCategory(this.categoryId);
+  const DrillCategory(this.categoryId, super.span);
   final String categoryId;
 }
 
-final class DrillOther extends DrillIn {
-  const DrillOther();
-}
-
 final class DrillPlace extends DrillIn {
-  const DrillPlace(this.key);
+  const DrillPlace(this.key, super.span);
   final String key;
 }
 
-final class DrillMonth extends DrillIn {
-  const DrillMonth(this.month);
-  final DateTime month;
+final class DrillDays extends DrillIn {
+  const DrillDays(super.span);
 }
 
 final _trailingNumber = RegExp(r'(\s+#?|#)\s*\d+$');
@@ -173,19 +181,20 @@ String placeKey(String place) {
   return key.isEmpty ? lower : key;
 }
 
-/// Every entry of this month and the five before, with what's needed to add
-/// them up.
+/// Every entry from [start] to today, with what's needed to add them up.
 class SpendingHistory {
   SpendingHistory({
     required DateTime today,
     required List<Transaction> entries,
     required List<Category> categories,
+    DateTime? start,
     this.hasEarlier = false,
   }) : today = DateTime(today.year, today.month, today.day),
+       start = start ?? historyStart(today),
        categories = {for (final c in categories) c.id: c},
        entries = [
          for (final t in entries)
-           if (!t.date.isBefore(historyStart(today)) &&
+           if (!t.date.isBefore(start ?? historyStart(today)) &&
                t.date.isBefore(
                  DateTime(today.year, today.month, today.day + 1),
                ))
@@ -194,12 +203,15 @@ class SpendingHistory {
 
   final DateTime today;
 
+  /// The first day that was read.
+  final DateTime start;
+
   /// Oldest first, nothing dated after [today].
   final List<Transaction> entries;
 
   final Map<String, Category> categories;
 
-  /// Something was logged before the six months.
+  /// Something was logged before [start].
   final bool hasEarlier;
 
   DateTime get thisMonth => DateTime(today.year, today.month);
@@ -209,33 +221,23 @@ class SpendingHistory {
   bool _isSpending(Transaction t) =>
       spendingGroups.contains(categories[t.categoryId]?.group);
 
-  static bool _inMonth(Transaction t, DateTime month) =>
-      t.date.year == month.year && t.date.month == month.month;
-
   Iterable<Transaction> get _spending => entries.where(_isSpending);
 
-  Iterable<Transaction> _spendingIn(DateTime month) =>
-      _spending.where((t) => _inMonth(t, month));
+  Iterable<Transaction> _spendingIn(Span span) =>
+      _spending.where((t) => span.contains(t.date));
 
   static int _sum(Iterable<Transaction> list) =>
       list.fold(0, (s, t) => s + t.amountCents);
 
-  Spending get spending {
-    int of(BudgetGroup group) => _sum(
-      _spendingIn(thisMonth)
-          .where((t) => categories[t.categoryId]!.group == group),
-    );
-    return Spending(
-      expensesCents: of(BudgetGroup.expenses),
-      billsCents: of(BudgetGroup.bills),
-      debtCents: of(BudgetGroup.debt),
-    );
-  }
+  int total(Span span) => _sum(_spendingIn(span));
 
-  /// The month of the first entry, no earlier than the history's start; null
-  /// with nothing logged.
+  int categoryTotal(String categoryId, Span span) =>
+      _sum(_spendingIn(span).where((t) => t.categoryId == categoryId));
+
+  /// The month of the first entry, no earlier than [start]; null with nothing
+  /// logged.
   DateTime? get _firstMonth {
-    if (hasEarlier) return historyStart(today);
+    if (hasEarlier) return start;
     if (entries.isEmpty) return null;
     final first = entries
         .map((t) => t.date)
@@ -243,48 +245,90 @@ class SpendingHistory {
     return DateTime(first.year, first.month);
   }
 
-  /// Null when nothing was logged before this month.
-  Comparison? get comparison {
+  bool _loggedBy(DateTime month) {
     final first = _firstMonth;
-    if (first == null || !first.isBefore(thisMonth)) return null;
-    final last = DateTime(today.year, today.month - 1);
-    final length = DateTime(today.year, today.month, 0).day;
-    final lastTo = DateTime(
-      last.year,
-      last.month,
-      today.day < length ? today.day : length,
-    );
-    final lastMonth = _spendingIn(last).toList();
+    return first != null && !first.isAfter(month);
+  }
+
+  /// Null when nothing was logged before [month].
+  Comparison? comparison(DateTime month) {
+    final before = DateTime(month.year, month.month - 1);
+    if (!_loggedBy(before)) return null;
+    final whole = Span.month(before);
+    final cents = total(Span.month(month));
+    if (month != thisMonth) {
+      return Comparison(
+        before: before,
+        beforeCents: total(whole),
+        differenceCents: cents - total(whole),
+      );
+    }
+    if (today.day == 1) {
+      return Comparison(before: before, beforeCents: total(whole));
+    }
+    final day = today.day < whole.last.day ? today.day : whole.last.day;
+    final soFar = total(Span(before, DateTime(before.year, before.month, day)));
     return Comparison(
-      from: thisMonth,
-      to: today,
-      cents: _sum(_spendingIn(thisMonth)),
-      lastFrom: last,
-      lastTo: lastTo,
-      lastCents: _sum(lastMonth.where((t) => t.date.day <= lastTo.day)),
-      lastFullCents: _sum(lastMonth),
+      before: before,
+      beforeCents: soFar,
+      differenceCents: cents - soFar,
+      sameDays: true,
     );
   }
 
-  /// Months before the first entry are left out.
-  List<MonthSpend> get monthly {
-    final first = _firstMonth;
-    if (first == null) return const [];
-    return [
-      for (var i = historyMonths - 1; i >= 0; i--)
-        if (DateTime(today.year, today.month - i) case final month
-            when !month.isBefore(first))
-          MonthSpend(
-            month: month,
-            cents: _sum(_spendingIn(month)),
-            soFar: i == 0,
-          ),
+  /// The last [count] months, oldest first, ending with this one. Months before
+  /// the first entry are left out.
+  List<MonthSpend> monthly(int count) => [
+    for (var i = count - 1; i >= 0; i--)
+      if (DateTime(today.year, today.month - i) case final month
+          when _loggedBy(month))
+        MonthSpend(
+          month: month,
+          cents: total(Span.month(month)),
+          soFar: i == 0,
+        ),
+  ];
+
+  /// Null with no finished month among the last [count].
+  MonthAverage? average(int count) {
+    final done = [
+      for (final m in monthly(count))
+        if (!m.soFar) m,
     ];
+    if (done.isEmpty) return null;
+    return MonthAverage(
+      cents: (done.fold(0, (s, m) => s + m.cents) / done.length).round(),
+      months: done.length,
+      latest: done.last.month,
+    );
   }
 
-  List<CategorySpend> get _ranked {
+  /// What had been spent by the end of each day of [month], up to today.
+  /// Empty when nothing was logged by then.
+  List<int> running(DateTime month) {
+    if (!_loggedBy(month)) return const [];
+    final days = month == thisMonth ? today.day : Span.month(month).last.day;
+    final perDay = List.filled(days, 0);
+    for (final t in _spendingIn(Span.month(month))) {
+      if (t.date.day <= days) perDay[t.date.day - 1] += t.amountCents;
+    }
+    var sum = 0;
+    return [for (final cents in perDay) sum += cents];
+  }
+
+  /// One total per [weekDays].
+  List<int> weekly(DateTime month) => [
+    for (var i = 0; i < weekDays.length; i++)
+      switch (weekOf(month, i)) {
+        final week? => total(week),
+        null => 0,
+      },
+  ];
+
+  /// Every category spent on in [span], the most first.
+  List<CategorySpend> categorySpend(Span span) {
     final totals = <String, int>{};
-    for (final t in _spendingIn(thisMonth)) {
+    for (final t in _spendingIn(span)) {
       totals.update(
         t.categoryId,
         (v) => v + t.amountCents,
@@ -304,27 +348,15 @@ class SpendingHistory {
     });
   }
 
-  CategoryBreakdown biggestCategories([int count = 5]) {
-    final ranked = _ranked;
-    return CategoryBreakdown(
-      top: ranked.take(count).toList(),
-      otherCents: ranked.skip(count).fold(0, (s, c) => s + c.cents),
-    );
-  }
-
-  /// Places visited at least twice over the six months, most visits first.
-  TopPlaces topPlaces([int count = 5]) {
+  /// Places visited at least twice in [span], most visits first.
+  TopPlaces places(Span span) {
     final names = <String, String>{};
     final cents = <String, int>{};
     final visits = <String, int>{};
-    var unplaced = 0;
     // Oldest first, so the last spelling seen is the newest.
-    for (final t in _oldestFirst(_spending)) {
+    for (final t in _oldestFirst(_spendingIn(span))) {
       final place = t.location?.trim() ?? '';
-      if (place.isEmpty) {
-        unplaced++;
-        continue;
-      }
+      if (place.isEmpty) continue;
       final key = placeKey(place);
       names[key] = place;
       cents[key] = (cents[key] ?? 0) + t.amountCents;
@@ -345,30 +377,21 @@ class SpendingHistory {
           if (order == 0) order = b.cents - a.cents;
           return order != 0 ? order : a.key.compareTo(b.key);
         });
-    return TopPlaces(
-      places: places.take(count).toList(),
-      unplacedCount: unplaced,
-      anyPlaced: visits.isNotEmpty,
-    );
+    return TopPlaces(places: places, anyPlaced: visits.isNotEmpty);
   }
 
   List<Transaction> drillIn(DrillIn filter) {
-    final Iterable<Transaction> found;
-    switch (filter) {
-      case DrillCategory(:final categoryId):
-        found = _spendingIn(thisMonth).where((t) => t.categoryId == categoryId);
-      case DrillOther():
-        final top = {for (final c in biggestCategories().top) c.category.id};
-        found = _spendingIn(thisMonth)
-            .where((t) => !top.contains(t.categoryId));
-      case DrillPlace(:final key):
-        found = _spending.where((t) {
-          final place = t.location?.trim() ?? '';
-          return place.isNotEmpty && placeKey(place) == key;
-        });
-      case DrillMonth(:final month):
-        found = _spendingIn(month);
-    }
+    final inSpan = _spendingIn(filter.span);
+    final found = switch (filter) {
+      DrillCategory(:final categoryId) => inSpan.where(
+        (t) => t.categoryId == categoryId,
+      ),
+      DrillPlace(:final key) => inSpan.where((t) {
+        final place = t.location?.trim() ?? '';
+        return place.isNotEmpty && placeKey(place) == key;
+      }),
+      DrillDays() => inSpan,
+    };
     return _oldestFirst(found).reversed.toList();
   }
 

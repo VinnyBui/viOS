@@ -111,7 +111,9 @@ Future<void> _open(
       ),
     ),
   );
-  await tester.pump(const Duration(seconds: 2));
+  // Home has to finish loading before it is left, or its skeleton stays
+  // behind and covers these renders with "Still loading".
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Analytics'));
   await tester.pumpAndSettle();
 }
@@ -147,7 +149,7 @@ void main() {
     await _open(tester, FixtureFinanceRepository(worstMonth));
     await _scrollShots(tester, 'page');
     final row = find.widgetWithText(
-      AmountRow,
+      SpendRow,
       'Groceries and household supplies for the whole apartment',
     );
     await tester.ensureVisible(row);
@@ -157,13 +159,37 @@ void main() {
     await _scrollShots(tester, 'category');
   });
 
+  testWidgets('every period and chart', (tester) async {
+    await _open(
+      tester,
+      FixtureFinanceRepository(_huge[DateTime(2026, 10)]!, others: _huge),
+    );
+    for (final period in ['This month', '3 months', '6 months']) {
+      await tester.tap(find.text(period));
+      await tester.pumpAndSettle();
+      for (final chart in ['Line', 'Bar']) {
+        final button = find.bySemanticsLabel('$chart chart');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await _scrollShots(tester, '${period[0]}_$chart');
+      }
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('huge amounts, unbroken place', (tester) async {
     await _open(
       tester,
       FixtureFinanceRepository(_huge[DateTime(2026, 10)]!, others: _huge),
     );
     await _scrollShots(tester, 'huge');
-    final row = find.widgetWithText(AmountRow, _unbroken);
+    final places = find.text('Places');
+    await tester.ensureVisible(places);
+    await tester.tap(places);
+    await tester.pumpAndSettle();
+    await _scrollShots(tester, 'huge_places');
+    final row = find.widgetWithText(SpendRow, _unbroken);
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     await tester.tap(row);
@@ -173,7 +199,9 @@ void main() {
 
   testWidgets('ask', (tester) async {
     await _open(tester, FixtureFinanceRepository(worstMonth));
-    await _capture(tester, 'ask_dock');
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+    await _capture(tester, 'ask_sheet');
     await tester.enterText(find.byType(TextField), 'What did I spend? ' * 8);
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();

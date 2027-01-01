@@ -60,135 +60,173 @@ SpendingHistory _anna() => SpendingHistory(
 int _sum(List<Transaction> list) => list.fold(0, (s, t) => s + t.amountCents);
 
 void main() {
+  final nov = Span.month(_nov(1)), dec = Span.month(_dec(1));
+  final both = Span(_nov(1), _dec(31));
+
+  SpendingHistory of(
+    List<Transaction> entries, {
+    DateTime? today,
+    DateTime? start,
+    bool hasEarlier = false,
+  }) => SpendingHistory(
+    today: today ?? _dec(15),
+    start: start,
+    categories: _categories,
+    entries: entries,
+    hasEarlier: hasEarlier,
+  );
+
   test('spending is expenses, bills and debt; savings apart', () {
-    final history = _anna();
-    expect(history.spending.totalCents, 159670);
-    expect(history.spending.billsCents, 120000);
-    expect(history.spending.debtCents, 25000);
-    expect(history.spending.expensesCents, 14670);
+    expect(_anna().total(dec), 159670);
+    expect(_anna().total(nov), 164080);
+    expect(_anna().total(both), 323750);
   });
 
-  test('compares the same days of last month', () {
-    final c = _anna().comparison!;
-    expect(c.cents, 159670);
-    expect(c.lastCents, 154350);
+  test('this month is set against the same days of last month', () {
+    final c = _anna().comparison(_dec(1))!;
+    expect(c.before, _nov(1));
+    expect(c.sameDays, isTrue);
+    expect(c.beforeCents, 154350);
     expect(c.differenceCents, 5320);
-    expect(c.lastFullCents, 164080);
-    expect((c.from, c.to), (_dec(1), _dec(15)));
-    expect((c.lastFrom, c.lastTo), (_nov(1), _nov(15)));
   });
 
   test('clamps to a shorter last month', () {
-    final c = SpendingHistory(
-      today: DateTime(2027, 3, 31),
-      categories: _categories,
-      entries: [_t('groceries', 100, DateTime(2027, 2, 28))],
-    ).comparison!;
-    expect(c.lastTo, DateTime(2027, 2, 28));
-    expect(c.lastCents, 100);
+    final c = of([
+      _t('groceries', 100, DateTime(2027, 2, 28)),
+    ], today: DateTime(2027, 3, 31)).comparison(DateTime(2027, 3))!;
+    expect(c.beforeCents, 100);
   });
 
-  test('one month of data has no comparison and one bar', () {
-    final history = SpendingHistory(
-      today: _dec(15),
-      categories: _categories,
-      entries: [_t('groceries', 100, _dec(2))],
-    );
-    expect(history.comparison, isNull);
-    expect(history.monthly.map((m) => m.month), [DateTime(2026, 12)]);
-    expect(history.monthly.single.soFar, isTrue);
+  test('a past month is set against the whole month before', () {
+    final history = of([
+      _t('groceries', 300, DateTime(2026, 10, 30)),
+      _t('groceries', 500, _nov(2)),
+    ]);
+    final c = history.comparison(_nov(1))!;
+    expect(c.sameDays, isFalse);
+    expect((c.beforeCents, c.differenceCents), (300, 200));
   });
 
-  test('monthly totals start at the first entry, or fill all six', () {
+  test('on the 1st only last month is named', () {
+    final c = of([
+      _t('groceries', 300, _nov(20)),
+    ], today: _dec(1)).comparison(_dec(1))!;
+    expect((c.beforeCents, c.differenceCents), (300, null));
+  });
+
+  test('nothing logged before means no comparison', () {
+    final history = of([_t('groceries', 100, _dec(2))]);
+    expect(history.comparison(_dec(1)), isNull);
+    expect(history.monthly(6).map((m) => m.month), [_dec(1)]);
+    expect(history.monthly(6).single.soFar, isTrue);
+    expect(history.average(6), isNull);
+    expect(history.running(_nov(1)), isEmpty);
+  });
+
+  test('months start at the first entry, or fill the period', () {
     expect(
-      [for (final m in _anna().monthly) (m.month.month, m.cents, m.soFar)],
+      [for (final m in _anna().monthly(3)) (m.month.month, m.cents, m.soFar)],
       [(11, 164080, false), (12, 159670, true)],
     );
-    final older = SpendingHistory(
-      today: _dec(15),
-      categories: _categories,
-      entries: const [],
-      hasEarlier: true,
-    );
+    final older = of(const [], hasEarlier: true);
     expect(older.isEmpty, isFalse);
-    expect(older.monthly.map((m) => m.month.month), [7, 8, 9, 10, 11, 12]);
-    expect(
-      SpendingHistory(
-        today: _dec(15),
-        categories: _categories,
-        entries: const [],
-      ).monthly,
-      isEmpty,
-    );
+    expect(older.monthly(6).map((m) => m.month.month), [7, 8, 9, 10, 11, 12]);
+    expect(older.monthly(3).map((m) => m.month.month), [10, 11, 12]);
+    expect(of(const []).monthly(6), isEmpty);
   });
 
-  test('top five categories, the rest as Other', () {
-    final categories = [
-      for (var i = 0; i < 7; i++)
-        _category('c$i', BudgetGroup.expenses, i == 6 ? 500 : 0),
-    ];
-    final history = SpendingHistory(
-      today: _dec(15),
-      categories: categories,
-      entries: [for (var i = 0; i < 7; i++) _t('c$i', (i + 1) * 100, _dec(2))],
-    );
-    final biggest = history.biggestCategories();
-    expect(biggest.top.map((c) => c.category.id), [
-      'c6',
-      'c5',
-      'c4',
-      'c3',
-      'c2',
+  test('the average leaves out the month in progress', () {
+    final one = _anna().average(6)!;
+    expect((one.cents, one.months, one.latest), (164080, 1, _nov(1)));
+    final two = of([
+      _t('groceries', 100, DateTime(2026, 10, 2)),
+      _t('groceries', 301, _nov(2)),
+      _t('groceries', 9999, _dec(2)),
+    ]).average(3)!;
+    expect((two.cents, two.months), (201, 2));
+  });
+
+  test('an earlier start reaches further back, and six months stay six', () {
+    final history = of([
+      _t('groceries', 100, DateTime(2026, 2, 3)),
+    ], start: DateTime(2026, 2));
+    expect(history.total(Span.month(DateTime(2026, 2))), 100);
+    expect(history.monthly(6).first.month, DateTime(2026, 7));
+    expect(of([_t('groceries', 100, DateTime(2026, 2, 3))]).entries, isEmpty);
+  });
+
+  test('running totals stop today, and fill a past month', () {
+    final current = _anna().running(_dec(1));
+    expect(current, hasLength(15));
+    expect(current.first, 120000);
+    expect(current.last, 159670);
+    final past = _anna().running(_nov(1));
+    expect(past, hasLength(30));
+    expect(past.last, 164080);
+  });
+
+  test('weeks split on the 8th, 15th, 22nd and 29th', () {
+    final history = of([
+      for (final day in [1, 7, 8, 14, 15, 21, 22, 28, 29, 30])
+        _t('groceries', 100, _nov(day)),
     ]);
-    expect(biggest.otherCents, 300);
-    expect(_sum(history.drillIn(const DrillOther())), 300);
-    expect(_sum(history.drillIn(const DrillCategory('c6'))), 700);
+    expect(history.weekly(_nov(1)), [200, 200, 200, 200, 200]);
+    expect(weekOf(_nov(1), 4)!.last, _nov(30));
+    expect(weekOf(DateTime(2027, 2), 4), isNull);
+    expect(history.drillIn(DrillDays(weekOf(_nov(1), 0)!)), hasLength(2));
+  });
+
+  test('categories are ranked by amount over the period', () {
+    final history = _anna();
+    expect(history.categorySpend(dec).map((c) => c.category.id), [
+      'rent',
+      'car',
+      'eating',
+      'groceries',
+    ]);
+    expect(_sum(history.drillIn(DrillCategory('eating', dec))), 7750);
+    expect(_sum(history.drillIn(DrillCategory('eating', both))), 14490);
 
     final month = FinanceMonth(
       month: _dec(1),
-      categories: categories,
+      categories: [_category('eating', BudgetGroup.expenses, 500)],
       transactions: const [],
     );
-    expect(biggest.top.first.budgetCents(month), 500);
-    expect(biggest.top.first.leftCents(month), -200);
-    expect(biggest.top[1].leftCents(month), isNull);
+    final eating = history.categorySpend(dec)[2];
+    expect(eating.budgetCents(month), 500);
+    expect(history.categorySpend(dec).first.budgetCents(month), isNull);
   });
 
   test('places match spellings and keep the newest', () {
     final history = _anna();
-    final top = history.topPlaces();
+    final top = history.places(both);
     final bistro = top.places.firstWhere((p) => p.key == 'corner bistro');
     expect(bistro.cents, 10450);
     expect(bistro.visits, 3);
     expect(bistro.name, 'corner bistro #12');
     expect(top.places.first.key, 'green market');
-    // Rent twice, the car loan twice and the placeless lunch.
-    expect(top.unplacedCount, 5);
-    expect(_sum(history.drillIn(DrillPlace(bistro.key))), 10450);
+    expect(_sum(history.drillIn(DrillPlace(bistro.key, both))), 10450);
+    expect(_sum(history.drillIn(DrillPlace(bistro.key, dec))), 5950);
   });
 
-  test('top places need two visits and rank by visits, then amount', () {
-    SpendingHistory of(List<Transaction> entries) => SpendingHistory(
-      today: _dec(15),
-      categories: _categories,
-      entries: entries,
-    );
+  test('places need two visits, rank by visits then amount, with no cap', () {
     final top = of([
       _t('eating', 90000, _dec(1), 'Once Only'),
       for (var i = 1; i <= 3; i++) _t('eating', 100, _dec(i), 'Often'),
-      for (var i = 1; i <= 2; i++) _t('eating', 200, _dec(i), 'Cheap Twice'),
-      for (var i = 1; i <= 2; i++) _t('eating', 5000, _dec(i), 'Dear Twice'),
-    ]).topPlaces();
+      for (final (p, name) in ['A', 'B', 'C', 'D', 'E', 'F'].indexed)
+        for (var i = 1; i <= 2; i++)
+          _t('eating', 200 + p, _dec(i), 'Twice $name'),
+    ]).places(dec);
+    expect(top.places, hasLength(7));
     expect(
-      [for (final p in top.places) (p.name, p.visits)],
-      [('Often', 3), ('Dear Twice', 2), ('Cheap Twice', 2)],
+      [for (final p in top.places.take(3)) p.name],
+      ['Often', 'Twice F', 'Twice E'],
     );
-    expect(top.unplacedCount, 0);
 
-    final once = of([_t('eating', 100, _dec(1), 'Once Only')]).topPlaces();
+    final once = of([_t('eating', 100, _dec(1), 'Once Only')]).places(dec);
     expect(once.places, isEmpty);
     expect(once.anyPlaced, isTrue);
-    expect(of([_t('eating', 100, _dec(1))]).topPlaces().anyPlaced, isFalse);
+    expect(of([_t('eating', 100, _dec(1))]).places(dec).anyPlaced, isFalse);
   });
 
   test('placeKey ignores case, punctuation and a store number', () {
@@ -201,19 +239,14 @@ void main() {
     expect(placeKey('Corner Bistr'), isNot('corner bistro'));
   });
 
-  test('a month bar lists its entries, newest first', () {
-    final list = _anna().drillIn(DrillMonth(DateTime(2026, 11)));
+  test('a span lists its entries, newest first', () {
+    final list = _anna().drillIn(DrillDays(nov));
     expect(_sum(list), 164080);
     expect(list.first.date, _nov(22));
     expect(list.last.date, _nov(1));
   });
 
   test('leaves out entries dated after today', () {
-    final history = SpendingHistory(
-      today: _dec(15),
-      categories: _categories,
-      entries: [_t('groceries', 100, _dec(16))],
-    );
-    expect(history.spending.totalCents, 0);
+    expect(of([_t('groceries', 100, _dec(16))]).total(dec), 0);
   });
 }

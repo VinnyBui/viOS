@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vi_os/features/finance/domain/analytics.dart';
 import 'package:vi_os/features/finance/data/supabase_finance_repository.dart';
 import 'package:vi_os/features/finance/domain/budget_plan.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
@@ -1018,7 +1019,7 @@ void main() {
       expect(history.entries.single.items, items);
       expect(history.entries.single.splitBillId, 'b1');
       expect(history.hasEarlier, isFalse);
-      expect(history.spending.totalCents, 450);
+      expect(history.total(Span.month(history.thisMonth)), 450);
     });
 
     test('history reads six months, page by page', () async {
@@ -1051,6 +1052,22 @@ void main() {
         'gte.2026-05-01',
         'lt.2026-11-01',
       ]);
+    });
+
+    test('history reaches back to the day asked for', () async {
+      final requests = <Uri>[];
+      final history = await _repo((request) async {
+        requests.add(request.url);
+        return _json([]);
+      }).loadHistory(DateTime(2026, 10, 15), from: DateTime(2026, 2));
+      expect(history.start, DateTime(2026, 2));
+      expect(
+        requests.map((u) => u.queryParametersAll['occurred_on']),
+        containsAll([
+          ['gte.2026-02-01', 'lt.2026-11-01'],
+          ['lt.2026-02-01'],
+        ]),
+      );
     });
   });
 

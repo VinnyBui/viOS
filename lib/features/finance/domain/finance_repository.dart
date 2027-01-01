@@ -10,9 +10,10 @@ abstract interface class FinanceRepository {
   /// neither.
   Future<DateTime?> firstDataMonth();
 
-  /// Every entry of [today]'s month and the five before, with their
-  /// categories (removed ones too), and whether anything was logged earlier.
-  Future<SpendingHistory> loadHistory(DateTime today);
+  /// Every entry from [from] through [today], with their categories (removed
+  /// ones too), and whether anything was logged before [from]. Without [from],
+  /// it starts with the month five before [today]'s.
+  Future<SpendingHistory> loadHistory(DateTime today, {DateTime? from});
 
   /// Logs [amountCents] (always positive) against [categoryId] on the day
   /// of [date]. [items] and [splitBillId] come from the split it was logged

@@ -61,8 +61,8 @@ void main() {
 
   test('has six months of sample spending', () async {
     final history = await SampleFinanceRepository(now: now).loadHistory(now);
-    expect(history.monthly, hasLength(6));
-    expect(history.comparison, isNotNull);
+    expect(history.monthly(6), hasLength(6));
+    expect(history.comparison(history.thisMonth), isNotNull);
   });
 
   test('other months are empty', () async {

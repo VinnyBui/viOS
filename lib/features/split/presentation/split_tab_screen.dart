@@ -1,6 +1,3 @@
-import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +13,7 @@ import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/settings_sheet.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../finance/domain/money.dart';
+import '../../../core/widgets/lit_tabs.dart';
 import '../../../core/widgets/module_title.dart';
 import '../data/split_group_providers.dart';
 import '../domain/split_draft.dart';
@@ -182,9 +180,13 @@ class _SplitTabScreenState extends ConsumerState<SplitTabScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        _Tabs(
-                          settled: _settled,
-                          onChanged: (v) => setState(() => _settled = v),
+                        LitTabs(
+                          labels: const ['Open', 'Settled'],
+                          selected: _settled ? 1 : 0,
+                          onChanged: (i) => setState(() => _settled = i == 1),
+                          style: theme.textTheme.labelLarge!.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         _FadeOnSwitch(
@@ -270,164 +272,6 @@ class _AddRow extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Tabs extends StatefulWidget {
-  const _Tabs({required this.settled, required this.onChanged});
-
-  final bool settled;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  State<_Tabs> createState() => _TabsState();
-}
-
-class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
-  static const _gap = 24.0;
-  static const _labels = ['Open', 'Settled'];
-
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: Motion.medium + Motion.stretchLag,
-    value: widget.settled ? 1 : 0,
-  );
-
-  // Flipped in reverse so the leading edge eases out both ways.
-  late final _left = _edge(_lag, 1);
-  late final _right = _edge(0, 1 - _lag);
-
-  static double get _lag =>
-      Motion.stretchLag.inMicroseconds /
-      (Motion.medium + Motion.stretchLag).inMicroseconds;
-
-  CurvedAnimation _edge(double begin, double end) => CurvedAnimation(
-    parent: _controller,
-    curve: Interval(begin, end, curve: Motion.easeOut),
-    reverseCurve: Interval(begin, end, curve: Motion.easeOut.flipped),
-  );
-
-  @override
-  void didUpdateWidget(_Tabs old) {
-    super.didUpdateWidget(old);
-    if (widget.settled == old.settled) return;
-    if (Motion.reduced(context)) {
-      _controller.value = widget.settled ? 1 : 0;
-    } else if (widget.settled) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _left.dispose();
-    _right.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelLarge
-        ?.copyWith(fontWeight: FontWeight.w600);
-    final scaler = MediaQuery.textScalerOf(context);
-    final widths = [
-      for (final label in _labels)
-        math.max(
-          48.0,
-          (TextPainter(
-            text: TextSpan(text: label, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout()).width,
-        ),
-    ];
-    final starts = [0.0, widths[0] + _gap];
-    final ends = [widths[0], widths[0] + _gap + widths[1]];
-
-    Widget tab(int i) {
-      final value = i == 1;
-      final on = widget.settled == value;
-      return Semantics(
-        button: true,
-        selected: on,
-        inMutuallyExclusiveGroup: true,
-        excludeSemantics: true,
-        label: _labels[i],
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (on) return;
-            HapticFeedback.selectionClick();
-            widget.onChanged(value);
-          },
-          child: Container(
-            width: widths[i],
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: AnimatedDefaultTextStyle(
-              duration: Motion.fast,
-              curve: Motion.easeOut,
-              style: style!.copyWith(
-                color: on ? AppColors.ink : AppColors.inkSoft,
-              ),
-              child: Text(_labels[i], maxLines: 1, softWrap: false),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NightColors.rule)),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Stack(
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                tab(0),
-                const SizedBox(width: _gap),
-                tab(1),
-              ],
-            ),
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                final left = lerpDouble(starts[0], starts[1], _left.value)!;
-                final right = lerpDouble(ends[0], ends[1], _right.value)!;
-                return Positioned(
-                  left: left,
-                  width: right - left,
-                  bottom: 0,
-                  height: 4,
-                  child: const IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.all(Radius.circular(2)),
-                        gradient: LinearGradient(
-                          colors: [
-                            NightColors.lightBright,
-                            NightColors.lightDeep,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
         ),
       ),
     );

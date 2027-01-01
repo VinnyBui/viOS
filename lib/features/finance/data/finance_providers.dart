@@ -36,13 +36,59 @@ final budgetPlanProvider = FutureProvider.autoDispose
       (ref, month) => ref.watch(financeRepositoryProvider).loadPlan(month),
     );
 
-/// What Analytics is worked out from. It always covers now, whatever month
-/// Home is viewing. Invalidate it after entries change.
+/// The month Analytics shows on its own. Apart from [viewedMonthProvider],
+/// which Home and Budget share.
+final analyticsMonthProvider = NotifierProvider<AnalyticsMonth, DateTime>(
+  AnalyticsMonth.new,
+);
+
+class AnalyticsMonth extends Notifier<DateTime> {
+  @override
+  DateTime build() => ref.watch(thisMonthProvider);
+
+  void show(DateTime month) => state = DateTime(month.year, month.month);
+}
+
+/// The first day Analytics needs: its usual months, or the month before the
+/// picked one when that is further back.
+final analyticsStartProvider = Provider<DateTime>((ref) {
+  final usual = historyStart(ref.watch(todayProvider));
+  final month = ref.watch(analyticsMonthProvider);
+  final before = DateTime(month.year, month.month - 1);
+  return before.isBefore(usual) ? before : usual;
+});
+
+/// What Analytics is worked out from. Invalidate it after entries change.
 final spendingHistoryProvider = FutureProvider.autoDispose<SpendingHistory>(
   (ref) => ref
       .watch(financeRepositoryProvider)
-      .loadHistory(ref.watch(todayProvider)),
+      .loadHistory(
+        ref.watch(todayProvider),
+        from: ref.watch(analyticsStartProvider),
+      ),
 );
+
+/// How Analytics is laid out, kept while the app is open.
+typedef AnalyticsView = ({int months, bool bars, bool places});
+
+final analyticsViewProvider =
+    NotifierProvider<AnalyticsViewChoice, AnalyticsView>(
+      AnalyticsViewChoice.new,
+    );
+
+class AnalyticsViewChoice extends Notifier<AnalyticsView> {
+  @override
+  AnalyticsView build() => (months: 1, bars: false, places: false);
+
+  void period(int months) =>
+      state = (months: months, bars: state.bars, places: state.places);
+
+  void chart({required bool bars}) =>
+      state = (months: state.months, bars: bars, places: state.places);
+
+  void tab({required bool places}) =>
+      state = (months: state.months, bars: state.bars, places: places);
+}
 
 final thisMonthProvider = Provider<DateTime>((ref) {
   final today = ref.watch(todayProvider);
