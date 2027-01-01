@@ -146,6 +146,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run release-apk.yml --ref main
 
+      - name: Delete branches whose work is on main
+        continue-on-error: true
+        run: scripts/tidy-branches.sh
+
   tidy:
     # The branch goes either way, so a second try can reuse its name.
     if: always() && github.event.deleted == false

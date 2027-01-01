@@ -36,14 +36,14 @@ Fixes #47
 git push origin HEAD:refs/heads/ship/<what-it-does>
 ```
 It takes about 5 to 10 minutes. Check back once after 10, not in a tight loop.
-- **Shipped:** the commit is on `main`. App changes start the release build; check it finishes too. The `ship/` branch deletes itself.
+- **Shipped:** the commit is on `main`. App changes start the release build; check it finishes too. The `ship/` branch deletes itself. So does any other branch whose work is all on `main`, so push review fixes to your working branch too if it's on GitHub; otherwise it's kept.
 - **Not shipped:** read the failed job's annotations (`gh api repos/VinnyBui/viOS/check-runs/<job id>/annotations`). Once the whole run has finished, fix it, amend, and push again. Keep going until it ships; there is no limit on rounds.
   - Every round answers every blocker with a real fix, and checks the rest of the change for the same mistake. Never push the same commit again hoping for a different answer.
   - The same blocker comes back: the approach is wrong, not the patch. Rethink it.
   - A blocker is mistaken: prove it with a test, or with a comment if the code misled the reviewer.
 - **A job couldn't run** (network, a usage limit, or a reviewer that gave no answer): there is nothing to fix, so push the same commit again later, waiting longer each time.
 - **Only the owner can clear it:** stop and ask one question, then carry on with the answer. That means a look or product choice, a live database change, a missing approval, the `loops-paused` label, or an account or key that stopped working. A hard bug or many rounds isn't a reason to stop.
-- **Cancelled:** a newer change took its place in the queue. Push again. Don't start one while another waits.
+- **Cancelled:** a newer change took its place in the queue. Push again under a new branch name; the old one still holds the commit, so pushing there does nothing. Don't start one while another waits.
 - **`main` moved:** rebase and push again.
 
 ## Limits
