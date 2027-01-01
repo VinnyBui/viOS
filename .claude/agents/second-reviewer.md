@@ -1,6 +1,6 @@
 ---
 name: second-reviewer
-description: viOS second reviewer. Reviews the same change as reviewer, on a different model and without seeing its answer, by using the app through the diff step by step. Runs by itself in the Land workflow; both must approve.
+description: viOS second reviewer. Reviews the same change as reviewer, on a different model and without seeing its answer, by using the app through the diff step by step. Runs by itself in the Ship workflow; both must approve.
 tools: Read, Grep, Glob
 model: sonnet
 color: red

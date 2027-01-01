@@ -1,11 +1,11 @@
 ---
 name: ship
-description: Use when a finished viOS change is ready for main. How every change reaches main - one commit on a land/ branch, checked and reviewed by GitHub, then shipped. Replaces pull requests.
+description: Use when a finished viOS change is ready for main. How every change reaches main - one commit on a ship/ branch, checked and reviewed by GitHub, then shipped. Replaces pull requests.
 ---
 
 # Ship a change
 
-Nobody pushes to `main`. Push one commit to a `land/` branch and `.github/workflows/land.yml` checks that exact commit, has two separate Claudes review it (`reviewer` and `second-reviewer`, on different models, neither seeing the other's answer), and moves `main` to it. If anything fails or can't run, nothing ships.
+Nobody pushes to `main`. Push one commit to a `ship/` branch and `.github/workflows/ship.yml` checks that exact commit, has two separate Claudes review it (`reviewer` and `second-reviewer`, on different models, neither seeing the other's answer), and moves `main` to it. If anything fails or can't run, nothing ships.
 
 ## Before shipping
 - Features and visible changes: the owner has approved them (`/feature`, `/tweak`). Bug fixes with one clear right answer need no approval.
@@ -33,10 +33,10 @@ Fixes #47
 
 ## Push and check
 ```bash
-git push origin HEAD:refs/heads/land/<what-it-does>
+git push origin HEAD:refs/heads/ship/<what-it-does>
 ```
 It takes about 5 to 10 minutes. Check back once after 10, not in a tight loop.
-- **Shipped:** the commit is on `main`. App changes start the release build; check it finishes too. The `land/` branch deletes itself.
+- **Shipped:** the commit is on `main`. App changes start the release build; check it finishes too. The `ship/` branch deletes itself.
 - **Not shipped:** read the failed job's annotations (`gh api repos/VinnyBui/viOS/check-runs/<job id>/annotations`). Once the whole run has finished, fix it, amend, and push again. Keep going until it ships; there is no limit on rounds.
   - Every round answers every blocker with a real fix, and checks the rest of the change for the same mistake. Never push the same commit again hoping for a different answer.
   - The same blocker comes back: the approach is wrong, not the patch. Rethink it.
@@ -48,5 +48,5 @@ It takes about 5 to 10 minutes. Check back once after 10, not in a tight loop.
 
 ## Limits
 - Never push to `main`, weaken a check or a test, or word the message to get past a gate. GitHub doesn't stop you: the checks catch mistakes, and this rule keeps them meaningful.
-- Never push a change under `.github/` to a `land/` branch, because it would run its own version of the checks. Open a pull request for the owner to merge.
+- Never push a change under `.github/` to a `ship/` branch, because it would run its own version of the checks. Open a pull request for the owner to merge.
 - A migration goes on the live database only after the owner's yes, and before the code that needs it ships.

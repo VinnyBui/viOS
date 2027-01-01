@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Mechanical rules for a commit headed for main. The Land workflow runs main's
+# Mechanical rules for a commit headed for main. The Ship workflow runs main's
 # copy of this script, so a change can't loosen its own checks.
 #
-# Usage: scripts/land-gate.sh <base sha> <commit sha>
+# Usage: scripts/ship-gate.sh <base sha> <commit sha>
 # Prints app=, fix= and approved= lines for $GITHUB_OUTPUT. Exits 1 with the
-# reasons on stderr when the commit may not land.
+# reasons on stderr when the commit may not ship.
 set -euo pipefail
 
 base="$1"
 sha="$2"
 owner='Vinh <73513296+VinnyBui@users.noreply.github.com>'
 failed=0
-no() { echo "::error title=Can't land::$1" >&2; failed=1; }
+no() { echo "::error title=Can't ship::$1" >&2; failed=1; }
 
 if ! git merge-base --is-ancestor "$base" "$sha"; then
   no "main has moved. Rebase on origin/main and push again."
   exit 1
 fi
-[ "$(git rev-list --count "$base..$sha")" = 1 ] || no "Land exactly one commit. Squash first."
+[ "$(git rev-list --count "$base..$sha")" = 1 ] || no "Ship exactly one commit. Squash first."
 [ "$(git rev-list --count --merges "$base..$sha")" = 0 ] || no "No merge commits."
 
 for who in "$(git show -s --format='%an <%ae>' "$sha")" "$(git show -s --format='%cn <%ce>' "$sha")"; do

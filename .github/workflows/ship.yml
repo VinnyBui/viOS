@@ -1,15 +1,15 @@
-name: Land
+name: Ship
 
-# How changes reach main. Push one commit to land/<name>: it is checked,
+# How changes reach main. Push one commit to ship/<name>: it is checked,
 # reviewed by a Claude that didn't write it, and main moves to that exact
-# commit. A job that fails or can't run means nothing lands.
+# commit. A job that fails or can't run means nothing ships.
 on:
   push:
-    branches: ['land/**']
+    branches: ['ship/**']
 
-# One landing at a time.
+# One change at a time.
 concurrency:
-  group: land
+  group: ship
   cancel-in-progress: false
 
 permissions:
@@ -38,7 +38,7 @@ jobs:
         run: |
           paused=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=loops-paused&state=open" --jq length)
           if [ "$paused" != 0 ]; then
-            echo "::error title=Paused::An open issue is labelled loops-paused. Close it to land again."
+            echo "::error title=Paused::An open issue is labelled loops-paused. Close it to ship again."
             exit 1
           fi
 
@@ -50,7 +50,7 @@ jobs:
         env:
           BASE: ${{ steps.base.outputs.base }}
         run: |
-          git show "$BASE:scripts/land-gate.sh" > "$RUNNER_TEMP/gate.sh"
+          git show "$BASE:scripts/ship-gate.sh" > "$RUNNER_TEMP/gate.sh"
           bash "$RUNNER_TEMP/gate.sh" "$BASE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   check:
@@ -110,11 +110,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.gate.outputs.base }}
         run: |
-          git show "$BASE:scripts/land-review.sh" > "$RUNNER_TEMP/review.sh"
+          git show "$BASE:scripts/ship-review.sh" > "$RUNNER_TEMP/review.sh"
           git show "$BASE:.claude/agents/reviewer.md" > "$RUNNER_TEMP/reviewer.md"
           bash "$RUNNER_TEMP/review.sh" "$BASE" "$GITHUB_SHA" "$RUNNER_TEMP/reviewer.md"
 
-  land:
+  ship:
     needs: [gate, check, review]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -127,7 +127,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Not forced: if main moved since the checks, this fails and nothing lands.
+      # Not forced: if main moved since the checks, this fails and nothing ships.
       - name: Move main to this commit
         run: git push origin "$GITHUB_SHA:refs/heads/main"
 
@@ -149,7 +149,7 @@ jobs:
   tidy:
     # The branch goes either way, so a second try can reuse its name.
     if: always() && github.event.deleted == false
-    needs: [land]
+    needs: [ship]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -5,7 +5,7 @@ description: Use before changing a viOS skill or agent, and once a month on a sc
 
 # Skill check
 
-Skills hold judgment. If a test, a type or the Land workflow could enforce a rule, move it there and delete it from the skill.
+Skills hold judgment. If a test, a type or the Ship workflow could enforce a rule, move it there and delete it from the skill.
 
 ## Test one edit
 1. Write down what the edit should change, and pick 3 real past tasks where it would matter.
