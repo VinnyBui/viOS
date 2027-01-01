@@ -1,5 +1,6 @@
 import 'receipt_line.dart';
 import 'repeating_entry.dart';
+import 'waiting_entry.dart';
 import 'wallet_payment.dart';
 
 export 'receipt_line.dart';
@@ -153,7 +154,9 @@ class FinanceMonth {
     required this.transactions,
     this.repeating = const [],
     List<Category> unplannedIncome = const [],
+    this.fromPhone = false,
   }) : month = DateTime(month.year, month.month),
+       incomeCandidates = unplannedIncome,
        unplannedIncome = [
          for (final c in unplannedIncome)
            if (transactions.any((t) => t.categoryId == c.id)) c,
@@ -169,6 +172,13 @@ class FinanceMonth {
   /// Income categories this month's plan lacks but has pay logged under, so
   /// it keeps its name and stays income. Those with no entry are dropped.
   final List<Category> unplannedIncome;
+
+  /// [unplannedIncome] before the ones with no entry were dropped, so a
+  /// waiting entry can still bring its category back.
+  final List<Category> incomeCandidates;
+
+  /// The server couldn't be reached: this is what was last loaded.
+  final bool fromPhone;
 
   /// What an entry can be filed under: the plan, then [unplannedIncome].
   late final List<Category> loggedCategories = [
@@ -335,7 +345,41 @@ class FinanceMonth {
           if (!ids.contains(t.id)) t,
       ],
       repeating: repeating,
-      unplannedIncome: unplannedIncome,
+      unplannedIncome: incomeCandidates,
+      fromPhone: fromPhone,
+    );
+  }
+
+  /// This month with the entries still on the phone laid over it: one with
+  /// the same id is replaced, one dated here is added, and a deleted one is
+  /// dropped. The same month when none of them touches it.
+  FinanceMonth withWaiting(List<WaitingEntry> waiting) {
+    bool here(WaitingEntry w) =>
+        !w.deleted &&
+        w.transaction.date.year == month.year &&
+        w.transaction.date.month == month.month;
+    final byId = {for (final w in waiting) w.transaction.id: w};
+    final have = {for (final t in transactions) t.id};
+    if (!byId.values.any((w) => have.contains(w.transaction.id) || here(w))) {
+      return this;
+    }
+    return FinanceMonth(
+      month: month,
+      categories: categories,
+      transactions: [
+        for (final t in transactions)
+          if (byId[t.id] case final w?) ...[
+            // The repeat link is the server's: the phone copy has none.
+            if (here(w))
+              w.transaction.copyWith(repeatingId: () => t.repeatingId),
+          ] else
+            t,
+        for (final w in byId.values)
+          if (here(w) && !have.contains(w.transaction.id)) w.transaction,
+      ],
+      repeating: repeating,
+      unplannedIncome: incomeCandidates,
+      fromPhone: fromPhone,
     );
   }
 

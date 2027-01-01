@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/supabase/refused_for_good.dart';
 import '../domain/analytics.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
@@ -175,6 +177,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
     bool everyMonth = false,
     List<ReceiptLine> items = const [],
     String? splitBillId,
+    DateTime? savedAt,
   }) {
     final place = location?.trim() ?? '';
     final entry = {
@@ -183,6 +186,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'occurred_on': _date(date),
       'note': note.trim(),
       'location': place.isEmpty ? null : place,
+      'created_at': ?savedAt?.toUtc().toIso8601String(),
     };
     return _guard("Couldn't save it. Try again.", () async {
       try {
@@ -361,6 +365,16 @@ class SupabaseFinanceRepository implements FinanceRepository {
         return rows.isEmpty ? null : transactionFromRow(rows.first);
       });
 
+  @override
+  Future<String?> repeatOf(String transactionId) =>
+      _guard("Couldn't open it. Try again.", () async {
+        final rows = await _client
+            .from('transactions')
+            .select('repeating_id')
+            .eq('id', transactionId);
+        return rows.firstOrNull?['repeating_id'] as String?;
+      });
+
   static String? _keyFor(Transaction t) =>
       t.wallet == null ? null : '${t.wallet!.name}:${t.id}';
 
@@ -490,13 +504,22 @@ class SupabaseFinanceRepository implements FinanceRepository {
     try {
       return await call().timeout(timeout);
     } on TimeoutException {
-      throw const FinanceFailure(_noResponse);
+      throw const FinanceFailure(_noResponse, offline: true);
     } on SocketException {
-      throw const FinanceFailure(_offline);
+      throw const FinanceFailure(_offline, offline: true);
+    } on HandshakeException {
+      throw const FinanceFailure(_offline, offline: true);
+    } on ClientException {
+      // The connection dropped mid-request.
+      throw const FinanceFailure(_offline, offline: true);
+    } on AuthRetryableFetchException {
+      // A token refresh without signal. Before AuthException, its supertype,
+      // which means the session ended.
+      throw const FinanceFailure(_offline, offline: true);
     } on AuthException {
       throw const FinanceFailure('Your session ended. Sign in again.');
-    } on PostgrestException {
-      throw FinanceFailure(failed);
+    } on PostgrestException catch (e) {
+      throw FinanceFailure(failed, permanent: refusedForGood(e));
     } on FormatException {
       throw FinanceFailure(failed);
     } on TypeError {

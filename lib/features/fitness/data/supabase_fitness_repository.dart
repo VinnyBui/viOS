@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/supabase/refused_for_good.dart';
 import '../domain/fitness.dart';
 import '../domain/fitness_repository.dart';
 
@@ -291,7 +292,7 @@ class SupabaseFitnessRepository implements FitnessRepository {
     } on AuthException {
       throw const FitnessFailure('Your session ended. Sign in again.');
     } on PostgrestException catch (e) {
-      throw FitnessFailure(failed, permanent: _refusedForGood(e));
+      throw FitnessFailure(failed, permanent: refusedForGood(e));
     } on FormatException {
       throw FitnessFailure(failed, permanent: true);
     } on TypeError {
@@ -299,24 +300,5 @@ class SupabaseFitnessRepository implements FitnessRepository {
     } on ArgumentError {
       throw FitnessFailure(failed, permanent: true);
     }
-  }
-
-  /// Postgres says no for good with a data exception (22), a constraint
-  /// violation (23) or a syntax or privilege error (42, which includes row
-  /// security); a 4xx from the gateway is the same, except being told to
-  /// slow down or that the request timed out.
-  static bool _refusedForGood(PostgrestException e) {
-    final code = e.code ?? '';
-    if (code.startsWith('22') ||
-        code.startsWith('23') ||
-        code.startsWith('42')) {
-      return true;
-    }
-    final status = int.tryParse(code);
-    return status != null &&
-        status >= 400 &&
-        status < 500 &&
-        status != 408 &&
-        status != 429;
   }
 }

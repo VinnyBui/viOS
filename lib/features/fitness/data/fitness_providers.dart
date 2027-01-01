@@ -33,20 +33,35 @@ final fitnessClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
+/// Keeps its own copy of what's stored: the wallet status calls
+/// [SharedPreferences.reload], which can put back values read from the disk
+/// just before a write and so lose that write.
 class PrefsFitnessStore implements FitnessStore {
   PrefsFitnessStore(this._prefs);
 
   final SharedPreferences _prefs;
 
-  @override
-  Iterable<String> get keys => _prefs.getKeys();
+  late final _values = <String, String>{
+    for (final key in _prefs.getKeys())
+      if (key.startsWith('fitness.') || key.startsWith('finance.'))
+        if (_prefs.get(key) case final String value) key: value,
+  };
 
   @override
-  String? read(String key) => _prefs.getString(key);
+  Iterable<String> get keys => _values.keys;
 
   @override
-  Future<void> write(String key, String? value) =>
-      value == null ? _prefs.remove(key) : _prefs.setString(key, value);
+  String? read(String key) => _values[key];
+
+  @override
+  Future<void> write(String key, String? value) {
+    if (value == null) {
+      _values.remove(key);
+      return _prefs.remove(key);
+    }
+    _values[key] = value;
+    return _prefs.setString(key, value);
+  }
 }
 
 /// Everything kept on the phone is filed under this id, so a second person

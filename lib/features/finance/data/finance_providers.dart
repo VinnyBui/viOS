@@ -5,15 +5,23 @@ import '../domain/analytics.dart';
 import '../domain/budget_plan.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
+import 'queued_finance_repository.dart';
 import 'supabase_finance_repository.dart';
 
-final financeRepositoryProvider = Provider<FinanceRepository>(
+/// Straight to Supabase, with nothing kept on the phone.
+final serverFinanceRepositoryProvider = Provider<FinanceRepository>(
   (ref) => SupabaseFinanceRepository(
     ref.watch(supabaseClientProvider),
     // Read at each save, so an app left open over a month end still knows
     // which months have started.
     today: DateTime.now,
   ),
+);
+
+/// What screens use: new entries are kept on the phone and sent from there.
+final financeRepositoryProvider = Provider<FinanceRepository>(
+  (ref) =>
+      QueuedFinanceRepository(ref.watch(serverFinanceRepositoryProvider), ref),
 );
 
 final todayProvider = Provider<DateTime>((ref) => DateTime.now());

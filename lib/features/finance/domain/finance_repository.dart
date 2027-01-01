@@ -20,6 +20,7 @@ abstract interface class FinanceRepository {
   ///
   /// [id] is made on the phone. Calling again with it, after a failure that
   /// may still have saved, leaves one entry with the latest values.
+  /// [savedAt] is when the user saved it; null takes the server's clock.
   Future<void> addTransaction({
     required String id,
     required String categoryId,
@@ -30,6 +31,7 @@ abstract interface class FinanceRepository {
     bool everyMonth = false,
     List<ReceiptLine> items = const [],
     String? splitBillId,
+    DateTime? savedAt,
   });
 
   /// Replaces what was logged as [transaction]'s id with [transaction].
@@ -62,6 +64,9 @@ abstract interface class FinanceRepository {
   /// The latest dated entry linked to the repeat, or null when none is left.
   Future<Transaction?> newestRepeatLog(String repeatingId);
 
+  /// The repeat the entry is linked to; null when it has none or isn't there.
+  Future<String?> repeatOf(String transactionId);
+
   Future<BudgetPlan> loadPlan(DateTime month);
 
   /// Saves [edits] from [month] on; earlier months keep what they had. A
@@ -71,9 +76,19 @@ abstract interface class FinanceRepository {
 }
 
 class FinanceFailure implements Exception {
-  const FinanceFailure(this.message);
+  const FinanceFailure(
+    this.message, {
+    this.offline = false,
+    this.permanent = false,
+  });
 
   final String message;
+
+  /// The server couldn't be reached.
+  final bool offline;
+
+  /// The server refused it for good: the same request will fail again.
+  final bool permanent;
 
   @override
   String toString() => 'FinanceFailure: $message';

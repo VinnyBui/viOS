@@ -455,6 +455,114 @@ void main() {
     });
   });
 
+  group('savedAt', () {
+    Future<Map<String, Object?>> sent({required bool everyMonth}) async {
+      late Map<String, Object?> body;
+      await _repo((request) async {
+        body = jsonDecode(request.body) as Map<String, Object?>;
+        return http.Response('', 204);
+      }).addTransaction(
+        id: 'new',
+        categoryId: 'eat',
+        amountCents: 1,
+        date: DateTime(2026, 10, 3),
+        everyMonth: everyMonth,
+        savedAt: DateTime.utc(2026, 10, 3, 21, 20),
+      );
+      return body;
+    }
+
+    test('reaches the insert', () async {
+      expect(
+        await sent(everyMonth: false),
+        containsPair('created_at', '2026-10-03T21:20:00.000Z'),
+      );
+    });
+
+    test('reaches save_entry', () async {
+      expect(
+        await sent(everyMonth: true),
+        containsPair('p_created_at', '2026-10-03T21:20:00.000Z'),
+      );
+    });
+  });
+
+  group('what kind of failure', () {
+    Future<FinanceFailure> failure(SupabaseFinanceRepository repo) async {
+      try {
+        await repo.addTransaction(
+          id: 'new',
+          categoryId: 'eat',
+          amountCents: 1,
+          date: DateTime(2026, 10),
+        );
+      } on FinanceFailure catch (e) {
+        return e;
+      }
+      fail('should have thrown FinanceFailure');
+    }
+
+    test('a dropped connection is offline', () async {
+      final f = await failure(
+        _repo((_) async => throw http.ClientException('closed')),
+      );
+      expect((f.offline, f.permanent), (true, false));
+    });
+
+    test('a refusal is permanent', () async {
+      final f = await failure(
+        _repo((_) async => _json({'code': '23503', 'message': 'fk'}, 409)),
+      );
+      expect((f.offline, f.permanent), (false, true));
+    });
+
+    test('a server fault is neither', () async {
+      final f = await failure(
+        _repo((_) async => _json({'code': 'XX000', 'message': 'x'}, 500)),
+      );
+      expect((f.offline, f.permanent), (false, false));
+    });
+
+    test(
+      'an expired token with no signal is offline, not signed out',
+      () async {
+        final client = SupabaseClient(
+          'https://worst.case.supabase.co',
+          'publishable-key',
+          httpClient: MockClient(
+            (_) async => throw http.ClientException('closed'),
+          ),
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+        );
+        String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o)));
+        await client.auth.setInitialSession(
+          jsonEncode({
+            'access_token':
+                '${part({'alg': 'HS256'})}.${part({'exp': 1000})}.sig',
+            'token_type': 'bearer',
+            'refresh_token': 'r',
+            'user': {
+              'id': 'u',
+              'aud': 'authenticated',
+              'app_metadata': <String, Object?>{},
+              'user_metadata': <String, Object?>{},
+              'created_at': '2026-01-01T00:00:00Z',
+            },
+          }),
+        );
+        client.auth.onAuthStateChange.listen((_) {}, onError: (_) {});
+        final f = await failure(
+          SupabaseFinanceRepository(
+            client,
+            timeout: const Duration(minutes: 1),
+          ),
+        );
+        expect(f.message, contains('No connection'));
+        expect(f.offline, isTrue);
+      },
+    );
+  });
+
   group('loadPlan', () {
     late BudgetPlan plan;
 

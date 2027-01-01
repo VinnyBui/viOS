@@ -254,7 +254,8 @@ final walletImporterProvider = Provider<WalletImporter>(
   (ref) => WalletImporter(
     inbox: ref.watch(walletInboxProvider),
     payments: ref.watch(walletPaymentRepositoryProvider),
-    finance: ref.watch(financeRepositoryProvider),
+    // Not the phone's kept month: its budget could be out of date.
+    finance: ref.watch(serverFinanceRepositoryProvider),
   ),
 );
 

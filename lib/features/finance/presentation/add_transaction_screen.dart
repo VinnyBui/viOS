@@ -21,6 +21,7 @@ import '../domain/money.dart';
 import 'category_style.dart';
 import 'every_month_row.dart';
 import 'month_switcher.dart';
+import 'waiting_month.dart';
 
 /// Log one transaction, or several in a row: the amount on the keypad, one
 /// category card, and the day and note as chips. Tapping the card swaps
@@ -85,6 +86,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   var _picking = false;
   var _saving = false;
 
+  /// The spinner waits for [_slow]: a save kept on the phone is done long
+  /// before, so it never flashes.
+  var _spinning = false;
+  Timer? _slow;
+
   /// Kept across failed tries, so a retry can't log the entry twice.
   var _entryId = newId();
 
@@ -121,6 +127,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   @override
   void dispose() {
     _statusTimer?.cancel();
+    _slow?.cancel();
     super.dispose();
   }
 
@@ -204,10 +211,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final cents = _amount.cents;
     if (_saving || cents <= 0) return;
     _statusTimer?.cancel();
-    setState(() {
-      _saving = true;
-      _status = null;
-    });
+    _saving = true;
+    _slow = Timer(Motion.fast, () => setState(() => _spinning = true));
+    setState(() => _status = null);
     // Read up front: the screen can be closed while it saves.
     final container = ProviderScope.containerOf(context, listen: false);
     final everyMonth = _everyMonth;
@@ -228,10 +234,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             splitBillId: _splitBillId,
           );
     } catch (e) {
+      _slow?.cancel();
       _failedBefore = true;
       if (!mounted) return;
       setState(() {
-        _saving = false;
+        _saving = _spinning = false;
         _status = (
           text: e is FinanceFailure
               ? e.message
@@ -242,6 +249,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       return;
     }
 
+    _slow?.cancel();
     container.read(lastCategoryProvider.notifier).choose(category.id);
     // Home and any open month refresh from the server. A new repeat shows
     // in every month.
@@ -266,7 +274,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // Same category and day: catching up is usually a run of similar
     // entries. Only what changes every time is cleared.
     setState(() {
-      _saving = false;
+      _saving = _spinning = false;
       _entryId = newId();
       _failedBefore = false;
       _amount = const AmountEntry();
@@ -292,10 +300,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // The categories and what's left of them follow the day picked. A day
     // before the first budget has none, so it borrows this month's.
     var wanted = DateTime(_date.year, _date.month);
-    var data = ref.watch(financeMonthProvider(wanted));
+    var data = ref.watchMonth(wanted);
     if (data.value?.categories.isEmpty ?? false) {
       wanted = thisMonth;
-      data = ref.watch(financeMonthProvider(wanted));
+      data = ref.watchMonth(wanted);
     }
     // Keep showing the last good month while a save or a new day loads, but
     // never save against it.
@@ -357,7 +365,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 error: true,
               )
             : _status,
-        saving: _saving,
+        saving: _spinning,
         onSave: _amount.cents == 0 || !loaded || missing
             ? null
             : (another) => _save(category, another: another),

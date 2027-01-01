@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../data/finance_providers.dart';
 import '../domain/money.dart';
 import 'category_style.dart';
+import 'waiting_month.dart';
 
 void showBreakdownSheet(BuildContext context, DateTime month) {
   showModalBottomSheet<void>(
@@ -25,7 +25,7 @@ class _BreakdownSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(financeMonthProvider(month)).value;
+    final data = ref.watchMonth(month).value;
     if (data == null) return const SizedBox.shrink();
     // Clear of the system's gesture bar.
     return SafeArea(

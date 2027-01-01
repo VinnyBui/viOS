@@ -145,6 +145,7 @@ class SampleFinanceRepository implements FinanceRepository {
     bool everyMonth = false,
     List<ReceiptLine> items = const [],
     String? splitBillId,
+    DateTime? savedAt,
   }) async {}
 
   @override
@@ -165,6 +166,9 @@ class SampleFinanceRepository implements FinanceRepository {
 
   @override
   Future<Transaction?> newestRepeatLog(String repeatingId) async => null;
+
+  @override
+  Future<String?> repeatOf(String transactionId) async => null;
 
   @override
   Future<void> updateTransaction(Transaction transaction) async {}

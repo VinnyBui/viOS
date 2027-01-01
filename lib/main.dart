@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/env.dart';
+import 'features/finance/data/waiting_entries.dart';
 import 'features/finance/data/wallet_sync.dart';
 import 'features/fitness/data/fitness_providers.dart';
 
@@ -39,11 +40,13 @@ Future<void> main() async {
   });
 
   final prefs = await SharedPreferences.getInstance();
+  final store = PrefsFitnessStore(prefs);
 
   runApp(
     ProviderScope(
       overrides: [
-        fitnessStoreProvider.overrideWithValue(PrefsFitnessStore(prefs)),
+        fitnessStoreProvider.overrideWithValue(store),
+        financePhoneStoreProvider.overrideWithValue(store),
       ],
       child: const ViosApp(),
     ),

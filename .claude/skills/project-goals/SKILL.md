@@ -11,6 +11,7 @@ description: Use when judging whether viOS or one of its parts is working, choos
 |---|---|---|
 | Whole app | Entries logged on 5 or more days a week | Query 1 |
 | Data you can trust | No open bug that loses data or shows a wrong number | Open GitHub issues |
+| Logging without signal | Every entry saved without signal arrives, once | **Not yet.** An entry's time is when it was saved, not sent, so one that waited looks like any other, and one that never arrived leaves no trace |
 | Wallet auto-add | 9 in 10 auto-added payments need no fixing | **Not yet.** An edit overwrites the original, and missed payments leave no trace. Query 2 only shows guessed categories nobody has confirmed |
 | Repeating bills | Every due bill is logged within 7 days of its day | Query 3 |
 | Ask | Every total right, no leaks, 90% of the 14 test questions | `supabase/functions/ask/eval/README.md` |

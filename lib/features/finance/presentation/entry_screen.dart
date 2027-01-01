@@ -8,13 +8,16 @@ import '../../../core/widgets/cobalt.dart';
 import '../../../core/widgets/date_pill.dart' show ordinal;
 import '../../../core/widgets/press_scale.dart';
 import '../data/finance_providers.dart';
+import '../data/waiting_entries.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
+import '../domain/waiting_entry.dart';
 import 'add_transaction_screen.dart';
 import 'amount_input.dart';
 import 'category_style.dart';
 import 'every_month_row.dart';
+import 'waiting_month.dart';
 
 /// One logged entry, to fix or delete. Every change saves as it's made;
 /// one that fails goes back to what was saved and says so.
@@ -42,6 +45,18 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   /// The repeat this entry is linked to. Its own field, so a save in flight
   /// can't drop it.
   late var _repeatingId = widget.transaction.repeatingId;
+
+  /// Still on the phone when opened. The server has nothing to repeat yet,
+  /// so Every month is left out for the whole visit.
+  late final bool _openedOnPhone;
+
+  @override
+  void initState() {
+    super.initState();
+    _openedOnPhone = ref
+        .read(waitingEntriesProvider)
+        .any((e) => e.id == widget.transaction.id);
+  }
 
   /// Null until the switch is touched.
   bool? _everyMonth;
@@ -319,7 +334,19 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final today = ref.watch(todayProvider);
-    final month = ref.watch(financeMonthProvider(_monthOf(_saved.date))).value;
+    final month = ref.watchMonth(_monthOf(_saved.date)).value;
+    final onPhone = ref
+        .watch(waitingEntriesProvider)
+        .where((w) => w.id == _saved.id)
+        .firstOrNull;
+    // Sent while open: the repeat it started is only known to the server, and
+    // Undo of a delete has to put the link back.
+    if (_openedOnPhone) {
+      _repeatingId ??= month?.transactions
+          .where((t) => t.id == _saved.id)
+          .firstOrNull
+          ?.repeatingId;
+    }
     final category = month?.loggedCategory(_entry.categoryId);
     final location = _entry.location?.trim() ?? '';
     final repeats = _repeats = month?.repeating ?? _repeats;
@@ -496,16 +523,17 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                                         _entry.copyWith(note: text),
                                   ),
                                 ),
-                                EveryMonthRow(
-                                  on: everyMonth,
-                                  detail:
-                                      'Due the '
-                                      '${ordinal(repeat?.dayOfMonth ?? _saved.date.day)} '
-                                      'each month',
-                                  onChanged: repeats == null
-                                      ? null
-                                      : _setEveryMonth,
-                                ),
+                                if (!_openedOnPhone)
+                                  EveryMonthRow(
+                                    on: everyMonth,
+                                    detail:
+                                        'Due the '
+                                        '${ordinal(repeat?.dayOfMonth ?? _saved.date.day)} '
+                                        'each month',
+                                    onChanged: repeats == null
+                                        ? null
+                                        : _setEveryMonth,
+                                  ),
                               ],
                             ),
                           ),
@@ -543,8 +571,26 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                                 ],
                               ),
                             ),
+                          AnimatedSwitcher(
+                            duration: Motion.fast,
+                            child: _PhoneStatus(
+                              key: ValueKey((
+                                onPhone?.isWaiting,
+                                onPhone?.refused,
+                              )),
+                              entry: onPhone,
+                            ),
+                          ),
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                            padding: EdgeInsets.fromLTRB(
+                              24,
+                              (onPhone?.isWaiting ?? false) ||
+                                      (onPhone?.isNotSent ?? false)
+                                  ? 12
+                                  : 16,
+                              24,
+                              0,
+                            ),
                             child: Text(
                               'Changes save as you make them',
                               textAlign: TextAlign.center,
@@ -561,6 +607,49 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Why the entry is still only on this phone, or nothing.
+class _PhoneStatus extends StatelessWidget {
+  const _PhoneStatus({super.key, required this.entry});
+
+  final WaitingEntry? entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final refused = (entry?.isNotSent ?? false) ? entry!.refused : null;
+    if (refused == null && !(entry?.isWaiting ?? false)) {
+      return const SizedBox(width: double.infinity);
+    }
+    final text = Theme.of(context).textTheme;
+    final color = refused == null ? AppColors.inkSoft : AppColors.seal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      // The icon is inline, so it stays by the words when they wrap.
+      child: Text.rich(
+        TextSpan(
+          children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: EdgeInsets.only(right: refused == null ? 6 : 8),
+                child: Icon(
+                  refused == null ? Icons.schedule : Icons.error_outline,
+                  size: refused == null ? 13 : 18,
+                  color: color,
+                ),
+              ),
+            ),
+            TextSpan(text: refused ?? "Waiting. Sends when you're online."),
+          ],
+        ),
+        textAlign: TextAlign.center,
+        style: (refused == null ? text.bodySmall : text.bodyMedium)?.copyWith(
+          color: color,
         ),
       ),
     );

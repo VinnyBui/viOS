@@ -30,7 +30,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 
 ## How Finance Decides
 **First run**
-- Only a new account with no data sees it: monthly take-home income (skippable), a budget, then a guided six-stop tour. Settings can replay it.
+- Only a new account with no data sees it: monthly take-home income (skippable), a budget, then a guided six-stop tour. Settings replays only the tour, not the income or budget steps.
 - The starter budget is 50/30/20 (Bills, Expenses, Savings) or 70/20/10 (Bills 40 and Expenses 30, Savings 20, Debt 10), both editable, or the user sets their own.
 - It makes one category per group, named after the group. No Rent or Groceries. Only dollar amounts are kept, so a later change of income rescales nothing.
 
@@ -40,10 +40,17 @@ Built for the owner and a few family members, not the public. No public sign-up,
 - Turning it off keeps past entries.
 
 **Wallet payments**
-- Off by default, and each person turns it on on their own phone. Payments are added straight away with no confirm step, even while the app is closed. Offline ones wait up to 60 days.
+- Off by default, and each person turns it on on their own phone. Payments are added straight away with no confirm step, even while the app is closed. Offline ones, and ones for a month with no budget, wait up to 60 days.
 - A place goes to the category it was last filed under. An unknown place is marked "Guessed" until the user files it.
 - Signing out empties the waiting payments, so one person's never reach another's account.
 - Entries also typed by hand aren't merged; the user deletes one.
+
+**Without signal**
+- A new entry is kept on the phone first and sent while viOS is open, never while it's closed. It's logged once, however many tries it takes, with the day and time it was saved.
+- It counts on Home straight away. Until it's sent, it can be changed or deleted there. One the server refuses stays on the phone, marked, until the user fixes or deletes it.
+- Waiting entries are filed by user and kept through sign-out, for that person's next sign-in only.
+- The last loaded months are kept, so Home and New entry still open: this month and the latest other one. They stay through sign-out too, filed by user.
+- Not covered: changing entries already sent, logging due bills, Budget and Split. Analytics and Ask see an entry once it's sent.
 
 **Home and Analytics**
 - Home leads with the expense category causing trouble, not the total.
@@ -53,7 +60,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 
 **Ask**
 - Off unless the owner adds a row to `ask_access` for that person; the default limits are 50 questions a day and 500 a month. Everyone gets the charts.
-- Totals come from database queries, never from the model's own math, and every answer shows the entries behind it.
+- Totals come from database queries, never from the model's own math, and answers show the entries behind them. A reply that finds no match shows none.
 - It only reads, and only that user's rows. Questions and matching entries go to Anthropic; names from a split and receipt photos don't. Chats aren't saved.
 - A group bill that wasn't logged can be found but never counts toward a total.
 

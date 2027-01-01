@@ -15,17 +15,20 @@ import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../data/finance_providers.dart';
+import '../data/waiting_entries.dart';
 import '../data/wallet_sync.dart';
 import '../domain/wallet_payment.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
+import '../domain/waiting_entry.dart';
 import '../../onboarding/data/onboarding_providers.dart' show TourTargets;
 import 'breakdown_sheet.dart';
 import 'category_style.dart';
 import 'delete_entry.dart';
 import 'due_sheet.dart';
 import 'month_switcher.dart';
+import 'waiting_month.dart';
 import '../../../core/widgets/date_pill.dart';
 import '../../../core/widgets/module_title.dart';
 
@@ -134,7 +137,7 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     ref.listen(walletNoticeProvider, (_, notice) => _onNotice(notice));
     final today = ref.watch(todayProvider);
     final month = ref.watch(viewedMonthProvider);
-    final data = ref.watch(financeMonthProvider(month));
+    final data = ref.watchMonth(month);
     // A filter on a category or group that's no longer in the plan reads
     // as "All".
     final value = data.value;
@@ -158,13 +161,18 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
     final monday = mondayOf(today);
     final earlier =
         month == DateTime(today.year, today.month) && monday.isBefore(month)
-        ? ref.watch(financeMonthProvider(DateTime(monday.year, monday.month)))
+        ? ref.watchMonth(DateTime(monday.year, monday.month))
         : null;
+    final earlierFailed =
+        earlier != null &&
+        ref
+            .watch(financeMonthProvider(DateTime(monday.year, monday.month)))
+            .hasError;
     // Null while it loads or if it failed: a part of the week would read as
     // the whole of it.
     final earlierWeekCents = switch (earlier) {
       null => 0,
-      AsyncValue(hasError: false, :final value?) =>
+      AsyncValue(:final value?) when !earlierFailed =>
         value.without(_hidden).outThisWeekCents(today),
       _ => null,
     };
@@ -519,7 +527,7 @@ class _RecentList extends StatelessWidget {
   }
 }
 
-class _MonthBody extends StatelessWidget {
+class _MonthBody extends ConsumerWidget {
   const _MonthBody({
     required this.month,
     required this.viewed,
@@ -544,13 +552,25 @@ class _MonthBody extends StatelessWidget {
   final ValueChanged<Transaction> onOpen, onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final past = viewed.isBefore(DateTime(today.year, today.month));
     // The month's name once it's over, where "this month" would be wrong.
     final closed = past ? monthLong(viewed) : null;
     final period = closed == null ? 'this month' : 'in $closed';
 
-    if (!month.hasBudget) return _NoBudgetBody(closed: closed);
+    final phoneLines = _PhoneLines(fromPhone: month.fromPhone, closed: closed);
+    if (!month.hasBudget) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          phoneLines,
+          _NoBudgetBody(closed: closed),
+        ],
+      );
+    }
+    final onPhone = {
+      for (final e in ref.watch(waitingEntriesProvider)) e.id: e,
+    };
 
     final theme = Theme.of(context);
     final tour = TourTargets.maybeOf(context);
@@ -599,6 +619,7 @@ class _MonthBody extends StatelessWidget {
             ),
           ),
         ),
+        phoneLines,
         if (repeats.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
@@ -730,6 +751,7 @@ class _MonthBody extends StatelessWidget {
                           category: month.loggedCategory(t.categoryId),
                           income: month.isIncome(t),
                           colors: colors,
+                          onPhone: onPhone[t.id],
                           onOpen: () => onOpen(t),
                           onDelete: () => onDelete(t),
                         ),
@@ -741,6 +763,78 @@ class _MonthBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// What's only on this phone, or only from it.
+class _PhoneLines extends ConsumerWidget {
+  const _PhoneLines({required this.fromPhone, required this.closed});
+
+  final bool fromPhone;
+
+  /// A past month's name, or null for this month.
+  final String? closed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entries = ref.watch(waitingEntriesProvider);
+    final waiting = entries.where((e) => e.isWaiting).length;
+    final notSent = entries.where((e) => e.isNotSent).length;
+    final lines = [
+      (
+        fromPhone
+            ? 'Offline. Showing ${closed ?? 'this month'} as last loaded.'
+            : null,
+        AppColors.inkSoft,
+      ),
+      (
+        switch (waiting) {
+          0 => null,
+          1 => "1 entry is on this phone and sends when you're online.",
+          _ =>
+            "$waiting entries are on this phone and send when you're online.",
+        },
+        AppColors.inkSoft,
+      ),
+      (
+        switch (notSent) {
+          0 => null,
+          1 => "1 entry couldn't be sent. Open it to fix it.",
+          _ => "$notSent entries couldn't be sent. Open them to fix them.",
+        },
+        AppColors.seal,
+      ),
+    ];
+    final style = Theme.of(context).textTheme.bodySmall;
+    final first = lines.indexWhere((line) => line.$1 != null);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, (text, color)) in lines.indexed)
+            AnimatedSwitcher(
+              duration: Motion.fast,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topLeft,
+                children: [...previous, ?current],
+              ),
+              child: text == null
+                  ? const SizedBox(width: double.infinity)
+                  : Container(
+                      key: ValueKey(text),
+                      width: double.infinity,
+                      padding: EdgeInsets.only(top: i == first ? 12 : 8),
+                      child: Semantics(
+                        liveRegion: color == AppColors.seal,
+                        child: Text(text, style: style?.copyWith(color: color)),
+                      ),
+                    ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1235,6 +1329,7 @@ class _TransactionRow extends StatelessWidget {
     required this.category,
     required this.income,
     required this.colors,
+    required this.onPhone,
     required this.onOpen,
     required this.onDelete,
   });
@@ -1243,6 +1338,9 @@ class _TransactionRow extends StatelessWidget {
   final Category? category;
   final bool income;
   final CategoryColors colors;
+
+  /// The phone's copy, while it has one.
+  final WaitingEntry? onPhone;
 
   final VoidCallback onOpen, onDelete;
 
@@ -1332,8 +1430,12 @@ class _TransactionRow extends StatelessWidget {
                               Text(title, style: theme.textTheme.bodyLarge),
                               if (location.isNotEmpty ||
                                   transaction.wallet != null ||
-                                  transaction.categoryGuessed)
+                                  transaction.categoryGuessed ||
+                                  (onPhone?.isWaiting ?? false) ||
+                                  (onPhone?.isNotSent ?? false))
                                 _Meta(
+                                  waiting: onPhone?.isWaiting ?? false,
+                                  notSent: onPhone?.isNotSent ?? false,
                                   name: location.isNotEmpty ? name : null,
                                   wallet: transaction.wallet,
                                   guessed: transaction.categoryGuessed,
@@ -1366,11 +1468,17 @@ class _TransactionRow extends StatelessWidget {
 /// The line under a row's title: the wallet mark, "Guessed ·" when the
 /// category was a fallback, and the category's name.
 class _Meta extends StatelessWidget {
-  const _Meta({this.name, this.wallet, this.guessed = false});
+  const _Meta({
+    this.name,
+    this.wallet,
+    this.guessed = false,
+    this.waiting = false,
+    this.notSent = false,
+  });
 
   final String? name;
   final Wallet? wallet;
-  final bool guessed;
+  final bool guessed, waiting, notSent;
 
   @override
   Widget build(BuildContext context) {
@@ -1379,6 +1487,30 @@ class _Meta extends StatelessWidget {
       TextSpan(
         style: style,
         children: [
+          if (waiting || notSent) ...[
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Icon(
+                  notSent ? Icons.error_outline : Icons.schedule,
+                  size: 13,
+                  color: notSent ? AppColors.seal : AppColors.inkSoft,
+                ),
+              ),
+            ),
+            TextSpan(
+              text: notSent ? 'Not sent' : 'Waiting',
+              style: notSent
+                  ? const TextStyle(
+                      color: AppColors.seal,
+                      fontWeight: FontWeight.w500,
+                    )
+                  : null,
+            ),
+            if (wallet != null || guessed || name != null)
+              const TextSpan(text: ' · '),
+          ],
           if (wallet != null)
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,

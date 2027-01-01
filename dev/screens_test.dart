@@ -20,11 +20,13 @@ import 'package:vi_os/features/auth/domain/auth_repository.dart';
 import 'package:vi_os/features/settings/data/app_info.dart';
 import 'package:vi_os/features/finance/data/ask_providers.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
+import 'package:vi_os/features/finance/data/waiting_entries.dart';
 import 'package:vi_os/features/finance/domain/ask.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
+import 'package:vi_os/features/finance/domain/waiting_entry.dart';
 import 'package:vi_os/features/finance/presentation/analytics_widgets.dart';
 import 'package:vi_os/features/finance/presentation/month_switcher.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
@@ -321,6 +323,9 @@ Future<void> _app(
   bool fresh = false,
 
   FinanceRepository? finance,
+
+  /// What the phone holds. The app then queues in front of [finance].
+  MemoryFitnessStore? phone,
   FakeAskRepository? ask,
   DateTime Function()? fitnessClock,
 }) => _pump(tester, [
@@ -341,20 +346,24 @@ Future<void> _app(
       ..first = fresh ? FirstRun.pending : FirstRun.done,
   ),
   appVersionProvider.overrideWith((ref) async => '1.0.0 (build 142)'),
-  financeRepositoryProvider.overrideWithValue(
-    finance ??
-        FixtureFinanceRepository(
-          fresh
-              ? FinanceMonth(
-                  month: DateTime(2026, 10),
-                  categories: const [],
-                  transactions: const [],
-                )
-              : month ?? demoMonth,
-          firstMonth: fresh ? null : DateTime(2026, 7),
-          others: {DateTime(2026, 9): _september},
-        ),
-  ),
+  if (phone != null) ...[
+    financePhoneStoreProvider.overrideWithValue(phone),
+    serverFinanceRepositoryProvider.overrideWithValue(finance!),
+  ] else
+    financeRepositoryProvider.overrideWithValue(
+      finance ??
+          FixtureFinanceRepository(
+            fresh
+                ? FinanceMonth(
+                    month: DateTime(2026, 10),
+                    categories: const [],
+                    transactions: const [],
+                  )
+                : month ?? demoMonth,
+            firstMonth: fresh ? null : DateTime(2026, 7),
+            others: {DateTime(2026, 9): _september},
+          ),
+    ),
   todayProvider.overrideWithValue(fixtureToday),
   splitGroupRepositoryProvider.overrideWithValue(
     FakeSplitGroupRepository(_groups()),
@@ -371,6 +380,56 @@ Future<void> _app(
     fitnessClock ?? () => DateTime(2026, 11, 16, 18, 34),
   ),
 ]);
+
+/// No signal, except that it says no to an entry whose category is gone.
+class _NoSignal extends FixtureFinanceRepository {
+  _NoSignal({this.loads = true}) : super(demoMonth);
+
+  /// False when even the month can't be loaded.
+  final bool loads;
+
+  @override
+  Future<FinanceMonth> loadMonth(DateTime month) => loads
+      ? super.loadMonth(month)
+      : throw const FinanceFailure('No connection.', offline: true);
+
+  @override
+  Future<void> addTransaction({
+    required String id,
+    required String categoryId,
+    required int amountCents,
+    required DateTime date,
+    String note = '',
+    String? location,
+    bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
+    DateTime? savedAt,
+  }) async => throw FinanceFailure(
+    'No connection.',
+    offline: categoryId != 'gone',
+    permanent: categoryId == 'gone',
+  );
+}
+
+MemoryFitnessStore _phone(List<(String, String, int)> entries) =>
+    MemoryFitnessStore()
+      ..values['finance.test-user.waiting'] = jsonEncode([
+        for (final (i, (category, place, cents)) in entries.indexed)
+          WaitingEntry(
+            transaction: Transaction(
+              id: 'waiting$i',
+              categoryId: category,
+              amountCents: cents,
+              date: fixtureToday,
+              location: place.isEmpty ? null : place,
+              createdAt: fixtureToday.add(Duration(hours: 12, minutes: i)),
+            ),
+          ).toJson(),
+      ])
+      ..values['finance.test-user.months'] = jsonEncode({
+        '2026-10': monthToJson(demoMonth),
+      });
 
 /// A lifter with linked, custom and unmatched exercises and eight weeks of
 /// back, arms, chest and leg work, for the exercise library screens.
@@ -548,6 +607,41 @@ void main() {
     await _shot(tester, 'budget_group', {1: find.text('Car Payment')});
     await _tap(tester, find.text('Car Payment'));
     await _shot(tester, 'category_sheet');
+  });
+
+  testWidgets('no signal, entries waiting', (tester) async {
+    await _app(
+      tester,
+      finance: _NoSignal(),
+      phone: _phone([
+        ('eat', 'Corner Bistro', 1250),
+        ('eat', 'Corner Bistro and Bakery by the Station Square', 640),
+        ('charging', '', 1800),
+      ]),
+    );
+    await _shot(tester, 'home_waiting');
+    await _tap(tester, find.text('Corner Bistro'));
+    await _shot(tester, 'entry_waiting');
+  });
+
+  testWidgets('no signal, month from the phone', (tester) async {
+    await _app(
+      tester,
+      finance: _NoSignal(loads: false),
+      phone: _phone([('eat', 'Corner Bistro', 1250)]),
+    );
+    await _shot(tester, 'home_offline');
+  });
+
+  testWidgets('no signal, entry refused', (tester) async {
+    await _app(
+      tester,
+      finance: _NoSignal(),
+      phone: _phone([('gone', 'Night Market', 2400)]),
+    );
+    await _shot(tester, 'home_refused');
+    await _tap(tester, find.text('Night Market'));
+    await _shot(tester, 'entry_refused');
   });
 
   testWidgets('analytics', (tester) async {

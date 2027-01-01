@@ -14,6 +14,7 @@ import '../../auth/data/supabase_auth_repository.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../finance/data/finance_providers.dart';
 import '../../finance/data/sample_finance_repository.dart';
+import '../../finance/data/waiting_entries.dart';
 import '../../finance/presentation/budget_screen.dart';
 import '../../finance/presentation/finance_home_screen.dart';
 import '../../finance/presentation/finance_shell.dart' show FinanceNavBar;
@@ -110,6 +111,7 @@ class _TourScreenState extends ConsumerState<TourScreen>
     // one: providers outside this scope would still reach the real data.
     _overrides = [
       financeRepositoryProvider.overrideWithValue(_sample),
+      waitingEntriesProvider.overrideWith(NoWaitingEntries.new),
       financeMonthProvider.overrideWith(
         (ref, month) => _sample.loadMonth(month),
       ),

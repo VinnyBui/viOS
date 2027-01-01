@@ -90,6 +90,7 @@ class _LostReply extends FixtureFinanceRepository {
     bool everyMonth = false,
     List<ReceiptLine> items = const [],
     String? splitBillId,
+    DateTime? savedAt,
   }) async {
     ids.add(id);
     await super.addTransaction(
@@ -102,6 +103,7 @@ class _LostReply extends FixtureFinanceRepository {
       everyMonth: everyMonth,
       items: items,
       splitBillId: splitBillId,
+      savedAt: savedAt,
     );
     if (ids.length == 1) throw const FinanceFailure('No reply.');
   }

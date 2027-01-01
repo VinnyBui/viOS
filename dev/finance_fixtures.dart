@@ -733,6 +733,7 @@ class FixtureFinanceRepository implements FinanceRepository {
     bool everyMonth = false,
     List<ReceiptLine> items = const [],
     String? splitBillId,
+    DateTime? savedAt,
   }) async {
     _check(saveFailsWith ?? failWith);
     final entry = Transaction(
@@ -744,6 +745,7 @@ class FixtureFinanceRepository implements FinanceRepository {
       location: location,
       items: items,
       splitBillId: splitBillId,
+      createdAt: savedAt,
     );
     final old = _find(id);
     if (old == null) {
@@ -883,6 +885,12 @@ class FixtureFinanceRepository implements FinanceRepository {
       if (newest == null || t.date.isAfter(newest.date)) newest = t;
     }
     return newest;
+  }
+
+  @override
+  Future<String?> repeatOf(String transactionId) async {
+    _check(failWith);
+    return _all.where((t) => t.id == transactionId).firstOrNull?.repeatingId;
   }
 
   void _check(String? failure) {
