@@ -301,7 +301,7 @@ class _GroupBillFooterState extends ConsumerState<GroupBillFooter> {
       await ref
           .read(splitGroupRepositoryProvider)
           .saveBill(
-            id: target.billId,
+            id: target.saveId,
             groupId: target.groupId,
             paidBy: target.paidBy,
             place: draft.place,

@@ -76,7 +76,16 @@ void main() {
 
     setUp(() async {
       repo = FakeSplitGroupRepository();
-      id = await repo.createGroup('Weekend trip', ['Anna', 'Ben']);
+      id = 'trip';
+      await repo.createGroup(
+        id,
+        name: 'Weekend trip',
+        people: const [
+          GroupPerson(id: 'me', name: '', isMe: true),
+          GroupPerson(id: 'anna', name: 'Anna'),
+          GroupPerson(id: 'ben', name: 'Ben'),
+        ],
+      );
     });
 
     test('the owner comes first and owes nothing to start', () {

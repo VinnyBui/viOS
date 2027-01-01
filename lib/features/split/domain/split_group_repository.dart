@@ -6,17 +6,24 @@ abstract interface class SplitGroupRepository {
   /// Newest first, with its people and bills.
   Future<List<SplitGroup>> loadGroups();
 
-  /// Starts a group of the owner and [others], in that order. Returns its id.
-  Future<String> createGroup(String name, List<String> others);
+  /// Starts the group [id] with [people], the owner first. The ids are the
+  /// caller's: trying again with the same ones replaces what an earlier try
+  /// saved, and drops anyone no longer in [people].
+  Future<void> createGroup(
+    String id, {
+    required String name,
+    required List<GroupPerson> people,
+  });
 
   /// Changes the group's name and who's in it. [renamed] is the new name by
   /// person id; [added] join at [addAt] in the group's order, then onwards.
+  /// Their ids are the caller's, so adding one again replaces them.
   /// Someone on a bill can't be in [removed].
   Future<void> updateGroup(
     String id, {
     required String name,
     required Map<String, String> renamed,
-    required List<String> added,
+    required List<GroupPerson> added,
     required int addAt,
     required List<String> removed,
   });

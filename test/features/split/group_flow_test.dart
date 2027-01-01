@@ -237,6 +237,114 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Add a bill'), findsOneWidget);
   });
 
+  group('a save that reached the server but never answered', () {
+    const lost = "Supabase didn't respond. Try again.";
+
+    Future<void> type(WidgetTester tester, int field, String text) async {
+      await tester.enterText(find.byType(TextField).at(field), text);
+      await tester.pumpAndSettle();
+    }
+
+    List<String> names(SplitGroup group) => [
+      for (final p in group.people) p.name,
+    ];
+
+    testWidgets('a new bill is added once, with the latest values', (
+      tester,
+    ) async {
+      final repository = await _pump(tester);
+      await _tap(tester, find.text('Weekend trip'));
+      await _tap(tester, find.text('Add a bill'));
+      await _tap(tester, find.text('Type it in'));
+      await _tap(tester, find.text('Split evenly'));
+      Future<void> bill(String amount) async {
+        await _tap(tester, find.text('Bill, with tax'));
+        await tester.enterText(find.byType(TextField).last, amount);
+        await _tap(tester, find.widgetWithText(FilledButton, 'Done'));
+        await _tap(tester, find.text('Next: who owes what'));
+      }
+
+      await bill('30.00');
+      repository.failAfterSaving = lost;
+      await _tap(tester, find.text('Add to Weekend trip'));
+      expect(find.text(lost), findsOneWidget);
+      // The message sits over the buttons until it times out.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await bill('45.00');
+      repository.failAfterSaving = null;
+      await _tap(tester, find.text('Add to Weekend trip'));
+
+      final bills = repository.groups.single.bills;
+      expect(bills, hasLength(2));
+      expect(bills.last.totalCents, 4500);
+    });
+
+    testWidgets('a new group is started once, with the latest names', (
+      tester,
+    ) async {
+      final repository = await _pump(tester, groups: []);
+      await _tap(tester, find.text('New group'));
+      await type(tester, 0, 'Flat');
+      await type(tester, 1, 'Anna');
+      await _tap(tester, find.text('Add someone'));
+      await type(tester, 2, 'Ben');
+      repository.failAfterSaving = lost;
+      await _tap(tester, find.text('Start group'));
+      expect(find.text(lost), findsOneWidget);
+
+      await type(tester, 1, 'Ann');
+      await _tap(tester, find.byTooltip('Remove Ben'));
+      repository.failAfterSaving = null;
+      await _tap(tester, find.text('Start group'));
+
+      expect(names(repository.groups.single), ['', 'Ann']);
+    });
+
+    testWidgets('people are added once, with the latest names', (tester) async {
+      final repository = await _pump(tester);
+      await _tap(tester, find.text('Weekend trip'));
+      await _openEdit(tester);
+      await _tap(tester, find.text('Add someone'));
+      await type(tester, 3, 'Cleo');
+      await _tap(tester, find.text('Add someone'));
+      await type(tester, 4, 'Dan');
+      repository.failAfterSaving = lost;
+      await _tap(tester, find.text('Save changes'));
+      expect(find.text(lost), findsOneWidget);
+
+      await type(tester, 3, 'Cleopatra');
+      await _tap(tester, find.byTooltip('Remove Dan'));
+      repository.failAfterSaving = null;
+      await _tap(tester, find.text('Save changes'));
+
+      expect(names(repository.groups.single), ['', 'Anna', 'Ben', 'Cleopatra']);
+    });
+
+    testWidgets('an edit put back the way it was can still be saved', (
+      tester,
+    ) async {
+      final repository = await _pump(tester);
+      await _tap(tester, find.text('Weekend trip'));
+      await _openEdit(tester);
+      await type(tester, 1, 'Annie');
+      await _tap(tester, find.text('Add someone'));
+      await type(tester, 3, 'Cleo');
+      repository.failAfterSaving = lost;
+      await _tap(tester, find.text('Save changes'));
+
+      await type(tester, 1, 'Anna');
+      await _tap(tester, find.byTooltip('Remove Cleo'));
+      repository.failAfterSaving = null;
+      await _tap(tester, find.text('Save changes'));
+
+      expect(names(repository.groups.single), ['', 'Anna', 'Ben']);
+    });
+  });
+
   testWidgets('Save changes waits for a change', (tester) async {
     await _pump(tester);
     await _tap(tester, find.text('Weekend trip'));

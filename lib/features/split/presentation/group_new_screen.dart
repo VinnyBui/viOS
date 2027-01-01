@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../fitness/domain/fitness.dart' show newId;
 import '../data/split_group_providers.dart';
 import '../domain/split_draft.dart';
 import '../domain/split_group.dart';
@@ -49,6 +50,16 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
   /// The saved person behind a field. New fields aren't in here.
   final _ids = <TextEditingController, String>{};
 
+  /// Ids are made here and kept for every try, since a save that failed may
+  /// still have reached the server.
+  late final _groupId = newId();
+  late final _meId = newId();
+  final _newIds = <TextEditingController, String>{};
+
+  /// New people an edit has tried to add, including any taken out since.
+  final _sent = <String>{};
+  var _tried = false;
+
   /// Taken out, and fading away. Gone from what gets saved already.
   final _leaving = <TextEditingController>{};
   var _saving = false;
@@ -89,10 +100,18 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
       _names.isNotEmpty &&
       _ids.keys.every((c) => c.text.trim().isNotEmpty);
 
+  List<GroupPerson> get _newPeople => [
+    for (final c in _staying)
+      if (!_ids.containsKey(c) && c.text.trim().isNotEmpty)
+        GroupPerson(id: _newIds.putIfAbsent(c, newId), name: c.text.trim()),
+  ];
+
   /// Whether there's anything to save. A new group always has.
   bool get _changed {
     final group = widget.group;
-    if (group == null) return true;
+    // After a failed edit the server may differ from [group], even if the
+    // fields are back to matching it.
+    if (group == null || _tried) return true;
     return _name.text.trim() != group.name ||
         _ids.length != group.people.length - 1 ||
         _names.length != _ids.length ||
@@ -149,34 +168,45 @@ class _GroupFormState extends ConsumerState<_GroupForm> {
   }
 
   Future<void> _start() => _run(() async {
-    final id = await ref
+    await ref
         .read(splitGroupRepositoryProvider)
-        .createGroup(_name.text, _names);
+        .createGroup(
+          _groupId,
+          name: _name.text,
+          people: [
+            GroupPerson(id: _meId, name: '', isMe: true),
+            ..._newPeople,
+          ],
+        );
     if (!mounted) return;
     ref.invalidate(splitGroupsProvider);
-    context.pushReplacement(Routes.splitGroup(id));
+    context.pushReplacement(Routes.splitGroup(_groupId));
   });
 
   Future<void> _save(SplitGroup group) => _run(() async {
     final others = group.people.where((p) => !p.isMe);
+    final added = _newPeople;
+    final addedIds = {for (final p in added) p.id};
+    final renamed = {
+      for (final MapEntry(key: c, value: id) in _ids.entries)
+        if (_tried || c.text.trim() != group.person(id).name) id: c.text,
+    };
+    final removed = {
+      for (final p in others)
+        if (!_ids.containsValue(p.id)) p.id,
+      ..._sent,
+    }.difference(addedIds);
+    _sent.addAll(addedIds);
+    _tried = true;
     await ref
         .read(splitGroupRepositoryProvider)
         .updateGroup(
           group.id,
           name: _name.text,
-          renamed: {
-            for (final MapEntry(key: c, value: id) in _ids.entries)
-              if (c.text.trim() != group.person(id).name) id: c.text,
-          },
-          added: [
-            for (final c in _staying)
-              if (!_ids.containsKey(c) && c.text.trim().isNotEmpty) c.text,
-          ],
+          renamed: renamed,
+          added: added,
           addAt: group.people.length,
-          removed: [
-            for (final p in others)
-              if (!_ids.containsValue(p.id)) p.id,
-          ],
+          removed: [...removed],
         );
     if (!mounted) return;
     ref.invalidate(splitGroupsProvider);

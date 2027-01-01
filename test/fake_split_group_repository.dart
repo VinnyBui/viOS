@@ -9,6 +9,13 @@ class FakeSplitGroupRepository implements SplitGroupRepository {
 
   String? failWith;
 
+  /// Saves, then fails with this, like a save whose answer never arrived.
+  String? failAfterSaving;
+
+  void _checkAfter() {
+    if (failAfterSaving case final message?) throw SplitGroupFailure(message);
+  }
+
   var _next = 0;
   String _id(String kind) => '$kind${_next++}';
 
@@ -23,23 +30,25 @@ class FakeSplitGroupRepository implements SplitGroupRepository {
   }
 
   @override
-  Future<String> createGroup(String name, List<String> others) async {
+  Future<void> createGroup(
+    String id, {
+    required String name,
+    required List<GroupPerson> people,
+  }) async {
     _check();
-    final id = _id('group');
     groups = [
       SplitGroup(
         id: id,
         name: name.trim(),
         people: [
-          GroupPerson(id: _id('me'), name: '', isMe: true),
-          for (final other in others)
-            GroupPerson(id: _id('person'), name: other.trim()),
+          for (final p in people)
+            GroupPerson(id: p.id, name: p.name.trim(), isMe: p.isMe),
         ],
         bills: const [],
       ),
-      ...groups,
+      ...groups.where((g) => g.id != id),
     ];
-    return id;
+    _checkAfter();
   }
 
   @override
@@ -47,11 +56,12 @@ class FakeSplitGroupRepository implements SplitGroupRepository {
     String id, {
     required String name,
     required Map<String, String> renamed,
-    required List<String> added,
+    required List<GroupPerson> added,
     required int addAt,
     required List<String> removed,
   }) async {
     _check();
+    final addedIds = {for (final p in added) p.id};
     groups = [
       for (final g in groups)
         if (g.id == id)
@@ -60,14 +70,13 @@ class FakeSplitGroupRepository implements SplitGroupRepository {
             name: name.trim(),
             people: [
               for (final p in g.people)
-                if (!removed.contains(p.id))
+                if (!removed.contains(p.id) && !addedIds.contains(p.id))
                   GroupPerson(
                     id: p.id,
                     name: renamed[p.id]?.trim() ?? p.name,
                     isMe: p.isMe,
                   ),
-              for (final other in added)
-                GroupPerson(id: _id('person'), name: other.trim()),
+              for (final p in added) GroupPerson(id: p.id, name: p.name.trim()),
             ],
             bills: g.bills,
             settledAt: g.settledAt,
@@ -75,6 +84,7 @@ class FakeSplitGroupRepository implements SplitGroupRepository {
         else
           g,
     ];
+    _checkAfter();
   }
 
   @override
@@ -111,6 +121,7 @@ class FakeSplitGroupRepository implements SplitGroupRepository {
       group,
       bills: at < 0 ? [...group.bills, bill] : ([...group.bills]..[at] = bill),
     );
+    _checkAfter();
     return bill.id;
   }
 

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../fitness/domain/fitness.dart' show newId;
 import '../data/supabase_receipt_scanner.dart';
 import '../domain/receipt_scanner.dart';
 import '../domain/split_draft.dart';
@@ -15,14 +16,14 @@ final splitProvider = NotifierProvider<SplitController, SplitDraft>(
 /// The group a split in progress is going into. Without one, a split is
 /// just the math and nothing is saved.
 class BillTarget {
-  const BillTarget({
+  BillTarget({
     required this.groupId,
     required this.groupName,
     required this.personIds,
     required this.paidBy,
     this.billId,
     this.date,
-  });
+  }) : saveId = billId ?? newId();
 
   final String groupId, groupName;
 
@@ -35,6 +36,10 @@ class BillTarget {
   /// The bill being edited, with the [date] it keeps; null for a new one.
   final String? billId;
   final DateTime? date;
+
+  /// Sent with every try at saving, so a save that reached the server
+  /// without answering isn't added twice.
+  final String saveId;
 }
 
 final billTargetProvider = NotifierProvider<BillTargetChoice, BillTarget?>(

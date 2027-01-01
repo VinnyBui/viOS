@@ -57,96 +57,127 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
 
     return [
       for (final g in groups)
-        SplitGroup(
-          id: g['id'] as String,
-          name: g['name'] as String,
-          settledAt: g['settled_at'] == null
-              ? null
-              : DateTime.parse(g['settled_at'] as String),
-          people: [
-            for (final p in people)
-              if (p['group_id'] == g['id'])
-                GroupPerson(
-                  id: p['id'] as String,
-                  name: p['name'] as String? ?? '',
-                  isMe: p['is_me'] == true,
-                ),
-          ],
-          bills: [
-            for (final b in bills)
-              if (b['group_id'] == g['id'])
-                GroupBill(
-                  id: b['id'] as String,
-                  paidBy: b['paid_by'] as String,
-                  place: b['place'] as String? ?? '',
-                  date: DateTime.parse(b['occurred_on'] as String),
-                  shares: sharesByBill[b['id']] ?? const {},
-                  draft: (b['draft'] as Map? ?? const {})
-                      .cast<String, Object?>(),
-                ),
-          ],
-        ),
+        // A start cut off before its people were written leaves a group with
+        // nobody in it, not even the owner. Trying again fills it in.
+        if (people.any((p) => p['group_id'] == g['id']))
+          SplitGroup(
+            id: g['id'] as String,
+            name: g['name'] as String,
+            settledAt: g['settled_at'] == null
+                ? null
+                : DateTime.parse(g['settled_at'] as String),
+            people: [
+              for (final p in people)
+                if (p['group_id'] == g['id'])
+                  GroupPerson(
+                    id: p['id'] as String,
+                    name: p['name'] as String? ?? '',
+                    isMe: p['is_me'] == true,
+                  ),
+            ],
+            bills: [
+              for (final b in bills)
+                if (b['group_id'] == g['id'])
+                  GroupBill(
+                    id: b['id'] as String,
+                    paidBy: b['paid_by'] as String,
+                    place: b['place'] as String? ?? '',
+                    date: DateTime.parse(b['occurred_on'] as String),
+                    shares: sharesByBill[b['id']] ?? const {},
+                    draft: (b['draft'] as Map? ?? const {})
+                        .cast<String, Object?>(),
+                  ),
+            ],
+          ),
     ];
   }
 
   @override
-  Future<String> createGroup(String name, List<String> others) async {
-    final id = await _guard("Couldn't start the group. Try again.", () async {
-      final group = await _client
-          .from('split_groups')
-          .insert({'name': name.trim()})
-          .select('id')
-          .single();
-      final id = group['id'] as String;
+  Future<void> createGroup(
+    String id, {
+    required String name,
+    required List<GroupPerson> people,
+  }) => _guard("Couldn't start the group. Try again.", () async {
+    final proceed = _whileAwaited();
+    try {
+      await _client.from('split_groups').upsert({
+        'id': id,
+        'name': name.trim(),
+      });
+      proceed();
+      // A bulk write stores a key missing from one row as null, so every
+      // row spells out every key.
+      await _client.from('split_people').upsert([
+        for (final (i, person) in people.indexed)
+          {
+            'id': person.id,
+            'group_id': id,
+            'is_me': person.isMe,
+            'name': person.name.trim(),
+            'sort_order': i,
+          },
+      ]);
+      proceed();
+      await _client
+          .from('split_people')
+          .delete()
+          .eq('group_id', id)
+          .not('id', 'in', '(${people.map((p) => p.id).join(',')})');
+    } on PostgrestException {
+      // Don't leave a group nobody is in. One with people may be what an
+      // earlier try saved, so it stays. Only a rejection that's still being
+      // waited on is cleaned up, or this could delete what a retry saved.
       try {
-        // A bulk insert stores a key missing from one row as null, so every
-        // row spells out every key.
-        await _client.from('split_people').insert([
-          {'group_id': id, 'is_me': true, 'name': '', 'sort_order': 0},
-          for (final (i, other) in others.indexed)
-            {
-              'group_id': id,
-              'is_me': false,
-              'name': other.trim(),
-              'sort_order': i + 1,
-            },
-        ]);
-      } catch (_) {
-        // Don't leave a group nobody is in.
-        await _client.from('split_groups').delete().eq('id', id);
-        rethrow;
-      }
-      return id;
-    });
-    return id;
-  }
+        proceed();
+        final saved = await _client
+            .from('split_people')
+            .select('id')
+            .eq('group_id', id)
+            .limit(1);
+        if (saved.isEmpty) {
+          proceed();
+          await _client.from('split_groups').delete().eq('id', id);
+        }
+      } catch (_) {}
+      rethrow;
+    }
+  });
 
   @override
   Future<void> updateGroup(
     String id, {
     required String name,
     required Map<String, String> renamed,
-    required List<String> added,
+    required List<GroupPerson> added,
     required int addAt,
     required List<String> removed,
   }) => _guard("Couldn't save the group. Try again.", () async {
+    final proceed = _whileAwaited();
     await _client
         .from('split_groups')
         .update({'name': name.trim()})
         .eq('id', id);
     for (final MapEntry(:key, :value) in renamed.entries) {
+      proceed();
       await _client
           .from('split_people')
           .update({'name': value.trim()})
           .eq('id', key);
     }
     if (removed.isNotEmpty) {
+      proceed();
       await _client.from('split_people').delete().inFilter('id', removed);
     }
     if (added.isNotEmpty) {
-      await _client.from('split_people').insert([
-        for (final (i, other) in added.indexed)
-          {'group_id': id, 'name': other.trim(), 'sort_order': addAt + i},
+      proceed();
+      await _client.from('split_people').upsert([
+        for (final (i, person) in added.indexed)
+          {
+            'id': person.id,
+            'group_id': id,
+            'name': person.name.trim(),
+            'sort_order': addAt + i,
+          },
       ]);
     }
   });
@@ -238,6 +269,15 @@ class SupabaseSplitGroupRepository implements SplitGroupRepository {
       '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
+
+  /// Throws once [_guard] has given up on the call, so a slow one sends
+  /// nothing more that could land on top of the next try.
+  void Function() _whileAwaited() {
+    final clock = Stopwatch()..start();
+    return () {
+      if (clock.elapsed >= timeout) throw TimeoutException(null);
+    };
+  }
 
   /// Runs [call] and turns every way it can fail into a
   /// [SplitGroupFailure]. Server wording is never shown; [failed] says what
