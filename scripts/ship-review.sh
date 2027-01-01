@@ -4,8 +4,8 @@
 # the issue, the diff and the repository, but not the commit message or the
 # other's answer, so neither the author nor the other reviewer can sway it.
 #
-# Usage: scripts/land-review.sh <base sha> <commit sha> [ignored]
-# (land.yml still passes a third argument from when there was one reviewer.)
+# Usage: scripts/ship-review.sh <base sha> <commit sha> [ignored]
+# (ship.yml still passes a third argument from when there was one reviewer.)
 # Needs: claude (signed in through CLAUDE_CODE_OAUTH_TOKEN), gh, jq. Run from
 # the commit's checkout.
 set -euo pipefail

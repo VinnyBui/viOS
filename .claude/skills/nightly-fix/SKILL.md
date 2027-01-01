@@ -17,7 +17,7 @@ One bug per run, start to finish. The run leads; agents build.
 5. **Build.** Label it `in progress`. → `flutter-engineer` in Fix mode with the issue, the exact files and the constraints. It adds a test that fails without the fix.
 6. **Ship** with `/ship`. Both reviewers there must approve; nobody else has to. Keep fixing and pushing until it ships.
 7. **Close out.** Shipped: check the issue closed and the release published, and remove `in progress`. Stopped because only the owner can clear it (`/ship` says when): swap `in progress` for `needs you` and comment the one question.
-8. **Report** to the owner in under 60 words: what changed for them, what to try on the phone, and any question from step 4.
+8. **Report** to the owner in under 60 words: what changed for them, what to try on the phone, and any question from step 4 or 7.
 
 ## Limits
 - One change per run. Never start a second bug to fill time.

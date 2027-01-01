@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the "What's new" notes for a release: one entry per commit landed (or
+# Prints the "What's new" notes for a release: one entry per commit shipped (or
 # pull request merged) since the previous GitHub Release. Obtainium shows these
 # notes when someone updates the app.
 #
@@ -13,7 +13,7 @@ set -euo pipefail
 repo="$1"
 sha="$2"
 
-# Same list as land-gate.sh.
+# Same list as ship-gate.sh.
 in_app='^(lib|assets|android)/|^pubspec\.'
 
 prev_tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null || true)

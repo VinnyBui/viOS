@@ -33,7 +33,7 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || root="$(dirname "$0")/../..
 cd "$root" || exit 0
 
 block() { echo "Blocked: $1" >&2; exit 2; }
-to_main='Nothing is pushed to main directly. Push one commit to a land/ branch instead (see the ship skill).'
+to_main='Nothing is pushed to main directly. Push one commit to a ship/ branch instead (see the ship skill).'
 
 while IFS= read -r call; do
   [ -n "$call" ] || continue

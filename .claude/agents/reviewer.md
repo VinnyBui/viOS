@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: viOS code reviewer. Reviews one change it did not write and answers approve or block. Runs by itself in the Land workflow on every change headed for main; can also be started by hand on a local diff.
+description: viOS code reviewer. Reviews one change it did not write and answers approve or block. Runs by itself in the Ship workflow on every change headed for main; can also be started by hand on a local diff.
 tools: Read, Grep, Glob
 model: opus
 color: red
