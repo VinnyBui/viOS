@@ -151,7 +151,10 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/tidy-branches.sh
+          BASE: ${{ needs.gate.outputs.base }}
+        run: |
+          git show "$BASE:scripts/tidy-branches.sh" > "$RUNNER_TEMP/tidy.sh"
+          bash "$RUNNER_TEMP/tidy.sh"
 
   tidy:
     # The branch goes either way, so a second try can reuse its name.
