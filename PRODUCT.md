@@ -39,6 +39,11 @@ Built for the owner and a few family members, not the public. No public sign-up,
 - A log in the current month is dated today. Editing the newest logged entry also changes next month's; editing an older one doesn't.
 - Turning it off keeps past entries.
 
+**Budget bills**
+- A bill or debt payment with a due day is on Every month, so it shows as due with no entry logged first. It follows the same 7-day rule, in the current month only.
+- Any entry in its category that month clears it, whatever the amount, so one paid for less than planned doesn't linger. A $0 one never shows.
+- A category with repeating entries of its own is left to them, so nothing is listed twice.
+
 **Wallet payments**
 - Off by default, and each person turns it on on their own phone. Payments are added straight away with no confirm step, even while the app is closed. Offline ones, and ones for a month with no budget, wait up to 60 days.
 - A place goes to the category it was last filed under. An unknown place is marked "Guessed" until the user files it.
@@ -50,7 +55,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 - It counts on Home straight away. Until it's sent, it can be changed or deleted there. One the server refuses stays on the phone, marked, until the user fixes or deletes it.
 - Waiting entries are filed by user and kept through sign-out, for that person's next sign-in only.
 - The last loaded months are kept, so Home and New entry still open: this month and the latest other one. They stay through sign-out too, filed by user.
-- Not covered: changing entries already sent, logging due bills, Budget and Split. Analytics and Ask see an entry once it's sent.
+- Not covered: changing entries already sent, logging repeating entries, Budget and Split. Analytics and Ask see an entry once it's sent.
 
 **Home and Analytics**
 - Home leads with the expense category causing trouble, not the total.
