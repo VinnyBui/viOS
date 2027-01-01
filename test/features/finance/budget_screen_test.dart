@@ -48,6 +48,12 @@ final _sheet = BudgetPlan(
   ],
 );
 
+Future<void> _everyMonth(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Every month'));
+  await tester.tap(find.text('Every month'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pickMonth(WidgetTester tester, String name) async {
   await tester.tap(find.byType(MonthPill));
   await tester.pumpAndSettle();
@@ -207,6 +213,7 @@ void main() {
     expect(find.textContaining('Enter an amount like'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('amount')), '99');
+    await _everyMonth(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Due day'), '32');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
@@ -330,6 +337,7 @@ void main() {
     await _tapRow(tester, 'Add to Bills');
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'aPpLe');
     await tester.enterText(find.byKey(const ValueKey('amount')), '3.99');
+    await _everyMonth(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Due day'), '4');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
@@ -639,6 +647,112 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Give it a name.'), findsOneWidget);
+  });
+
+  Finder dueField() => find.widgetWithText(TextField, 'Due day');
+
+  testWidgets('a new bill starts off; on needs a day, off drops it', (
+    tester,
+  ) async {
+    final repo = await _pump(tester, _sheet);
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Add to Bills');
+    expect(dueField(), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Phone');
+    await tester.enterText(find.byKey(const ValueKey('amount')), '45');
+
+    await _everyMonth(tester);
+    expect(tester.widget<TextField>(dueField()).focusNode!.hasFocus, isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick a day from 1 to 31.'), findsOneWidget);
+
+    await tester.enterText(dueField(), '8');
+    await _everyMonth(tester);
+    expect(dueField(), findsNothing);
+    expect(find.text('Pick a day from 1 to 31.'), findsNothing);
+    await _everyMonth(tester);
+    expect(find.text('8'), findsOneWidget);
+    await _everyMonth(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+    expect(repo.savedEdits!.single.category.dueDay, isNull);
+  });
+
+  testWidgets('a bill with a day starts on, and turning it off saves none', (
+    tester,
+  ) async {
+    final repo = await _pump(tester, _sheet);
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Apple');
+    expect(dueField(), findsOneWidget);
+
+    await _everyMonth(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+
+    final edit = repo.savedEdits!.single;
+    expect(edit.category.id, 'apple');
+    expect(edit.category.dueDay, isNull);
+    expect(edit.budgetChanged, isTrue);
+  });
+
+  testWidgets('Next on the name goes to the due day while on', (tester) async {
+    await _pump(tester, _sheet);
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Apple');
+    await tester.showKeyboard(find.widgetWithText(TextField, 'Name'));
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(dueField()).focusNode!.hasFocus, isTrue);
+    // Lets the cursor's tap window run out.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a past month has a plain due day, which can be left empty', (
+    tester,
+  ) async {
+    final repo = await _pump(tester, _sheet, firstMonth: DateTime(2026, 8));
+    await _pickMonth(tester, 'September 2026');
+    await _tapRow(tester, 'Bills');
+    await _tapRow(tester, 'Apple');
+    expect(find.text('Every month'), findsNothing);
+    final day = find.widgetWithText(TextField, 'Due day');
+    expect(tester.widget<TextField>(day).controller!.text, '4');
+
+    await tester.enterText(day, '32');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Pick a day from 1 to 31, or leave it empty.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(day, '');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save 1 change'));
+    await tester.pumpAndSettle();
+    expect(repo.savedEdits!.single.category.dueDay, isNull);
+  });
+
+  testWidgets('only bills and debt have Every month', (tester) async {
+    await _pump(tester, _sheet);
+    await _tapRow(tester, 'Savings');
+    await _tapRow(tester, 'Roth IRA');
+    expect(find.text('Every month'), findsNothing);
+    expect(dueField(), findsNothing);
   });
 
   test('shares and ordinals', () {

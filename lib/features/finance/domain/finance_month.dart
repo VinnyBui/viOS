@@ -1,8 +1,10 @@
+import 'due_item.dart';
 import 'receipt_line.dart';
 import 'repeating_entry.dart';
 import 'waiting_entry.dart';
 import 'wallet_payment.dart';
 
+export 'due_item.dart';
 export 'receipt_line.dart';
 export 'repeating_entry.dart';
 
@@ -59,6 +61,7 @@ class Category {
     required this.group,
     required this.budgetCents,
     required this.icon,
+    this.dueDay,
   });
 
   final String id;
@@ -67,6 +70,7 @@ class Category {
 
   final int budgetCents;
   final CategoryIcon icon;
+  final int? dueDay;
 }
 
 class Transaction {
@@ -413,6 +417,52 @@ class FinanceMonth {
           .toLowerCase()
           .compareTo(repeatTitle(b).toLowerCase());
     });
+  }
+
+  /// [dueRepeats] and the Budget bills still to log, by due day then title.
+  List<DueItem> dueItems(DateTime today) =>
+      [
+        for (final r in dueRepeats(today))
+          DueItem(
+            id: r.id,
+            categoryId: r.categoryId,
+            amountCents: r.amountCents,
+            day: r.dueDay(month),
+            title: repeatTitle(r),
+            repeat: r,
+          ),
+        ..._dueBills(today),
+      ]..sort((a, b) {
+        final byDay = a.day - b.day;
+        if (byDay != 0) return byDay;
+        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
+
+  Iterable<DueItem> _dueBills(DateTime today) sync* {
+    if (month != DateTime(today.year, today.month)) return;
+    // A category with its own repeats is left to them.
+    final taken = {
+      for (final t in transactions) t.categoryId,
+      for (final r in repeating) r.categoryId,
+    };
+    for (final c in categories) {
+      final dueDay = c.dueDay;
+      if (dueDay == null || c.budgetCents <= 0 || taken.contains(c.id)) {
+        continue;
+      }
+      if (c.group != BudgetGroup.bills && c.group != BudgetGroup.debt) {
+        continue;
+      }
+      final day = dayInMonth(dueDay, month);
+      if (today.day < day - 7) continue;
+      yield DueItem(
+        id: 'bill:${c.id}',
+        categoryId: c.id,
+        amountCents: c.budgetCents,
+        day: day,
+        title: c.name,
+      );
+    }
   }
 
   int get length => DateTime(month.year, month.month + 1, 0).day;

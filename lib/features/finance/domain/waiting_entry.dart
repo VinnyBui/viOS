@@ -156,6 +156,7 @@ Map<String, Object?> _categoryToJson(Category c) => {
   'group': c.group.name,
   'budget': c.budgetCents,
   'icon': c.icon.name,
+  'due': c.dueDay,
 };
 
 Category _category(Map<String, Object?> json) => Category(
@@ -164,6 +165,7 @@ Category _category(Map<String, Object?> json) => Category(
   group: BudgetGroup.values.byName(json['group'] as String),
   budgetCents: json['budget'] as int,
   icon: CategoryIcon.fromName(json['icon'] as String),
+  dueDay: json['due'] as int?,
 );
 
 Map<String, Object?> _map(Object? json) => (json as Map).cast();

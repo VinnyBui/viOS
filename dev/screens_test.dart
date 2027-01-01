@@ -613,7 +613,39 @@ void main() {
     await _tap(tester, find.text('Bills'));
     await _shot(tester, 'budget_group', {1: find.text('Car Payment')});
     await _tap(tester, find.text('Car Payment'));
-    await _shot(tester, 'category_sheet');
+    await _shot(tester, 'category_sheet', {1: find.text('Every month')});
+    await _back(tester);
+
+    await _tap(tester, find.text('Add to Bills'));
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Phone');
+    await tester.enterText(find.byKey(const ValueKey('amount')), '45');
+    await _shot(tester, 'category_sheet_off', {1: find.text('Every month')});
+    await _tap(tester, find.text('Every month'));
+    await tester.enterText(find.widgetWithText(TextField, 'Due day'), '8');
+    await _shot(tester, 'category_sheet_on', {1: find.text('Add')});
+    // Lets the cursor's tap window run out.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('bills due from the budget', (tester) async {
+    // The demo month with no bill or debt paid yet.
+    await _app(
+      tester,
+      month: FinanceMonth(
+        month: demoMonth.month,
+        categories: demoMonth.categories,
+        transactions: [
+          for (final t in demoMonth.transactions)
+            if (demoMonth.category(t.categoryId)?.group
+                case != BudgetGroup.bills && != BudgetGroup.debt)
+              t,
+        ],
+      ),
+    );
+    final card = find.textContaining(RegExp(r'^\d+ due$'));
+    await _shot(tester, 'home_bills_due', {1: card});
+    await _tap(tester, card);
+    await _shot(tester, 'due_sheet_bills', {1: find.text('Log').first});
   });
 
   testWidgets('no signal, entries waiting', (tester) async {

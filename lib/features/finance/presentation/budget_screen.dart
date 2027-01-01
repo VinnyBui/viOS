@@ -18,6 +18,7 @@ import '../domain/money.dart';
 import 'add_transaction_screen.dart' show groupName;
 import 'amount_input.dart';
 import 'category_style.dart';
+import 'every_month_row.dart';
 import 'month_switcher.dart';
 
 /// Sets up the monthly plan: what comes in, and the job each dollar has.
@@ -1330,6 +1331,21 @@ class _CategorySheetState extends State<_CategorySheet> {
   bool get _hasDue =>
       widget.group == BudgetGroup.bills || widget.group == BudgetGroup.debt;
 
+  /// A past month's edit stays in that month, so there's nothing to repeat:
+  /// the day is a plain field there.
+  bool get _canRepeat => _hasDue && !widget.past;
+  bool get _showsDue => _canRepeat ? _everyMonth : _hasDue;
+  final _dueField = GlobalKey();
+  late var _everyMonth = _canRepeat && widget.category?.dueDay != null;
+
+  void _setEveryMonth(bool on) {
+    setState(() {
+      _everyMonth = on;
+      if (!on) _dueError = null;
+    });
+    if (on) _dueCursor.focus.requestFocus();
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -1345,7 +1361,8 @@ class _CategorySheetState extends State<_CategorySheet> {
     final name = _name.text.trim();
     final cents = _amount.text.trim().isEmpty ? 0 : parseMoney(_amount.text);
     final dueText = _due.text.trim();
-    final due = dueText.isEmpty ? null : int.tryParse(dueText);
+    final due = _showsDue ? int.tryParse(dueText) : null;
+    final dueNeeded = _everyMonth || (_showsDue && dueText.isNotEmpty);
     final taken = widget.others.where((o) => sameName(o, name)).firstOrNull;
     setState(() {
       _nameError = name.isEmpty
@@ -1356,11 +1373,25 @@ class _CategorySheetState extends State<_CategorySheet> {
       _amountError = cents == null
           ? r'Enter an amount like 120 or 45.50, up to $99,999.99.'
           : null;
-      _dueError = dueText.isNotEmpty && (due == null || due < 1 || due > 31)
-          ? 'Pick a day from 1 to 31, or leave it empty.'
+      _dueError = dueNeeded && (due == null || due < 1 || due > 31)
+          ? _everyMonth
+                ? 'Pick a day from 1 to 31.'
+                : 'Pick a day from 1 to 31, or leave it empty.'
           : null;
     });
     if (_nameError != null || _amountError != null || _dueError != null) {
+      if (_dueError != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final field = _dueField.currentContext;
+          if (field != null && field.mounted) {
+            // The error line starts out behind the keyboard at large text.
+            Scrollable.ensureVisible(
+              field,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          }
+        });
+      }
       return;
     }
     final c = widget.category;
@@ -1373,15 +1404,41 @@ class _CategorySheetState extends State<_CategorySheet> {
                 name: name,
                 icon: _icon,
                 amountCents: cents!,
-                dueDay: _hasDue ? due : null,
+                dueDay: due,
               )
             : c.copyWith(
                 name: name,
                 icon: _icon,
                 amountCents: cents,
-                dueDay: () => _hasDue ? due : null,
+                dueDay: () => due,
               ),
       ),
+    );
+  }
+
+  Widget _dueDayField() {
+    final field = _showsDue
+        ? _SheetField(
+            key: _dueField,
+            label: 'Due day',
+            cursor: _dueCursor,
+            controller: _due,
+            error: _dueError,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(2),
+            ],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _done(),
+          )
+        : const SizedBox(width: double.infinity);
+    if (Motion.reduced(context)) return field;
+    return AnimatedSize(
+      duration: Motion.medium,
+      curve: Motion.easeOut,
+      alignment: Alignment.topCenter,
+      child: field,
     );
   }
 
@@ -1515,25 +1572,18 @@ class _CategorySheetState extends State<_CategorySheet> {
             error: _nameError,
             maxLength: PlanCategory.maxNameLength,
             textCapitalization: TextCapitalization.words,
-            textInputAction: _hasDue
+            textInputAction: _showsDue
                 ? TextInputAction.next
                 : TextInputAction.done,
-            onSubmitted: _hasDue ? null : (_) => _done(),
+            // "Next" alone would stop on the switch row.
+            onSubmitted: (_) =>
+                _showsDue ? _dueCursor.focus.requestFocus() : _done(),
           ),
-          if (_hasDue)
-            _SheetField(
-              label: 'Due day',
-              cursor: _dueCursor,
-              controller: _due,
-              error: _dueError,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(2),
-              ],
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _done(),
-            ),
+          if (_hasDue) ...[
+            if (_canRepeat)
+              EveryMonthRow.sheet(on: _everyMonth, onChanged: _setEveryMonth),
+            _dueDayField(),
+          ],
           // Only expenses pick; every other group keeps its own icon.
           if (widget.group == BudgetGroup.expenses)
             _IconField(
@@ -1806,6 +1856,7 @@ class _IconChoice extends StatelessWidget {
 
 class _SheetField extends StatelessWidget {
   const _SheetField({
+    super.key,
     required this.label,
     required this.controller,
     required this.cursor,

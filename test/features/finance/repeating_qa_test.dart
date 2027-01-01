@@ -105,7 +105,11 @@ void main() {
     final repo = FixtureFinanceRepository(
       FinanceMonth(
         month: demoMonth.month,
-        categories: demoMonth.categories,
+        // Only the repeats' category, so no Budget bill is due beside them.
+        categories: [
+          for (final c in demoMonth.categories)
+            if (c.id == 'car' || c.group == BudgetGroup.expenses) c,
+        ],
         transactions: const [],
         repeating: [
           for (final id in ['a', 'b'])

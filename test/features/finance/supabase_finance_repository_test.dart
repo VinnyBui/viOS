@@ -118,7 +118,7 @@ void main() {
             _budget('eat', '2026-10-01', 30000),
             _budget('eat', '2026-11-01', 99999),
             _budget('pay', '2026-01-01', 200000),
-            _budget('charge', '2026-10-01', 12000),
+            {..._budget('charge', '2026-10-01', 12000), 'due_day': 8},
             _budget('new', '2026-11-01', 5000),
           ]),
           'transactions' => _json([
@@ -160,6 +160,15 @@ void main() {
     test('takes the latest budget on or before the month', () {
       expect(month.category('eat')!.budgetCents, 30000);
       expect(month.category('pay')!.budgetCents, 200000);
+    });
+
+    test('reads the due day', () {
+      expect(month.category('charge')!.dueDay, 8);
+      expect(month.category('eat')!.dueDay, isNull);
+      final budgets = requests.firstWhere(
+        (u) => u.pathSegments.last == 'category_budgets',
+      );
+      expect(budgets.queryParameters['select'], contains('due_day'));
     });
 
     test('leaves out categories whose budget starts later', () {

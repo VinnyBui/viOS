@@ -30,6 +30,7 @@ const _sheetCategories = [
   Category(
     id: 'claude',
     name: 'Claude',
+    dueDay: 1,
     group: BudgetGroup.bills,
     budgetCents: 2000,
     icon: CategoryIcon.bill,
@@ -37,6 +38,7 @@ const _sheetCategories = [
   Category(
     id: 'apple',
     name: 'Apple',
+    dueDay: 4,
     group: BudgetGroup.bills,
     budgetCents: 299,
     icon: CategoryIcon.bill,
@@ -44,6 +46,7 @@ const _sheetCategories = [
   Category(
     id: 'insurance',
     name: 'Car Insurance',
+    dueDay: 11,
     group: BudgetGroup.bills,
     budgetCents: 26227,
     icon: CategoryIcon.bill,
@@ -51,6 +54,7 @@ const _sheetCategories = [
   Category(
     id: 'car',
     name: 'Car Payment',
+    dueDay: 11,
     group: BudgetGroup.bills,
     budgetCents: 50000,
     icon: CategoryIcon.bill,
@@ -93,6 +97,7 @@ const _sheetCategories = [
   Category(
     id: 'discover',
     name: 'Discover Loan',
+    dueDay: 6,
     group: BudgetGroup.debt,
     budgetCents: 18000,
     icon: CategoryIcon.loan,
@@ -100,6 +105,7 @@ const _sheetCategories = [
   Category(
     id: 'student',
     name: 'Student Loan',
+    dueDay: 17,
     group: BudgetGroup.debt,
     budgetCents: 6000,
     icon: CategoryIcon.loan,
@@ -541,15 +547,6 @@ final emptyMonth = FinanceMonth(
   transactions: const [],
 );
 
-const _dueDays = {
-  'Claude': 1,
-  'Apple': 4,
-  'Car Insurance': 11,
-  'Car Payment': 11,
-  'Discover Loan': 6,
-  'Student Loan': 17,
-};
-
 BudgetPlan planOf(FinanceMonth month) => BudgetPlan(
   month: month.month,
   categories: [
@@ -560,7 +557,7 @@ BudgetPlan planOf(FinanceMonth month) => BudgetPlan(
         name: c.name,
         icon: c.icon,
         amountCents: c.budgetCents,
-        dueDay: _dueDays[c.name],
+        dueDay: c.dueDay,
       ),
   ],
 );

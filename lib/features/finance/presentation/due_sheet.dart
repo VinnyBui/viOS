@@ -8,13 +8,17 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/date_pill.dart' show ordinal;
 import '../../../core/widgets/press_scale.dart';
+import '../../fitness/domain/fitness.dart' show newId;
 import '../data/finance_providers.dart';
+import '../data/waiting_entries.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
 import '../domain/money.dart';
+import 'add_transaction_screen.dart' show groupName;
 import 'category_style.dart';
 import 'month_switcher.dart';
 import 'titled_message.dart';
+import 'waiting_month.dart';
 
 void showDueSheet(BuildContext context, DateTime month) {
   // The screen under the sheet says what was logged once the sheet is gone.
@@ -75,12 +79,16 @@ class _DueSheet extends ConsumerStatefulWidget {
 }
 
 class _DueSheetState extends ConsumerState<_DueSheet> {
-  /// Every repeat that has been listed, so a logged row can animate away.
-  final _known = <String, RepeatingEntry>{};
+  /// Everything that has been listed, so a logged row can animate away.
+  final _known = <String, DueItem>{};
   final _saving = <String>{};
 
   /// Logged from here, ahead of the month reloading.
   final _done = <String>{};
+
+  /// Kept across retries, so a save that landed without a reply isn't added
+  /// twice.
+  final _billEntryIds = <String, String>{};
 
   ({String message, String title, VoidCallback? onUndo, int id})? _bar;
   int _bars = 0;
@@ -110,8 +118,10 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
 
   bool get _open => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
-  Future<void> _log(RepeatingEntry repeat, String title) async {
-    if (_done.contains(repeat.id) || !_saving.add(repeat.id)) return;
+  Future<void> _log(DueItem item) async {
+    if (_done.contains(item.id) || !_saving.add(item.id)) return;
+    final title = item.title;
+    final repeat = item.repeat;
     setState(() {});
     // Held on to, so a sheet swiped away mid-save still finishes the job.
     final container = ProviderScope.containerOf(context, listen: false);
@@ -122,16 +132,34 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
     final month = widget.month;
     final date = month.year == today.year && month.month == today.month
         ? DateTime(today.year, today.month, today.day)
-        : DateTime(month.year, month.month, repeat.dueDay(month));
+        : DateTime(month.year, month.month, item.day);
 
     final Transaction? entry;
     try {
-      entry = await repository.logRepeat(repeat, date, title: title);
+      if (repeat != null) {
+        entry = await repository.logRepeat(repeat, date, title: title);
+      } else {
+        final bill = Transaction(
+          id: _billEntryIds.putIfAbsent(item.id, newId),
+          categoryId: item.categoryId,
+          amountCents: item.amountCents,
+          date: date,
+          createdAt: DateTime.now(),
+        );
+        await repository.addTransaction(
+          id: bill.id,
+          categoryId: bill.categoryId,
+          amountCents: bill.amountCents,
+          date: bill.date,
+          savedAt: bill.createdAt,
+        );
+        entry = bill;
+      }
     } catch (e) {
       final message = e is FinanceFailure
           ? e.message
           : "Couldn't log $title. Try again.";
-      _saving.remove(repeat.id);
+      _saving.remove(item.id);
       if (_open) {
         _show(message, title: title);
       } else {
@@ -140,19 +168,20 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
       return;
     }
 
-    _saving.remove(repeat.id);
+    _saving.remove(item.id);
     final left = !mounted
         ? 0
         : ref
                   .read(financeMonthProvider(month))
                   .value
-                  ?.dueRepeats(today)
-                  .where((r) => r.id != repeat.id && !_done.contains(r.id))
+                  ?.withWaiting(ref.read(waitingEntriesProvider))
+                  .dueItems(today)
+                  .where((d) => d.id != item.id && !_done.contains(d.id))
                   .length ??
               0;
     final stays = _open && left > 0;
     final closes = _open && left == 0;
-    if (mounted) setState(() => _done.add(repeat.id));
+    if (mounted) setState(() => _done.add(item.id));
     container.invalidate(financeMonthProvider);
     if (closes && mounted) Navigator.of(context).pop();
 
@@ -161,11 +190,7 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
     final logged = entry;
     final message = 'Logged ${formatMoney(logged.amountCents)} · $title';
     if (stays) {
-      _show(
-        message,
-        title: title,
-        onUndo: () => _undo(repeat.id, logged, title),
-      );
+      _show(message, title: title, onUndo: () => _undo(item.id, logged, title));
     } else {
       _tell(
         messenger,
@@ -190,11 +215,7 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
     }
   }
 
-  Future<void> _undo(
-    String repeatingId,
-    Transaction entry,
-    String title,
-  ) async {
+  Future<void> _undo(String itemId, Transaction entry, String title) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = widget.messenger;
     _clearBar();
@@ -211,32 +232,29 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
       }
       return;
     }
-    if (mounted) setState(() => _done.remove(repeatingId));
+    _billEntryIds.remove(itemId);
+    if (mounted) setState(() => _done.remove(itemId));
     container.invalidate(financeMonthProvider);
   }
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(financeMonthProvider(widget.month)).value;
+    final data = ref.watchMonth(widget.month).value;
     if (data == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final today = ref.watch(todayProvider);
     final past = widget.month.isBefore(DateTime(today.year, today.month));
-    final due = data.dueRepeats(today);
-    for (final r in due) {
-      _known[r.id] = r;
+    final due = data.dueItems(today);
+    for (final d in due) {
+      _known[d.id] = d;
     }
-    final dueIds = {for (final r in due) r.id};
-    bool shown(RepeatingEntry r) =>
-        dueIds.contains(r.id) && !_done.contains(r.id);
+    final dueIds = {for (final d in due) d.id};
+    bool shown(DueItem d) => dueIds.contains(d.id) && !_done.contains(d.id);
     final rows = _known.values.toList()
       ..sort((a, b) {
-        final byDay = a.dueDay(widget.month) - b.dueDay(widget.month);
+        final byDay = a.day - b.day;
         if (byDay != 0) return byDay;
-        return data
-            .repeatTitle(a)
-            .toLowerCase()
-            .compareTo(data.repeatTitle(b).toLowerCase());
+        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
       });
     final first = rows.where(shown).firstOrNull?.id;
     final colors = CategoryColors(data.categories);
@@ -265,24 +283,26 @@ class _DueSheetState extends ConsumerState<_DueSheet> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (final r in rows)
-                    if (data.category(r.categoryId) case final c?)
+                  for (final d in rows)
+                    if (data.category(d.categoryId) case final c?)
                       _Leaving(
-                        key: ValueKey(r.id),
-                        shown: shown(r),
+                        key: ValueKey(d.id),
+                        shown: shown(d),
                         child: _Row(
-                          ruled: r.id != first,
+                          ruled: d.id != first,
                           category: c,
                           color: colors.of(c),
-                          title: data.repeatTitle(r),
+                          title: d.title,
+                          // A bill's title is already its category's name.
+                          source: d.repeat == null
+                              ? groupName(c.group)
+                              : c.name,
                           when: past
                               ? 'Not logged'
                               : '${c.group == BudgetGroup.income ? 'Expected' : 'Due'}'
-                                    ' the ${ordinal(r.dueDay(widget.month))}',
-                          amount: formatMoney(r.amountCents),
-                          onLog: _saving.contains(r.id)
-                              ? null
-                              : () => _log(r, data.repeatTitle(r)),
+                                    ' the ${ordinal(d.day)}',
+                          amount: formatMoney(d.amountCents),
+                          onLog: _saving.contains(d.id) ? null : () => _log(d),
                         ),
                       ),
                 ],
@@ -391,6 +411,7 @@ class _Row extends StatelessWidget {
     required this.category,
     required this.color,
     required this.title,
+    required this.source,
     required this.when,
     required this.amount,
     required this.onLog,
@@ -399,7 +420,7 @@ class _Row extends StatelessWidget {
   final bool ruled;
   final Category category;
   final Color color;
-  final String title, when, amount;
+  final String title, source, when, amount;
 
   final VoidCallback? onLog;
 
@@ -430,7 +451,7 @@ class _Row extends StatelessWidget {
               return width;
             }
 
-            final meta = '${category.name} · $when';
+            final meta = '$source · $when';
             final amountWidth = widthOf(amount, text.titleMedium);
             final share = constraints.maxWidth * 0.4;
             // The tile, both gaps and whatever the right-hand column takes.

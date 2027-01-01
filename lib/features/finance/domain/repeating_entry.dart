@@ -23,9 +23,11 @@ class RepeatingEntry {
   /// its entry, so it's due from the month after.
   final DateTime startsMonth;
 
-  /// The due day in [month]: the 31st is the 30th in November.
-  int dueDay(DateTime month) {
-    final last = DateTime(month.year, month.month + 1, 0).day;
-    return dayOfMonth < last ? dayOfMonth : last;
-  }
+  int dueDay(DateTime month) => dayInMonth(dayOfMonth, month);
+}
+
+/// [day] as a date [month] has: the 31st is the 30th in November.
+int dayInMonth(int day, DateTime month) {
+  final last = DateTime(month.year, month.month + 1, 0).day;
+  return day < last ? day : last;
 }

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
+import 'package:vi_os/features/finance/domain/finance_repository.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
@@ -142,7 +143,128 @@ Future<void> _openSheet(WidgetTester tester, String card) async {
 
 Finder _log(String title) => find.bySemanticsLabel(RegExp('^Log $title,'));
 
+/// The first save lands but its reply is lost.
+class _LostReply extends FixtureFinanceRepository {
+  _LostReply(super.month);
+
+  final ids = <String>[];
+  Completer<void>? gate;
+
+  @override
+  Future<void> addTransaction({
+    required String id,
+    required String categoryId,
+    required int amountCents,
+    required DateTime date,
+    String note = '',
+    String? location,
+    bool everyMonth = false,
+    List<ReceiptLine> items = const [],
+    String? splitBillId,
+    DateTime? savedAt,
+  }) async {
+    ids.add(id);
+    await gate?.future;
+    await super.addTransaction(
+      id: id,
+      categoryId: categoryId,
+      amountCents: amountCents,
+      date: date,
+      savedAt: savedAt,
+    );
+    if (ids.length == 1 && gate == null) {
+      throw const FinanceFailure("Couldn't save it. Try again.");
+    }
+  }
+}
+
+FinanceMonth _bills() => FinanceMonth(
+  month: DateTime(2026, 10),
+  categories: const [
+    Category(
+      id: 'net',
+      name: 'Internet',
+      group: BudgetGroup.bills,
+      budgetCents: 6000,
+      icon: CategoryIcon.bill,
+      dueDay: 5,
+    ),
+    Category(
+      id: 'loan',
+      name: 'Car Loan',
+      group: BudgetGroup.debt,
+      budgetCents: 4500,
+      icon: CategoryIcon.loan,
+      dueDay: 8,
+    ),
+    // Home lists what's due only once there's an expense budget.
+    Category(
+      id: 'eat',
+      name: 'Eat Out',
+      group: BudgetGroup.expenses,
+      budgetCents: 30000,
+      icon: CategoryIcon.food,
+    ),
+  ],
+  transactions: const [],
+);
+
 void main() {
+  testWidgets('a bill is logged for its plan today, and Undo removes it', (
+    tester,
+  ) async {
+    final repository = FixtureFinanceRepository(_bills());
+    await _pump(tester, repository);
+    await _openSheet(tester, '2 due');
+    expect(find.text('Bills · Due the 5th'), findsOneWidget);
+    expect(find.text('Debt · Due the 8th'), findsOneWidget);
+
+    await tester.tap(_log('Internet'));
+    await tester.pumpAndSettle();
+    final entry = repository.month.transactions.single;
+    expect(entry.categoryId, 'net');
+    expect(entry.amountCents, 6000);
+    expect(entry.date, DateTime(2026, 10, 24));
+    expect(entry.note, '');
+    expect(find.text(r'Logged $60.00 · Internet'), findsOneWidget);
+    expect(_log('Internet'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(repository.month.transactions, isEmpty);
+    expect(_log('Internet'), findsOneWidget);
+  });
+
+  testWidgets('trying a bill again after a failure reuses the id', (
+    tester,
+  ) async {
+    final repository = _LostReply(_bills());
+    await _pump(tester, repository);
+    await _openSheet(tester, '2 due');
+    await tester.tap(_log('Internet'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't save it. Try again."), findsOneWidget);
+
+    await tester.tap(_log('Internet'));
+    await tester.pumpAndSettle();
+    expect(repository.ids, hasLength(2));
+    expect(repository.ids.toSet(), hasLength(1));
+    expect(repository.month.transactions, hasLength(1));
+  });
+
+  testWidgets('a double tap on a bill adds one', (tester) async {
+    final repository = _LostReply(_bills())..gate = Completer<void>();
+    await _pump(tester, repository);
+    await _openSheet(tester, '2 due');
+    await tester.tap(_log('Internet'));
+    await tester.pump();
+    await tester.tap(_log('Internet'), warnIfMissed: false);
+    repository.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(repository.ids, hasLength(1));
+    expect(repository.month.transactions, hasLength(1));
+  });
+
   testWidgets('the card counts and totals money going out', (tester) async {
     await _pump(tester, FixtureFinanceRepository(_month([_rent, _phone])));
     expect(find.text('2 due'), findsOneWidget);

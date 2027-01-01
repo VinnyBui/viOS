@@ -47,7 +47,9 @@ class SupabaseFinanceRepository implements FinanceRepository {
         _client.from('categories').select('id, group, name, icon, sort_order'),
         _client
             .from('category_budgets')
-            .select('category_id, effective_month, amount_cents, removed')
+            .select(
+              'category_id, effective_month, amount_cents, due_day, removed',
+            )
             .lte('effective_month', _date(first)),
         _client
             .from('transactions')
@@ -69,7 +71,11 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
     final planned = [
       for (final (row, budget) in _inPlan(categories, budgets, first))
-        _category(row, budgetCents: (budget['amount_cents'] as num).toInt()),
+        _category(
+          row,
+          budgetCents: (budget['amount_cents'] as num).toInt(),
+          dueDay: (budget['due_day'] as num?)?.toInt(),
+        ),
     ];
     final plannedIds = {for (final c in planned) c.id};
 
@@ -454,14 +460,18 @@ class SupabaseFinanceRepository implements FinanceRepository {
     );
   }
 
-  static Category _category(Map<String, dynamic> row, {int budgetCents = 0}) =>
-      Category(
-        id: row['id'] as String,
-        name: row['name'] as String,
-        group: BudgetGroup.values.byName(row['group'] as String),
-        budgetCents: budgetCents,
-        icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
-      );
+  static Category _category(
+    Map<String, dynamic> row, {
+    int budgetCents = 0,
+    int? dueDay,
+  }) => Category(
+    id: row['id'] as String,
+    name: row['name'] as String,
+    group: BudgetGroup.values.byName(row['group'] as String),
+    budgetCents: budgetCents,
+    icon: CategoryIcon.fromName(row['icon'] as String? ?? ''),
+    dueDay: dueDay,
+  );
 
   /// (category, budget row) pairs, in group then sheet order.
   ///

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -537,6 +538,18 @@ void main() {
       expect(month.transactions.single.id, 'a');
       expect(month.categories, isNotEmpty);
     });
+  });
+
+  test('a kept month keeps each due day, and an old copy still loads', () {
+    final json = jsonDecode(jsonEncode(monthToJson(freshMonth)));
+    final month = monthFromJson(json as Map<String, Object?>);
+    expect(month.category('claude')!.dueDay, 1);
+    expect(month.category('pay')!.dueDay, isNull);
+
+    for (final c in json['categories'] as List) {
+      (c as Map).remove('due');
+    }
+    expect(monthFromJson(json).category('claude')!.dueDay, isNull);
   });
 
   group('a weak signal', () {

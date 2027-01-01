@@ -599,7 +599,7 @@ class _MonthBody extends ConsumerWidget {
     final title =
         picked?.name ?? (group == null ? 'Recent' : _groupName(group));
     // The whole month's, whatever Recent is filtered to.
-    final repeats = month.dueRepeats(today);
+    final dueItems = month.dueItems(today);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -620,14 +620,14 @@ class _MonthBody extends ConsumerWidget {
           ),
         ),
         phoneLines,
-        if (repeats.isNotEmpty)
+        if (dueItems.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: _Rise(
               delay: Motion.stagger,
               child: _DueCard(
                 month: month,
-                due: repeats,
+                due: dueItems,
                 past: past,
                 onTap: () => showDueSheet(context, viewed),
               ),
@@ -1633,14 +1633,14 @@ class _DueCard extends StatelessWidget {
   });
 
   final FinanceMonth month;
-  final List<RepeatingEntry> due;
+  final List<DueItem> due;
   final bool past;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    bool income(RepeatingEntry r) =>
+    bool income(DueItem r) =>
         month.category(r.categoryId)?.group == BudgetGroup.income;
     final out = due.where((r) => !income(r)).toList();
     final expected = due.length - out.length;

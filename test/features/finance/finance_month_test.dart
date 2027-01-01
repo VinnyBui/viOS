@@ -230,6 +230,109 @@ void main() {
     });
   });
 
+  group('dueItems bills', () {
+    Category bill(
+      String id, {
+      int? dueDay = 16,
+      int cents = 4500,
+      BudgetGroup group = BudgetGroup.bills,
+      String? name,
+    }) => Category(
+      id: id,
+      name: name ?? id,
+      group: group,
+      budgetCents: cents,
+      icon: CategoryIcon.bill,
+      dueDay: dueDay,
+    );
+
+    FinanceMonth monthOf(
+      List<Category> categories, {
+      DateTime? month,
+      List<Transaction> transactions = const [],
+      List<RepeatingEntry> repeating = const [],
+    }) => FinanceMonth(
+      month: month ?? DateTime(2026, 10),
+      categories: categories,
+      transactions: transactions,
+      repeating: repeating,
+    );
+
+    List<String> due(FinanceMonth month, DateTime today) => [
+      for (final d in month.dueItems(today)) d.id,
+    ];
+
+    final today = DateTime(2026, 10, 24);
+
+    test('shows from 7 days before its day until the month ends', () {
+      final month = monthOf([bill('a')]);
+      expect(due(month, DateTime(2026, 10, 8)), isEmpty);
+      expect(due(month, DateTime(2026, 10, 9)), ['bill:a']);
+      expect(due(month, DateTime(2026, 10, 31)), ['bill:a']);
+      final item = month.dueItems(today).single;
+      expect(item.categoryId, 'a');
+      expect(item.amountCents, 4500);
+      expect(item.title, 'a');
+      expect(item.repeat, isNull);
+    });
+
+    test('day 31 falls on the last day of a short month', () {
+      final month = monthOf([bill('a', dueDay: 31)], month: DateTime(2026, 11));
+      expect(due(month, DateTime(2026, 11, 22)), isEmpty);
+      expect(month.dueItems(DateTime(2026, 11, 23)).single.day, 30);
+    });
+
+    test('is cleared by any entry in its category, whatever the amount', () {
+      final month = monthOf(
+        [bill('a')],
+        transactions: [
+          Transaction(id: 't', categoryId: 'a', amountCents: 1, date: today),
+        ],
+      );
+      expect(due(month, today), isEmpty);
+      expect(due(month.without({'t'}), today), ['bill:a']);
+    });
+
+    test('hides at \$0, with no day, and outside bills and debt', () {
+      final month = monthOf([
+        bill('zero', cents: 0),
+        bill('noday', dueDay: null),
+        bill('food', group: BudgetGroup.expenses),
+        bill('save', group: BudgetGroup.savings),
+        bill('loan', group: BudgetGroup.debt),
+      ]);
+      expect(due(month, today), ['bill:loan']);
+    });
+
+    test('is only in the current month', () {
+      for (final m in [DateTime(2026, 9), DateTime(2026, 11)]) {
+        expect(due(monthOf([bill('a')], month: m), today), isEmpty);
+      }
+    });
+
+    test('is left to its category\'s repeats, and sorts among them', () {
+      RepeatingEntry repeat(String id, String category, int day) =>
+          RepeatingEntry(
+            id: id,
+            categoryId: category,
+            amountCents: 100,
+            note: id,
+            dayOfMonth: day,
+            startsMonth: DateTime(2026, 8),
+          );
+      final month = monthOf(
+        [
+          bill('own'),
+          bill('b', dueDay: 5, name: 'beta'),
+          bill('z', dueDay: 2, name: 'Zed'),
+          bill('other', dueDay: null),
+        ],
+        repeating: [repeat('mine', 'own', 5), repeat('Alpha', 'other', 5)],
+      );
+      expect(due(month, today), ['bill:z', 'Alpha', 'bill:b', 'mine']);
+    });
+  });
+
   group('trouble order', () {
     FinanceMonth monthOf(Map<String, (int, int)> plan) => FinanceMonth(
       month: DateTime(2026, 10),
