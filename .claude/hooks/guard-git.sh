@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Bash and PowerShell. Exit 2 blocks the command.
-# - No push to main: changes go through /land.
+# - No push to main: changes go through /ship.
 # - No commit or push while the changes hold a secret Supabase key.
 # Plain bash, sed and grep only: the owner's PC may not have jq.
 # Test: bash .claude/hooks/guard-git-test.sh
@@ -33,7 +33,7 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || root="$(dirname "$0")/../..
 cd "$root" || exit 0
 
 block() { echo "Blocked: $1" >&2; exit 2; }
-to_main='Nothing is pushed to main directly. Push one commit to a land/ branch instead (see the land skill).'
+to_main='Nothing is pushed to main directly. Push one commit to a land/ branch instead (see the ship skill).'
 
 while IFS= read -r call; do
   [ -n "$call" ] || continue

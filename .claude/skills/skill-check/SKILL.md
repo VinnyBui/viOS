@@ -20,4 +20,4 @@ Three tasks are a hint, not proof. Say so when reporting.
 2. **Score.** Read `design-principles/picks.md`: how often did the recommendation match the owner's pick, by kind? Under 10 rows, say it's too early.
 3. **Find friction** in the month: reviewer blocks, reverts, things the owner corrected twice.
 4. Pick the one edit most likely to help, or one rule that looks unused, and test it as above. One per month.
-5. **Report** the score, the test and the exact wording to add or cut. The owner decides; skills land only with their yes.
+5. **Report** the score, the test and the exact wording to add or cut. The owner decides; skills ship only with their yes.

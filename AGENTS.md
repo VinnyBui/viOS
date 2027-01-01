@@ -10,11 +10,11 @@ viOS is one Android app that is the hub for its owner's day-to-day life. A few f
 - A question isn't a go-ahead: answer it and wait.
 - Before designing tables or screens for a module, ask what the owner wants to see. Don't guess.
 - The owner decides looks, features, live database changes, and edits to skills and agents. Bug fixes with one clear right answer go ahead without asking.
-- Nothing is pushed to `main` directly. Every change goes through `/land`.
+- Nothing is pushed to `main` directly. Every change goes through `/ship`.
 
 ## What the code doesn't show
 
-- App changes that land on `main` build and publish a release on their own. Everyone gets it through Obtainium, with the commit's `## What's new` section as the note. To sign release builds on a new PC, run `scripts/setup-release-signing.ps1` once.
+- App changes that reach `main` build and publish a release on their own. Everyone gets it through Obtainium, with the commit's `## What's new` section as the note. To sign release builds on a new PC, run `scripts/setup-release-signing.ps1` once.
 - Sign-ups are off. The owner creates each account in the Supabase dashboard, so there is no sign-up screen to build.
 - Per-user settings live in Supabase Auth `user_metadata`. Users can edit it themselves, so never use it in RLS or for any permission.
 - `docs/specs/` holds only features in progress. A spec is deleted once its feature ships.
@@ -25,7 +25,7 @@ viOS is one Android app that is the hub for its owner's day-to-day life. A few f
 The main session is PM and tech lead, and the only one that talks to the owner. Subagents do the work and return short reports. They never ask the owner, commit or push, and put open questions under "Needs owner".
 
 - **New idea:** `/empirical-research`. **New screen, or a change to what a screen shows:** `/feature`. **Small visible change:** `/tweak`. The owner decides at every ★.
-- **Landing:** `/land`. A change is done when its commit is on `main` and, for app changes, the release is published. Changes under `.github/` go through a pull request the owner merges. An open issue labelled `loops-paused` stops all landings and loops.
+- **Shipping:** `/ship`. A change is done when its commit is on `main` and, for app changes, the release is published. Changes under `.github/` go through a pull request the owner merges. An open issue labelled `loops-paused` stops all shipping and loops.
 - **Token use:** do work of about a dozen tool calls or fewer in the main session, not an agent. Give each agent one scoped brief with exact file paths. The full `flutter analyze` and `flutter test` run once, in QA.
 
 ## Commands

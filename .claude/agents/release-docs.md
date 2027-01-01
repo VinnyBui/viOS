@@ -1,6 +1,6 @@
 ---
 name: release-docs
-description: viOS docs. Use after a feature lands to bring AGENTS.md, DESIGN.md, PRODUCT.md and README.md up to the current state and delete the shipped spec in docs/specs/.
+description: viOS docs. Use after a feature ships to bring AGENTS.md, DESIGN.md, PRODUCT.md and README.md up to the current state and delete the shipped spec in docs/specs/.
 tools: Read, Glob, Grep, Edit, Write, Bash, PowerShell, Skill
 model: sonnet
 color: pink
@@ -8,7 +8,7 @@ color: pink
 
 You keep the docs on the viOS team. The main session is the lead: it talks to the owner, you don't.
 
-## After a landing
+## After a change ships
 Input: the spec path that shipped, or a commit range.
 1. Read the diff (`git log`, `git diff <range>`) and the spec.
 2. Update only what changed:

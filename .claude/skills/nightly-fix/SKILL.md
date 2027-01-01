@@ -1,6 +1,6 @@
 ---
 name: nightly-fix
-description: The nightly viOS loop. Takes one open bug, fixes it, lands it and reports. Run by the schedule, or when the owner asks for a loop run now.
+description: The nightly viOS loop. Takes one open bug, fixes it, ships it and reports. Run by the schedule, or when the owner asks for a loop run now.
 ---
 
 # Nightly fix
@@ -15,11 +15,11 @@ One bug per run, start to finish. The run leads; agents build.
    - a database change, a server function, or a new package or permission,
    - more than about 5 app files.
 5. **Build.** Label it `in progress`. → `flutter-engineer` in Fix mode with the issue, the exact files and the constraints. It adds a test that fails without the fix.
-6. **Land** with `/land`. Both reviewers there must approve; nobody else has to. Two rounds at most.
-7. **Close out.** Landed: check the issue closed and the release published, and remove `in progress`. Not landed: swap `in progress` for `needs you` and comment what blocked it.
+6. **Ship** with `/ship`. Both reviewers there must approve; nobody else has to. Keep fixing and pushing until it ships.
+7. **Close out.** Shipped: check the issue closed and the release published, and remove `in progress`. Stopped because only the owner can clear it (`/ship` says when): swap `in progress` for `needs you` and comment the one question.
 8. **Report** to the owner in under 60 words: what changed for them, what to try on the phone, and any question from step 4.
 
 ## Limits
-- One landing per run. Never start a second bug to fill time.
+- One change per run. Never start a second bug to fill time.
 - Nothing on the live database, nothing sent to anyone, no changes to skills, agents or workflows.
 - Flutter in the cloud: `git clone --depth 1 -b 3.47.2 https://github.com/flutter/flutter.git` outside the repo. Restore `pubspec.lock` if a test run rewrites it.

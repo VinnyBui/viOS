@@ -40,7 +40,7 @@ Run `/device-check` with the owner. Fix what it finds through `flutter-engineer`
 Run `/security-review` on the branch.
 
 ## 8. App Map
-→ `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`. Leave the feature page in place until the owner signs off after it lands.
+→ `map-keeper`: re-render the new and changed screens, swap them onto the App Map, rename the artboard `· Shipped Mon YYYY`. Leave the feature page in place until the owner signs off after it ships.
 
 ## Token budget
 - Brief each agent once, with every instruction and all feedback in one message. A rerun rebuilds its whole context.
@@ -49,6 +49,6 @@ Run `/security-review` on the branch.
 - After steps 4, 6 and 8, tell the owner this is a good point to `/compact` or start a fresh session. The spec holds the state.
 
 ## 9. ★ Approve and close
-Report what every step found (and which couldn't run). Ask the owner to approve. Their yes covers landing: squash to one commit and run `/land`.
-→ `release-docs` (spec path): updates the docs and deletes the spec. Add the feature's row to `project-goals`. Land those as a second commit, the same way.
-Once landed and the owner signs off: move the finished boards onto the App Map page and delete the feature page.
+Report what every step found (and which couldn't run). Ask the owner to approve. Their yes covers shipping: squash to one commit and run `/ship`.
+→ `release-docs` (spec path): updates the docs and deletes the spec. Add the feature's row to `project-goals`. Ship those as a second commit, the same way.
+Once shipped and the owner signs off: move the finished boards onto the App Map page and delete the feature page.
