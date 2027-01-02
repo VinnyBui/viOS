@@ -80,9 +80,10 @@ class _Keys {
   _Keys(String? user)
     : active = 'fitness.${user ?? 'none'}.active',
       pending = 'fitness.${user ?? 'none'}.pending',
-      log = 'fitness.${user ?? 'none'}.log';
+      log = 'fitness.${user ?? 'none'}.log',
+      deleted = 'fitness.${user ?? 'none'}.deleted';
 
-  final String active, pending, log;
+  final String active, pending, log, deleted;
 
   /// Data kept before it was filed by user goes to the first person to sign
   /// in afterwards, and is gone from the shared keys either way.
@@ -139,6 +140,25 @@ Future<void> _writePending(
         ]),
 );
 
+/// Ids deleted on this phone that the server may still hold.
+typedef _Deleted = ({Set<String> workouts, Set<String> exercises});
+
+_Deleted _readDeleted(FitnessStore store, _Keys keys) {
+  final raw = store.read(keys.deleted);
+  if (raw != null) {
+    try {
+      final json = jsonDecode(raw) as Map;
+      return (
+        workouts: {...(json['workouts'] as List).cast<String>()},
+        exercises: {...(json['exercises'] as List).cast<String>()},
+      );
+    } on Object {
+      // Corrupt: start again.
+    }
+  }
+  return (workouts: <String>{}, exercises: <String>{});
+}
+
 /// Counts changes to the workouts waiting to upload, for the retry timer.
 final fitnessQueueChangesProvider = NotifierProvider<QueueChanges, int>(
   QueueChanges.new,
@@ -186,6 +206,21 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     return written;
   }
 
+  /// Like [_mutatePending]: nothing awaits between the read and the write.
+  Future<void> _mutateDeleted(void Function(_Deleted) change) {
+    final deleted = _readDeleted(_store, _keys);
+    change(deleted);
+    return _store.write(
+      _keys.deleted,
+      deleted.workouts.isEmpty && deleted.exercises.isEmpty
+          ? null
+          : jsonEncode({
+              'workouts': [...deleted.workouts],
+              'exercises': [...deleted.exercises],
+            }),
+    );
+  }
+
   /// The upload or edit running now.
   Future<void>? _busy;
 
@@ -214,13 +249,31 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     _stuck.clear();
     await _upload(repo);
     FitnessLog log;
+    var fromServer = true;
     try {
       log = await repo.load();
-      await _store.write(_keys.log, jsonEncode(log.toJson()));
     } on FitnessFailure {
       final cached = _cached();
       if (cached == null) rethrow;
       log = cached;
+      fromServer = false;
+    }
+    // Read after the load, so a delete made while it ran still counts.
+    final deleted = _readDeleted(_store, _keys);
+    final landed = [
+      if (fromServer)
+        for (final id in deleted.workouts)
+          if (log.session(id) != null) id,
+    ];
+    log = deleted.workouts.fold(log, (l, id) => l.without(id));
+    log = deleted.exercises.fold(log, (l, id) => l.withoutExercise(id));
+    await _store.write(_keys.log, jsonEncode(log.toJson()));
+    for (final id in landed) {
+      try {
+        await repo.delete(id);
+      } on FitnessFailure {
+        // The next load tries again.
+      }
     }
     final pending = _queue;
     final merged = log.merge(
@@ -265,6 +318,18 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
   Future<void> _upload(FitnessRepository repo, {bool skipStuck = false}) =>
       _inTurn(() async {
         final keys = _keys;
+        // Before any workout: the server files a new exercise under one of
+        // the same name, so a later delete would take the new sets with it.
+        for (final id in _readDeleted(_store, keys).exercises) {
+          if (keys.pending != _keys.pending) return;
+          try {
+            await repo.deleteExercise(id);
+          } on FitnessFailure catch (f) {
+            if (!f.permanent) return;
+          }
+          if (keys.pending != _keys.pending) return;
+          await _mutateDeleted((d) => d.exercises.remove(id));
+        }
         for (final next in _queue) {
           // Someone else signed in: these aren't theirs to send.
           if (keys.pending != _keys.pending) return;
@@ -325,6 +390,11 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     final repo = ref.read(fitnessRepositoryProvider);
     await _upload(repo);
     if (_queue.any((p) => !_stuck.contains(p.session.id))) throw _offline;
+    if (_readDeleted(_store, _keys).exercises.isNotEmpty) {
+      throw const FitnessFailure(
+        'No connection. Check your internet and try again.',
+      );
+    }
     return repo;
   }
 
@@ -514,6 +584,9 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     (log) => log.without(workoutId),
     (_) => null,
     (repo) => repo.delete(workoutId),
+    // Kept for good: a timed-out upload isn't cancelled and can land even
+    // after a server delete. Workout ids are never reused.
+    onQueued: () => _mutateDeleted((d) => d.workouts.add(workoutId)),
   );
 
   /// Deletes an exercise everywhere: the server (unless it never got
@@ -535,7 +608,19 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
           rethrow;
         }
       }
+      if (onlyHere) {
+        // A timed-out upload may have put it on the server all the same.
+        await _mutateDeleted((d) => d.exercises.add(exerciseId));
+      }
       // The queue may have changed while the server was answering.
+      final emptied = [
+        for (final p in _queue)
+          if (p.session.withoutExercise(exerciseId).exercises.isEmpty)
+            p.session.id,
+      ];
+      if (emptied.isNotEmpty) {
+        unawaited(_mutateDeleted((d) => d.workouts.addAll(emptied)));
+      }
       await _mutatePending(
         (all) => [
           for (final p in all)
@@ -552,7 +637,7 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
       );
       await _store.write(_keys.log, jsonEncode(state.value!.toJson()));
       // The upload's reload may have read the server before the delete.
-      if (waited) ref.invalidateSelf();
+      if (waited || onlyHere) ref.invalidateSelf();
     });
   }
 
@@ -563,19 +648,23 @@ class FitnessLogNotifier extends AsyncNotifier<FitnessLog> {
     String workoutId,
     FitnessLog Function(FitnessLog) onLog,
     Pending? Function(Pending) onPending,
-    Future<void> Function(FitnessRepository) onServer,
-  ) async {
+    Future<void> Function(FitnessRepository) onServer, {
+    Future<void> Function()? onQueued,
+  }) async {
     final before = state.value ?? FitnessLog.empty;
     state = AsyncData(onLog(before));
     final waited = _busy != null;
     await _inTurn(() async {
       if (_queue.any((p) => p.session.id == workoutId)) {
+        await onQueued?.call();
         await _mutatePending(
           (all) => [
             for (final p in all)
               if (p.session.id != workoutId) p else ?onPending(p),
           ],
         );
+        // The server may hold a copy from an upload that timed out.
+        if (onQueued != null) ref.invalidateSelf();
         return;
       }
       try {

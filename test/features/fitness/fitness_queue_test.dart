@@ -17,6 +17,10 @@ class _Repo extends FakeFitnessRepository {
   /// Workout ids the server refuses outright, like a constraint violation.
   final rejected = <String>{};
 
+  /// The next upload reaches the server, but the connection drops before the
+  /// answer gets back.
+  var loseAnswer = false;
+
   @override
   Future<void> save(Workout session, List<Exercise> exercises) async {
     if (gate case final g?) await g.future;
@@ -26,17 +30,43 @@ class _Repo extends FakeFitnessRepository {
         permanent: true,
       );
     }
-    await super.save(session, exercises);
+    // Like save_workout: a new exercise is filed under one of the same name.
+    var filed = session;
+    final fresh = <Exercise>[];
+    for (final e in exercises) {
+      final same = this.exercises
+          .where((x) => nameKey(x.name) == nameKey(e.name))
+          .firstOrNull;
+      if (same == null) {
+        fresh.add(e);
+      } else {
+        filed = filed.withExerciseId(e.id, same.id);
+      }
+    }
+    await super.save(filed, fresh);
+    if (loseAnswer) {
+      loseAnswer = false;
+      failWith = _offline;
+      throw const FitnessFailure(_offline);
+    }
   }
 }
 
-Workout _workout(String id, String name, int day) => Workout(
+const _offline = 'No connection. Check your internet and try again.';
+const _curl = Exercise(id: 'curl', name: 'Curl');
+
+Workout _workout(
+  String id,
+  String name,
+  int day, {
+  String exercise = 'bench',
+}) => Workout(
   id: id,
   name: name,
   startedAt: DateTime(2026, 11, day, 18),
   finishedAt: DateTime(2026, 11, day, 19),
   exercises: [
-    ExerciseSets(exerciseId: 'bench', sets: [set('$id-a', 100, 10)]),
+    ExerciseSets(exerciseId: exercise, sets: [set('$id-a', 100, 10)]),
   ],
 );
 
@@ -176,6 +206,117 @@ void main() {
 
       expect(c.read(pendingUploadsProvider), 2);
       expect(c.read(stuckUploadsProvider), 0);
+    });
+  });
+
+  group('deleted after an upload whose answer was lost', () {
+    Future<FitnessLog> read(ProviderContainer c) =>
+        c.read(fitnessLogProvider.future);
+
+    Iterable<String> ids(Iterable<Workout> workouts) =>
+        workouts.map((w) => w.id);
+
+    /// Finishes workout `a`, which reaches the server but stays queued.
+    Future<ProviderContainer> lose({Exercise exercise = bench}) async {
+      final c = make();
+      await read(c);
+      repo.loseAnswer = true;
+      await c.read(fitnessLogProvider.notifier).finished(
+        _workout('a', 'Alpha', 1, exercise: exercise.id),
+        [exercise],
+      );
+      await read(c);
+      expect(ids(repo.workouts), contains('a'));
+      expect(c.read(pendingUploadsProvider), 1);
+      return c;
+    }
+
+    test('a deleted workout does not come back', () async {
+      final c = await lose();
+      repo.failWith = null;
+      await c.read(fitnessLogProvider.notifier).delete('a');
+      await read(c);
+
+      expect(ids((await read(make())).sessions), isNot(contains('a')));
+      expect(ids(repo.workouts), isNot(contains('a')));
+    });
+
+    test('deleted offline, it leaves the server once back online', () async {
+      final c = await lose();
+      await c.read(fitnessLogProvider.notifier).delete('a');
+      expect(ids((await read(c)).sessions), isNot(contains('a')));
+      expect(ids((await read(make())).sessions), isNot(contains('a')));
+      expect(ids(repo.workouts), contains('a'));
+
+      repo.failWith = null;
+      expect(ids((await read(make())).sessions), isNot(contains('a')));
+      expect(ids(repo.workouts), isNot(contains('a')));
+    });
+
+    test('an upload landing after the delete is deleted too', () async {
+      final c = make();
+      await read(c);
+      repo.failWith = _offline;
+      final late = _workout('a', 'Alpha', 1);
+      await c.read(fitnessLogProvider.notifier).finished(late, const [bench]);
+      await read(c);
+      repo.failWith = null;
+      await c.read(fitnessLogProvider.notifier).delete('a');
+      await read(c);
+      await repo.save(late, const [bench]);
+
+      expect(ids((await read(make())).sessions), isNot(contains('a')));
+      expect(ids(repo.workouts), isNot(contains('a')));
+    });
+
+    test('a deleted exercise does not come back, nor its workout', () async {
+      final c = await lose(exercise: _curl);
+      await c.read(fitnessLogProvider.notifier).deleteExercise('curl');
+      await read(c);
+      repo.failWith = null;
+
+      final log = await read(make());
+      expect(log.exercise('curl'), isNull);
+      expect(ids(log.sessions), isNot(contains('a')));
+      expect(repo.exercises.map((e) => e.id), isNot(contains('curl')));
+      expect(ids(repo.workouts), isNot(contains('a')));
+    });
+
+    test('a new exercise of the same name keeps its sets', () async {
+      final c = await lose(exercise: _curl);
+      final notifier = c.read(fitnessLogProvider.notifier);
+      await notifier.deleteExercise('curl');
+      await read(c);
+      await notifier.finished(
+        _workout('b', 'Beta', 2, exercise: 'curl2'),
+        const [Exercise(id: 'curl2', name: 'Curl')],
+      );
+      await read(c);
+      repo.failWith = null;
+
+      await read(make());
+      final log = await read(make());
+      expect(log.session('b')?.exercises.single.exerciseId, 'curl2');
+      expect(ids(repo.workouts), contains('b'));
+      expect(ids(repo.workouts), isNot(contains('a')));
+    });
+
+    test('an open workout holding the deleted exercise is kept', () async {
+      final c = await lose(exercise: _curl);
+      final workout = c.read(workoutProvider.notifier)..startFresh('Arms');
+      final before = await read(c);
+      workout.change((w) => w.add(_curl, before).logSet());
+      final open = c.read(workoutProvider)!.id;
+      await c.read(fitnessLogProvider.notifier).deleteExercise('curl');
+      await read(c);
+      await workout.finish();
+      await read(c);
+      repo.failWith = null;
+
+      await read(make());
+      expect(ids((await read(make())).sessions), contains(open));
+      expect(ids(repo.workouts), contains(open));
+      expect(ids(repo.workouts), isNot(contains('a')));
     });
   });
 }
