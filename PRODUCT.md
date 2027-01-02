@@ -61,7 +61,7 @@ Built for the owner and a few family members, not the public. No public sign-up,
 - Home leads with the expense category causing trouble, not the total.
 - Spent on Analytics means Expenses, Bills and Debt, never Savings. Home's daily line counts Expenses only.
 - This month is compared with the same days last month.
-- Top places ranks by visits, not dollars, and needs at least two. Different spellings match by simple cleanup only, because a wrong merge would change a total.
+- Places on Analytics ranks by visits, not dollars, and needs at least two. Different spellings match by simple cleanup only, because a wrong merge would change a total.
 
 **Ask**
 - Off unless the owner adds a row to `ask_access` for that person; the default limits are 50 questions a day and 500 a month. Everyone gets the charts.
