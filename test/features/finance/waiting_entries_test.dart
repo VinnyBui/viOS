@@ -106,9 +106,12 @@ class _Server extends FixtureFinanceRepository {
   }
 
   @override
-  Future<void> updateTransaction(Transaction transaction) async {
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) async {
     _connect();
-    await super.updateTransaction(transaction);
+    await super.updateTransaction(transaction, from: from);
   }
 }
 
@@ -294,6 +297,23 @@ void main() {
     expect(server.tries, ['a', 'b']);
     expect(waiting(), hasLength(2));
     expect(waiting().first.refused, isNull);
+  });
+
+  test('an edit from a copy that is behind keeps the newer amount', () async {
+    server.offline = true;
+    await save('a');
+    await settle();
+    final behind = waitingAs('a');
+    await repo().updateTransaction(
+      behind.copyWith(amountCents: 900),
+      from: behind,
+    );
+    await repo().updateTransaction(behind.copyWith(note: 'Soup'), from: behind);
+
+    server.offline = false;
+    await settle();
+    expect(server.rows.single.amountCents, 900);
+    expect(server.rows.single.note, 'Soup');
   });
 
   test('a change while sending is sent after it', () async {

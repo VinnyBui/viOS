@@ -172,7 +172,10 @@ class SampleFinanceRepository implements FinanceRepository {
   Future<String?> repeatOf(String transactionId) async => null;
 
   @override
-  Future<void> updateTransaction(Transaction transaction) async {}
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) async {}
 
   @override
   Future<void> deleteTransaction(String id) async {}

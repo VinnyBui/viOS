@@ -11,6 +11,7 @@ import '../../../core/widgets/date_pill.dart' show ordinal;
 import '../../../core/widgets/press_in.dart';
 import '../../../core/widgets/press_scale.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../data/entry_edits.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
@@ -108,7 +109,7 @@ class _RepeatingScreenState extends ConsumerState<RepeatingScreen> {
     }
   }
 
-  /// The entry screen's trash, with the same Undo as on Home.
+  /// The entry sheet's trash, with the same Undo as on Home.
   Future<void> _delete(Transaction t) async {
     final repository = ref.read(financeRepositoryProvider);
     final container = ProviderScope.containerOf(context, listen: false);
@@ -123,19 +124,23 @@ class _RepeatingScreenState extends ConsumerState<RepeatingScreen> {
                   ?.loggedCategory(t.categoryId)
                   ?.name ??
               'No category';
+    final edits = container.read(entryEditsProvider(t.id));
+    final Transaction newest;
     try {
+      newest = await edits.settled(t);
       await repository.deleteTransaction(t.id);
     } catch (e) {
       _tell(messenger, e, "Couldn't delete it. Try again.");
       return;
     }
+    final unsaved = edits.takeUnsavedNote();
     container.invalidate(financeMonthProvider);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: TitledMessage(
-            'Deleted ${formatMoney(t.amountCents)} · $name',
+            'Deleted ${formatMoney(newest.amountCents)} · $name$unsaved',
             title: name,
           ),
           duration: Motion.undo,
@@ -144,7 +149,7 @@ class _RepeatingScreenState extends ConsumerState<RepeatingScreen> {
             label: 'Undo',
             onPressed: () async {
               try {
-                await repository.restoreTransaction(t);
+                await repository.restoreTransaction(newest);
               } catch (e) {
                 _tell(messenger, e, "Couldn't put it back. Try again.");
                 return;

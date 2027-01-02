@@ -3,12 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 
-const _corners = BorderRadius.vertical(top: Radius.circular(24));
-const _innerCorners = BorderRadius.vertical(top: Radius.circular(23));
-
-/// A bottom sheet with the module sidebar's edge: `night-card`, 24px top
-/// corners and a 1px rim of ink over card. [builder] makes everything under
-/// the title; it is padded 24px at the sides and lifts above the keyboard.
+/// A titled bottom sheet. [builder] makes everything under the title; it is
+/// padded 24px at the sides and lifts above the keyboard.
 Future<T?> showSettingsSheet<T>(
   BuildContext context, {
   required String title,
@@ -19,9 +15,6 @@ Future<T?> showSettingsSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    barrierColor: NightColors.ground.withValues(alpha: 0.6),
     sheetAnimationStyle: reduced
         ? AnimationStyle.noAnimation
         : AnimationStyle(
@@ -44,52 +37,37 @@ class _SettingsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: Container(
-        // The outer fill shows as a 1px rim on the left, top and right.
-        padding: const EdgeInsets.fromLTRB(1, 1, 1, 0),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            AppColors.ink.withValues(alpha: 0.16),
-            NightColors.card,
-          ),
-          borderRadius: _corners,
-        ),
-        child: Material(
-          color: NightColors.card,
-          borderRadius: _innerCorners,
-          clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 8),
-                Center(
-                  child: Container(
-                    width: 32,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.inkMuted,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+      // Inside the theme's 1px rim.
+      padding: EdgeInsets.fromLTRB(1, 1, 1, keyboard),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Center(
+              child: Container(
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.inkMuted,
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                ),
-                builder(context),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+            ),
+            builder(context),
+          ],
         ),
       ),
     );

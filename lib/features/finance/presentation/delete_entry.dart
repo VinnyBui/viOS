@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/motion.dart';
+import '../data/entry_edits.dart';
 import '../data/finance_providers.dart';
 import '../domain/finance_month.dart';
 import '../domain/finance_repository.dart';
@@ -10,7 +11,8 @@ import 'titled_message.dart';
 
 /// Deletes [t] at once and offers Undo. [hide] takes it off the list before
 /// the server confirms; [unhide] puts it back if that fails or on Undo. Both
-/// are called even after the screen is left, so they check for that.
+/// are called even after the screen is left, so they check for that. Saves of
+/// [t] still on their way go first.
 Future<void> deleteEntry(
   BuildContext context,
   Transaction t, {
@@ -21,12 +23,16 @@ Future<void> deleteEntry(
   // Read up front: Undo can be tapped after the screen is gone.
   final container = ProviderScope.containerOf(context, listen: false);
   final repository = container.read(financeRepositoryProvider);
+  final edits = container.read(entryEditsProvider(t.id));
+  var newest = t;
   final messenger = ScaffoldMessenger.of(context);
   final persist = MediaQuery.accessibleNavigationOf(context);
   final place = t.location?.trim() ?? '';
   final name = place.isNotEmpty ? place : categoryName ?? 'No category';
   void refresh() => container
-    ..invalidate(financeMonthProvider(DateTime(t.date.year, t.date.month)))
+    ..invalidate(
+      financeMonthProvider(DateTime(newest.date.year, newest.date.month)),
+    )
     ..invalidate(spendingHistoryProvider);
   void tell(String message) {
     if (!messenger.mounted) return;
@@ -37,7 +43,7 @@ Future<void> deleteEntry(
 
   Future<void> restore() async {
     try {
-      await repository.restoreTransaction(t);
+      await repository.restoreTransaction(newest);
     } catch (e) {
       tell(
         e is FinanceFailure ? e.message : "Couldn't put it back. Try again.",
@@ -49,7 +55,10 @@ Future<void> deleteEntry(
   }
 
   hide();
+  var unsaved = '';
   try {
+    newest = await edits.settled(t);
+    unsaved = edits.takeUnsavedNote();
     await repository.deleteTransaction(t.id);
   } catch (e) {
     // A swiped row has to leave the tree before it can come back, even
@@ -66,7 +75,7 @@ Future<void> deleteEntry(
     ..showSnackBar(
       SnackBar(
         content: TitledMessage(
-          'Deleted ${formatMoney(t.amountCents)} · $name',
+          'Deleted ${formatMoney(newest.amountCents)} · $name$unsaved',
           title: name,
         ),
         duration: Motion.undo,

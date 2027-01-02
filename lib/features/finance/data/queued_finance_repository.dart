@@ -295,9 +295,12 @@ class QueuedFinanceRepository implements FinanceRepository {
   }
 
   @override
-  Future<void> updateTransaction(Transaction transaction) async {
-    if (await _onPhone((queue) => queue.edit(transaction))) return;
-    await _server.updateTransaction(transaction);
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) async {
+    if (await _onPhone((queue) => queue.edit(transaction, from: from))) return;
+    await _server.updateTransaction(transaction, from: from);
     await _keepChange(
       (months) => months.record(WaitingEntry(transaction: transaction)),
     );

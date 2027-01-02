@@ -31,7 +31,6 @@ Future<void> addBill(
 ) async {
   final choice = await showModalBottomSheet<_Choice>(
     context: context,
-    backgroundColor: NightColors.card,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _BillSheet(group: group),
@@ -79,7 +78,6 @@ Future<void> editBill(
   final saved = splitDraftFromJson(bill.draft);
   final choice = await showModalBottomSheet<_Choice>(
     context: context,
-    backgroundColor: NightColors.card,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _BillSheet(group: group, bill: bill),

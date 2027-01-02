@@ -756,12 +756,17 @@ class FixtureFinanceRepository implements FinanceRepository {
   }
 
   @override
-  Future<void> updateTransaction(Transaction transaction) async {
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) async {
     _check(saveFailsWith ?? failWith);
     final old = _find(transaction.id);
     if (old == null) return;
     // An edit never changes which repeat the entry belongs to.
-    final next = transaction.copyWith(repeatingId: () => old.repeatingId);
+    final next =
+        (from == null ? transaction : withChanges(old, from, transaction))
+            .copyWith(repeatingId: () => old.repeatingId);
     final id = next.repeatingId;
     if (id != null && _isLogged(id, next.date, except: next.id)) {
       throw const FinanceFailure(

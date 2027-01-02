@@ -268,21 +268,27 @@ class SupabaseFinanceRepository implements FinanceRepository {
   ];
 
   @override
-  Future<void> updateTransaction(Transaction transaction) =>
-      _guard("Couldn't save the change. Try again.", () async {
-        try {
-          await _client
-              .from('transactions')
-              .update(_row(transaction))
-              .eq('id', transaction.id);
-        } on PostgrestException catch (e) {
-          // The only unique rule an edit can break: one log a month.
-          if (e.code != _duplicate) rethrow;
-          throw const FinanceFailure(
-            'This repeating entry is already logged in that month.',
-          );
-        }
-      });
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) => _guard("Couldn't save the change. Try again.", () async {
+    final row = _row(transaction);
+    if (from != null) {
+      final was = _row(from);
+      row.removeWhere(
+        (key, value) => key != 'category_guessed' && was[key] == value,
+      );
+    }
+    try {
+      await _client.from('transactions').update(row).eq('id', transaction.id);
+    } on PostgrestException catch (e) {
+      // The only unique rule an edit can break: one log a month.
+      if (e.code != _duplicate) rethrow;
+      throw const FinanceFailure(
+        'This repeating entry is already logged in that month.',
+      );
+    }
+  });
 
   @override
   Future<void> deleteTransaction(String id) => _guard(

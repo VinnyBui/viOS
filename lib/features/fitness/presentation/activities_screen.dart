@@ -160,7 +160,6 @@ class ActivitiesScreen extends ConsumerWidget {
     final discard = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       builder: (context) {
         final theme = Theme.of(context);
@@ -555,8 +554,8 @@ class _WorkoutRow extends StatelessWidget {
   }
 }
 
-  /// Sized like [_ThisWeek] and [_DaySection] so nothing moves when they
-  /// arrive.
+/// Sized like [_ThisWeek] and [_DaySection] so nothing moves when they
+/// arrive.
 class _ActivitiesSkeleton extends StatelessWidget {
   const _ActivitiesSkeleton({super.key, required this.onRetry});
 

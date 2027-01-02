@@ -5,10 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vi_os/core/router/app_router.dart';
+import 'package:vi_os/core/router/sheet_page.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
-import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_sheet.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 import 'package:vi_os/features/finance/presentation/titled_message.dart';
 
@@ -42,8 +43,11 @@ Future<void> _pump(
         routes: [
           GoRoute(
             path: 'entry',
-            builder: (_, s) =>
-                EntryScreen(transaction: s.extra! as Transaction),
+            pageBuilder: (_, s) => SheetPage<Transaction>(
+              key: s.pageKey,
+              theme: AppTheme.night(),
+              child: EntrySheet(transaction: s.extra! as Transaction),
+            ),
           ),
         ],
       ),
@@ -91,7 +95,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete entry'));
     await tester.pump();
-    await tester.tap(find.text('Date'));
+    // Nothing answers while the trash waits.
+    await tester.tap(find.text('Date'), warnIfMissed: false);
     await tester.pumpAndSettle();
     repo.toggle!.complete();
     await tester.pumpAndSettle();

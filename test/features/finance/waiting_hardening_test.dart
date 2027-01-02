@@ -95,9 +95,12 @@ class _Server extends FixtureFinanceRepository {
   }
 
   @override
-  Future<void> updateTransaction(Transaction transaction) async {
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) async {
     _connect();
-    await super.updateTransaction(transaction);
+    await super.updateTransaction(transaction, from: from);
   }
 }
 

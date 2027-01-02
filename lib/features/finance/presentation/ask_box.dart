@@ -258,10 +258,6 @@ Future<void> showHowAskWorks(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
-    backgroundColor: NightColors.card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-    ),
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,

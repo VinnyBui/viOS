@@ -98,7 +98,6 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       builder: (context) => _WeightPad(start: current),
     );
@@ -138,7 +137,6 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       builder: (context) => _DurationPad(start: current, open: open),
     );
@@ -1386,7 +1384,6 @@ class _ListView extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       builder: (context) {
         final theme = Theme.of(context);

@@ -12,7 +12,7 @@ import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
-import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_sheet.dart';
 import 'package:vi_os/features/finance/presentation/repeating_screen.dart';
 import 'package:vi_os/features/settings/data/app_info.dart';
 import 'package:vi_os/features/settings/presentation/settings_screen.dart';
@@ -144,11 +144,13 @@ void main() {
     await _pump(tester, _repository());
     await tester.tap(find.text('Claude'));
     await tester.pumpAndSettle();
-    expect(find.byType(EntryScreen), findsOneWidget);
+    expect(find.byType(EntrySheet), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    // A sheet over Repeating entries.
     expect(find.byType(RepeatingScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(EntrySheet), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -159,7 +161,7 @@ void main() {
     await _pump(tester, _repository());
     await tester.tap(find.text('Paychecks'));
     await tester.pumpAndSettle();
-    expect(find.byType(EntryScreen), findsNothing);
+    expect(find.byType(EntrySheet), findsNothing);
     expect(find.text('Nothing logged for this one yet.'), findsOneWidget);
   });
 

@@ -260,7 +260,6 @@ Future<T?> showNightSheet<T>(BuildContext context, WidgetBuilder builder) =>
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Padding(

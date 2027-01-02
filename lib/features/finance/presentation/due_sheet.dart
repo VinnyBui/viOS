@@ -29,7 +29,6 @@ void showDueSheet(BuildContext context, DateTime month) {
     useRootNavigator: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: NightColors.card,
     builder: (_) => _DueSheet(month: month, messenger: messenger),
   );
 }

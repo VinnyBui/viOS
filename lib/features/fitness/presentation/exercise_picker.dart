@@ -55,7 +55,6 @@ Future<Exercise?> pickExercise(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    backgroundColor: NightColors.card,
     showDragHandle: true,
     builder: (context) => _Picker(
       log: log,
@@ -191,7 +190,6 @@ class _PickerState extends ConsumerState<_Picker> {
     final sure = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       builder: (context) => _ConfirmDelete(exercise: e, usage: used),
     );

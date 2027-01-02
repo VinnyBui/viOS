@@ -35,8 +35,10 @@ abstract interface class FinanceRepository {
     DateTime? savedAt,
   });
 
-  /// Replaces what was logged as [transaction]'s id with [transaction].
-  Future<void> updateTransaction(Transaction transaction);
+  /// Replaces what was logged as [transaction]'s id with [transaction]. With
+  /// [from], only what differs between the two is written, so a copy that is
+  /// behind can't undo a newer value.
+  Future<void> updateTransaction(Transaction transaction, {Transaction? from});
 
   Future<void> deleteTransaction(String id);
 
@@ -94,3 +96,13 @@ class FinanceFailure implements Exception {
   @override
   String toString() => 'FinanceFailure: $message';
 }
+
+/// [onto] with whatever differs between [from] and [to].
+Transaction withChanges(Transaction onto, Transaction from, Transaction to) =>
+    onto.copyWith(
+      categoryId: to.categoryId == from.categoryId ? null : to.categoryId,
+      amountCents: to.amountCents == from.amountCents ? null : to.amountCents,
+      date: to.date == from.date ? null : to.date,
+      note: to.note == from.note ? null : to.note,
+      location: to.location == from.location ? null : () => to.location,
+    );

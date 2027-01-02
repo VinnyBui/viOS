@@ -68,10 +68,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: NightColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-      ),
       builder: (_) => _AskSheet(controller: _question),
     );
     if (question == null || !mounted) return;

@@ -62,7 +62,6 @@ class _SplitAssignScreenState extends ConsumerState<SplitAssignScreen> {
   Future<void> _who(int item) async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       // The names take drags for sliding, so the sheet closes by Done,

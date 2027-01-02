@@ -687,7 +687,6 @@ Future<int?> showAmountSheet(
 }) {
   return showModalBottomSheet<int>(
     context: context,
-    backgroundColor: NightColors.card,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => _AmountSheet(

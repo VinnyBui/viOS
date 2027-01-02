@@ -127,7 +127,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   Future<void> _openCategory(BudgetGroup group, PlanCategory? category) async {
     final result = await showModalBottomSheet<_SheetResult>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       useRootNavigator: true,

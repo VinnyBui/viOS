@@ -210,7 +210,7 @@ class WaitingEntries extends Notifier<List<WaitingEntry>> {
   }
 
   /// Changes the phone copy. False when the entry isn't waiting.
-  Future<bool> edit(Transaction entry) async {
+  Future<bool> edit(Transaction entry, {Transaction? from}) async {
     final user = _user;
     if (user == null) return false;
     final old = _find(user, entry.id);
@@ -224,7 +224,10 @@ class WaitingEntries extends Notifier<List<WaitingEntry>> {
       user,
       entry.id,
       (e) => e.copyWith(
-        transaction: _normalized(entry, e.transaction.createdAt),
+        transaction: _normalized(
+          from == null ? entry : withChanges(e.transaction, from, entry),
+          e.transaction.createdAt,
+        ),
         refused: () => null,
       ),
     );

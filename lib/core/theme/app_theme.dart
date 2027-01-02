@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'sheet_edge.dart';
+
 /// Two kinds of screen. Screens that hold data (finance, fitness)
 /// are night screens: black, with at most one cobalt surface:
 /// [NightColors], [AppTheme.night]. Login is plain black: [AppTheme.login].
@@ -249,6 +251,17 @@ abstract final class AppTheme {
         titleTextStyle: text.headlineSmall?.copyWith(color: c.bandInk),
         iconTheme: IconThemeData(color: c.bandInk),
         actionsIconTheme: IconThemeData(color: c.bandInk),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.page,
+        modalBackgroundColor: c.page,
+        modalBarrierColor: c.ground.withValues(alpha: 0.6),
+        shape: const SheetEdge(),
+        clipBehavior: Clip.antiAlias,
+        elevation: 0,
+        modalElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: c.inkMuted,
       ),
       dividerTheme: DividerThemeData(color: c.rule, space: 1),
       inputDecorationTheme: InputDecorationTheme(

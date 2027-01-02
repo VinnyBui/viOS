@@ -33,7 +33,6 @@ class _SplitEvenResultScreenState extends ConsumerState<SplitEvenResultScreen> {
     setState(() => _naming = person);
     final name = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _NameSheet(

@@ -54,7 +54,7 @@ final _stops = [
     targets: (t) => [t.add],
   ),
   _Stop(
-    caption: 'Double-tap an entry to open it. Swipe it left to delete it.',
+    caption: 'Tap an entry to open it. Swipe it left to delete it.',
     targets: (t) => [t.recent],
     scrollTo: true,
   ),

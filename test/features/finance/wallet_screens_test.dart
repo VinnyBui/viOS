@@ -9,7 +9,7 @@ import 'package:vi_os/features/finance/data/wallet_sync.dart';
 import 'package:vi_os/features/finance/domain/wallet_import.dart';
 import 'package:vi_os/features/finance/domain/wallet_payment.dart';
 import 'package:vi_os/features/finance/domain/wallet_status.dart';
-import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_sheet.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 import 'package:vi_os/features/auth/data/supabase_auth_repository.dart';
 import 'package:vi_os/features/settings/data/app_info.dart';
@@ -325,9 +325,11 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.night(),
-            home: EntryScreen(
-              transaction: walletMonth.transactions.firstWhere(
-                (t) => t.id == id,
+            home: Scaffold(
+              body: EntrySheet(
+                transaction: walletMonth.transactions.firstWhere(
+                  (t) => t.id == id,
+                ),
               ),
             ),
           ),

@@ -38,7 +38,6 @@ class _Bills extends ConsumerWidget {
   ) async {
     final action = await showModalBottomSheet<_BillAction>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _BillSheet(group: group, bill: bill),

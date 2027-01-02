@@ -13,7 +13,7 @@ import '../../features/finance/presentation/analytics_entries_screen.dart';
 import '../../features/finance/presentation/analytics_screen.dart';
 import '../../features/finance/domain/finance_month.dart';
 import '../../features/finance/presentation/budget_screen.dart';
-import '../../features/finance/presentation/entry_screen.dart';
+import '../../features/finance/presentation/entry_sheet.dart';
 import '../../features/finance/presentation/finance_home_screen.dart';
 import '../../features/finance/presentation/finance_shell.dart';
 import '../../features/finance/presentation/repeating_screen.dart';
@@ -44,6 +44,7 @@ import '../../features/split/presentation/split_tab_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/motion.dart';
 import '../widgets/module_sidebar.dart' show AppModule;
+import 'sheet_page.dart';
 
 abstract final class Routes {
   static const login = '/login';
@@ -420,17 +421,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                     // deep link) there's nothing to show, so it's Home.
                     redirect: (context, state) =>
                         state.extra is Transaction ? null : Routes.finance,
-                    pageBuilder: (context, state) => _fadePage(
-                      state,
-                      Theme(
-                        data: night,
-                        child: EntryScreen(
-                          transaction: state.extra! as Transaction,
-                        ),
+                    pageBuilder: (context, state) => SheetPage<Transaction>(
+                      key: state.pageKey,
+                      theme: night,
+                      child: EntrySheet(
+                        transaction: state.extra! as Transaction,
                       ),
-                      Motion.open,
-                      from: 0.4,
-                      scaleFrom: 0.96,
                     ),
                   ),
                 ],

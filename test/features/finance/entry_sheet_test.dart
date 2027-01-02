@@ -5,10 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vi_os/core/router/app_router.dart';
+import 'package:vi_os/core/router/sheet_page.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
-import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_sheet.dart';
 import 'package:vi_os/features/finance/presentation/every_month_row.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
@@ -19,7 +20,7 @@ class _Slow extends FixtureFinanceRepository {
   _Slow() : super(demoMonth);
 
   Completer<void>? toggle, save;
-  int starts = 0;
+  int starts = 0, saves = 0;
 
   @override
   Future<String> startRepeating(String transactionId) async {
@@ -29,13 +30,17 @@ class _Slow extends FixtureFinanceRepository {
   }
 
   @override
-  Future<void> updateTransaction(Transaction transaction) async {
+  Future<void> updateTransaction(
+    Transaction transaction, {
+    Transaction? from,
+  }) async {
+    saves++;
     await save?.future;
-    return super.updateTransaction(transaction);
+    return super.updateTransaction(transaction, from: from);
   }
 }
 
-/// Home with the entry screen one tap away, as in the app.
+/// Home with the entry sheet one tap away, as in the app.
 Future<FixtureFinanceRepository> _pump(
   WidgetTester tester, {
   FinanceMonth? month,
@@ -57,8 +62,11 @@ Future<FixtureFinanceRepository> _pump(
         routes: [
           GoRoute(
             path: 'entry',
-            builder: (_, state) =>
-                EntryScreen(transaction: state.extra! as Transaction),
+            pageBuilder: (_, state) => SheetPage<Transaction>(
+              key: state.pageKey,
+              theme: AppTheme.night(),
+              child: EntrySheet(transaction: state.extra! as Transaction),
+            ),
           ),
         ],
       ),
@@ -99,6 +107,31 @@ Future<void> _open(WidgetTester tester, Finder row) async {
 
 Future<void> _openNoodles(WidgetTester tester) =>
     _open(tester, find.text('Noodle Bar'));
+
+Future<void> _back(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapOutside(WidgetTester tester) async {
+  await tester.tapAt(const Offset(20, 40));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _swipeDown(WidgetTester tester) async {
+  await tester.fling(
+    find.byTooltip('Delete entry'),
+    const Offset(0, 500),
+    1500,
+    warnIfMissed: false,
+  );
+  await tester.pumpAndSettle();
+}
+
+const _stoppedLine = 'Stopped repeating. Past entries stay.';
+
+Finder _inSheet(Finder f) =>
+    find.descendant(of: find.byType(EntrySheet), matching: f);
 
 Finder get _amount => find.byKey(const ValueKey('amount'));
 
@@ -144,10 +177,10 @@ void main() {
     );
     await _open(tester, find.text('Acme'));
 
-    expect(find.text('Overtime'), findsOneWidget);
-    expect(find.text('No category'), findsNothing);
+    expect(_inSheet(find.text('Overtime')), findsOneWidget);
+    expect(_inSheet(find.text('No category')), findsNothing);
     await tester.enterText(_amount, '175');
-    await tester.tap(find.byTooltip('Back'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     final saved = repository.month.transactions.single;
@@ -277,7 +310,7 @@ void main() {
       repository.toggle = Completer<void>();
       await _switch(tester);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       repository.toggle!.complete();
       await tester.pumpAndSettle();
@@ -297,10 +330,10 @@ void main() {
 
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pumpAndSettle();
-      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(find.byType(EntrySheet), findsOneWidget);
       repository.toggle!.complete();
       await tester.pumpAndSettle();
-      expect(find.byType(EntryScreen), findsNothing);
+      expect(find.byType(EntrySheet), findsNothing);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
@@ -318,15 +351,16 @@ void main() {
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Back'), warnIfMissed: false);
-      await tester.binding.handlePopRoute();
+      await _swipeDown(tester);
+      await _tapOutside(tester);
+      await _back(tester);
       await tester.pumpAndSettle();
-      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(find.byType(EntrySheet), findsOneWidget);
 
       repository.toggle!.complete();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(EntryScreen), findsNothing);
+      expect(find.byType(EntrySheet), findsNothing);
       expect(find.text('Undo'), findsOneWidget);
     });
 
@@ -338,7 +372,7 @@ void main() {
       await _openNoodles(tester);
       repository.toggle = Completer<void>();
       await _switch(tester);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       repository.saveFailsWith = "Couldn't turn on Every month. Try again.";
@@ -366,12 +400,12 @@ void main() {
     await _pump(tester);
     await _openNoodles(tester);
 
-    expect(find.byType(EntryScreen), findsOneWidget);
-    expect(find.text('18.40'), findsOneWidget);
-    expect(find.text('Eat Out'), findsOneWidget);
-    expect(find.text('Today, Sat 24'), findsOneWidget);
+    expect(find.byType(EntrySheet), findsOneWidget);
+    expect(_inSheet(find.text('18.40')), findsOneWidget);
+    expect(_inSheet(find.text('Eat Out')), findsOneWidget);
+    expect(_inSheet(find.text('Today, Sat 24')), findsOneWidget);
     // The location is the title and a row; the note is a row.
-    expect(find.text('Noodle Bar'), findsNWidgets(3));
+    expect(_inSheet(find.text('Noodle Bar')), findsNWidgets(3));
     expect(find.byTooltip('Delete entry'), findsOneWidget);
     expect(find.byTooltip('Edit amount'), findsOneWidget);
   });
@@ -407,7 +441,7 @@ void main() {
     // Lets the cursor's tap window close.
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('18.40'), findsOneWidget);
+    expect(_inSheet(find.text('18.40')), findsOneWidget);
     expect(
       find.text(r'Enter an amount like 18.40, up to $99,999.99.'),
       findsOneWidget,
@@ -430,7 +464,7 @@ void main() {
     // Lets the cursor's tap window close.
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('18.40'), findsOneWidget);
+    expect(_inSheet(find.text('18.40')), findsOneWidget);
     expect(
       find.text('No connection. Check your internet and try again.'),
       findsOneWidget,
@@ -446,7 +480,7 @@ void main() {
     await tester.tap(find.text('Shopping').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Shopping'), findsOneWidget);
+    expect(_inSheet(find.text('Shopping')), findsOneWidget);
     expect(_pho(repository).categoryId, isNot('eat'));
   });
 
@@ -463,7 +497,7 @@ void main() {
     expect(_pho(repository).location, isNull);
     expect(find.text('Add a location'), findsOneWidget);
     // Left: the note row only.
-    expect(find.text('Noodle Bar'), findsOneWidget);
+    expect(_inSheet(find.text('Noodle Bar')), findsOneWidget);
   });
 
   testWidgets('the trash deletes, back on Home, with Undo', (tester) async {
@@ -473,7 +507,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete entry'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(EntryScreen), findsNothing);
+    expect(find.byType(EntrySheet), findsNothing);
     expect(find.text(r'Deleted $18.40 · Noodle Bar'), findsOneWidget);
     expect(repository.month.transactions.any((t) => t.id == 't16'), isFalse);
     expect(find.text('Noodle Bar'), findsNothing);
@@ -505,10 +539,10 @@ void main() {
     await tester.drag(find.text('Noodle Bar'), const Offset(500, 0));
     await tester.pumpAndSettle();
 
-    expect(find.byType(EntryScreen), findsOneWidget);
+    expect(find.byType(EntrySheet), findsOneWidget);
     expect(repository.month.transactions.any((t) => t.id == 't16'), isTrue);
 
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Noodle Bar'), findsOneWidget);
   });
@@ -537,7 +571,7 @@ void main() {
     await tester.pumpAndSettle();
     await _open(tester, row);
 
-    expect(find.byType(EntryScreen), findsOneWidget);
+    expect(find.byType(EntrySheet), findsOneWidget);
     expect(find.bySemanticsLabel('Category, No category. Change'), findsOne);
     expect(find.text('Add a location'), findsOneWidget);
     expect(find.text('From a deleted category'), findsOneWidget);
@@ -570,8 +604,184 @@ void main() {
     await tester.pumpAndSettle();
     await _open(tester, costco);
 
-    expect(find.byType(EntryScreen), findsOneWidget);
+    expect(find.byType(EntrySheet), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.text('234,567.89'), findsOneWidget);
+  });
+
+  testWidgets('opens as a sheet over Home', (tester) async {
+    await _pump(tester);
+    await _openNoodles(tester);
+
+    expect(find.byType(FinanceHomeScreen), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(EntrySheet)).dy, greaterThan(100));
+    expect(find.bySemanticsLabel('Entry'), findsOneWidget);
+  });
+
+  for (final (way, close) in [
+    ('a swipe down', _swipeDown),
+    ('a tap outside', _tapOutside),
+    ('system back', _back),
+  ]) {
+    testWidgets('$way saves the amount being typed, once', (tester) async {
+      final repository = _Slow();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+
+      await tester.enterText(_amount, '25');
+      await close(tester);
+
+      expect(find.byType(EntrySheet), findsNothing);
+      expect(repository.saves, 1);
+      expect(_pho(repository).amountCents, 2500);
+      // The amount field's cursor timer.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a save that fails after $way says so on Home', (tester) async {
+      final repository = _Slow()..save = Completer<void>();
+      await _pump(tester, repo: repository);
+      await _openNoodles(tester);
+      await tester.enterText(_amount, '25');
+      await close(tester);
+      expect(find.byType(EntrySheet), findsNothing);
+
+      repository.saveFailsWith = "Couldn't save the change. Try again.";
+      repository.save!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text("Couldn't save the change. Try again."), findsOneWidget);
+    });
+  }
+
+  testWidgets('the note sheet opens over it and returns to it', (tester) async {
+    final repository = await _pump(tester);
+    await _openNoodles(tester);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Note, ')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Team lunch');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EntrySheet), findsOneWidget);
+    expect(find.text('Team lunch'), findsOneWidget);
+    expect(_pho(repository).note, 'Team lunch');
+  });
+
+  testWidgets('Undo of Stopped repeating goes after five seconds', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _openNoodles(tester);
+    await _switch(tester);
+    await _switch(tester);
+    expect(
+      find.descendant(
+        of: find.byType(EntrySheet),
+        matching: find.text(_stoppedLine),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text(_stoppedLine), findsNothing);
+  });
+
+  testWidgets('Undo of Stopped repeating follows the sheet when it closes', (
+    tester,
+  ) async {
+    final repository = await _pump(tester);
+    await _openNoodles(tester);
+    await _switch(tester);
+    await _switch(tester);
+
+    await _swipeDown(tester);
+    expect(find.byType(EntrySheet), findsNothing);
+    expect(find.text(_stoppedLine), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(repository.stopped, isEmpty);
+  });
+
+  testWidgets('a stop that lands after closing offers Undo on Home', (
+    tester,
+  ) async {
+    final repository = _Slow();
+    await _pump(tester, repo: repository);
+    await _openNoodles(tester);
+    await _switch(tester);
+    // Behind a save, so the stop is still on its way when the sheet closes.
+    repository.save = Completer<void>();
+    await tester.enterText(_amount, '25');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await _switch(tester);
+    await _back(tester);
+
+    repository.save!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(repository.stopped, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a long place and a large amount fit at 320dp and 200% text', (
+    tester,
+  ) async {
+    const place = 'The Old Lighthouse Kitchen and Oyster Bar on Harbor Street';
+    await _pump(
+      tester,
+      month: FinanceMonth(
+        month: demoMonth.month,
+        categories: demoMonth.categories,
+        transactions: [
+          Transaction(
+            id: 'big',
+            categoryId: 'eat',
+            amountCents: 1234567,
+            date: fixtureToday,
+            location: place,
+          ),
+        ],
+      ),
+      size: const Size(320, 640),
+      textScale: 2,
+    );
+    await tester.ensureVisible(find.text(place));
+    await tester.pumpAndSettle();
+    await _open(tester, find.text(place));
+
+    expect(find.byType(EntrySheet), findsOneWidget);
+    expect(find.text('12,345.67'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('reduced motion fades the sheet in without sliding it', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await _pump(tester);
+    await tester.ensureVisible(find.text('Noodle Bar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Noodle Bar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2));
+    final early = tester.getTopLeft(find.byType(EntrySheet));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.byType(EntrySheet)), early);
+    await tester.pump(const Duration(seconds: 1));
   });
 }

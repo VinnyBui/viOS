@@ -48,11 +48,11 @@ class EveryMonthRow extends StatelessWidget {
         onTap: toggle,
         borderRadius: inSheet ? BorderRadius.circular(14) : null,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: BoxConstraints(minHeight: inSheet ? 56 : 48),
           child: Padding(
             padding: inSheet
                 ? const EdgeInsets.fromLTRB(12, 8, 12, 0)
-                : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                : const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               children: [
                 Icon(

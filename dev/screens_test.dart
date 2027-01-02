@@ -602,10 +602,7 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
     await tester.pumpAndSettle();
     await _shot(tester, 'home_recent', {1: find.text('Noodle Bar')});
-    await tester.tap(find.text('Noodle Bar'));
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(find.text('Noodle Bar'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Noodle Bar'));
     await _shot(tester, 'entry');
     await _back(tester);
 

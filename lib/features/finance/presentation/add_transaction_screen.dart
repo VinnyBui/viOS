@@ -191,7 +191,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     // typed.
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => DetailsSheet(
@@ -1501,7 +1500,8 @@ class _TextSheetState extends State<TextSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    // Scrolls: at large text the keyboard leaves less than it needs.
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         24,
         0,

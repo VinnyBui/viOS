@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vi_os/core/router/sheet_page.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/data/waiting_entries.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/domain/finance_repository.dart';
 import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
-import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_sheet.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 import 'package:vi_os/features/fitness/data/fitness_providers.dart';
 import 'package:vi_os/features/onboarding/presentation/tour.dart';
@@ -119,8 +120,11 @@ void main() {
         ),
         GoRoute(
           path: '/finance/entry',
-          builder: (_, state) =>
-              EntryScreen(transaction: state.extra! as Transaction),
+          pageBuilder: (_, state) => SheetPage<Transaction>(
+            key: state.pageKey,
+            theme: AppTheme.night(),
+            child: EntrySheet(transaction: state.extra! as Transaction),
+          ),
         ),
       ],
     );
@@ -258,7 +262,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.error_outline), findsNothing);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.textContaining('31.40'), findsOneWidget);
   });

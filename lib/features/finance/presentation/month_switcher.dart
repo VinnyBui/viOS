@@ -81,7 +81,6 @@ Future<bool> mayLeaveBudget(BuildContext context, WidgetRef ref) async {
 Future<DateTime?> showMonthSheet(BuildContext context, DateTime selected) =>
     showModalBottomSheet<DateTime>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       useRootNavigator: true,

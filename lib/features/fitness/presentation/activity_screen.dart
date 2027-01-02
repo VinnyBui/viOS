@@ -20,7 +20,6 @@ class ActivityScreen extends ConsumerWidget {
         context: context,
         useRootNavigator: true,
         isScrollControlled: true,
-        backgroundColor: NightColors.card,
         showDragHandle: true,
         builder: (context) => SafeArea(
           child: Padding(

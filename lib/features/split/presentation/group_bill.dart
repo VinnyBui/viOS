@@ -39,7 +39,6 @@ Future<bool> confirmDeleteGroup(BuildContext context, SplitGroup group) async {
     context: context,
     // Over the tab bar, which would otherwise stay tappable under it.
     useRootNavigator: true,
-    backgroundColor: NightColors.card,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (context) {

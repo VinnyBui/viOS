@@ -326,6 +326,15 @@ void main() {
     });
   });
 
+  test('updateTransaction with from writes only what differs', () async {
+    late http.Request sent;
+    await _repo((request) async {
+      sent = request;
+      return http.Response('', 204);
+    }).updateTransaction(noodles.copyWith(note: 'Soup'), from: noodles);
+    expect(jsonDecode(sent.body), {'note': 'Soup', 'category_guessed': false});
+  });
+
   test('deleteTransaction deletes only that entry', () async {
     late http.Request sent;
     await _repo((request) async {

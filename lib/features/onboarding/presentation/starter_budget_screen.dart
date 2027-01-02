@@ -55,7 +55,6 @@ class _StarterBudgetScreenState extends ConsumerState<StarterBudgetScreen> {
   Future<void> _type(BudgetGroup group, int current) async {
     final typed = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _PercentSheet(group: group, percent: current),

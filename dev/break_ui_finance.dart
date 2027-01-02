@@ -11,12 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vi_os/core/router/app_router.dart';
+import 'package:vi_os/core/router/sheet_page.dart';
 import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
 import 'package:vi_os/features/finance/presentation/add_transaction_screen.dart';
 import 'package:vi_os/features/finance/presentation/budget_screen.dart';
-import 'package:vi_os/features/finance/presentation/entry_screen.dart';
+import 'package:vi_os/features/finance/presentation/entry_sheet.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import 'finance_fixtures.dart';
@@ -101,8 +102,11 @@ final _router = GoRouter(
         ),
         GoRoute(
           path: 'entry',
-          builder: (_, state) =>
-              EntryScreen(transaction: state.extra! as Transaction),
+          pageBuilder: (_, state) => SheetPage<Transaction>(
+            key: state.pageKey,
+            theme: AppTheme.night(),
+            child: EntrySheet(transaction: state.extra! as Transaction),
+          ),
         ),
       ],
     ),

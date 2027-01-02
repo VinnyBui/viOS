@@ -193,7 +193,7 @@ components:
 
 **Creative North Star: "Black, with cobalt"**
 
-viOS is a personal hub for day-to-day life: money and training now, more modules later. It's used by the owner and a few family members, each signed in to their own data, so screens speak to whoever is signed in and never assume one person's names or habits. Every screen that holds data is a **night screen**: black and paper white, with each module adding its own colour (cobalt for Finance, red for Fitness). A finance screen has at most one cobalt surface, either a cobalt card or a cobalt field across the top. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is plain black too, with no module colour.
+viOS is a personal hub for day-to-day life: money and training now, more modules later. It's used by the owner and a few family members, each signed in to their own data, so screens speak to whoever is signed in and never assume one person's names or habits. Every screen that holds data is a **night screen**: black and paper white, with each module adding its own colour (cobalt for Finance, red for Fitness). A finance screen has at most one cobalt surface, a cobalt card. The finance tabs (Home, Budget, Split) have none; their content sits straight on black. Two soft lights drift slowly across the cobalt and a faint grain gives it texture. Content sits on black as quiet cards and hairline-ruled rows. **Login** is plain black too, with no module colour.
 
 The page is quiet and typographic. Playfair Display carries the wordmark, screen titles and section heads; Geist carries reading text, controls and every number, with tabular digits so amounts line up. Colour is spent sparingly: paper white and neutral greys do most of the work, teal means income or good news, seal red means over-limit or error, and cobalt, tile and chart colours are identity, never signals.
 
@@ -204,7 +204,7 @@ Density is phone-first and thumb-led: 24px side margins, the main action bottom 
 - A big number up top, one plain-language line under it, then cards and rows.
 - Serif for titles, sans for reading and every figure; tabular digits.
 - One primary action per screen, in paper white on night.
-- Two shapes: 14px for cards, buttons and most sheets; full pills for the month and tool pills. The module sidebar and Settings sheets have 24px corners.
+- Two shapes: 14px for cards and buttons; full pills for the month and tool pills. The module sidebar and every bottom sheet have 24px corners.
 - Short, strong ease-out motion that drops movement (keeps fades) under reduced motion.
 
 ## Colors
@@ -226,7 +226,7 @@ Black and neutral greys, one colour per module (cobalt for Finance, red for Fitn
 - **Cobalt** (`cobalt` #00216A): Finance's colour, and the one colourful surface on a finance screen. Too dark for text or outlines on black (1.3:1), so it's only ever a fill.
 - **The drifting light:** two soft lights, `light-bright` #1A5BD6 and `light-deep` #00429E, drift slowly across cobalt, out and back over `Motion.drift` (16s), with a faint fixed grain on top. They hold still under reduced motion.
 - **Cobalt card** (`CobaltCard`): the category card on New entry. Cobalt with the drifting light, grain and a 1px paper-white hairline (20%) along its top edge.
-- **Cobalt field** (`CobaltField`): cobalt behind the top of Entry, melting into the ground by about 400px. It stays put while content scrolls over it. Split screens sit on plain black.
+- Split screens and the Entry sheet have no cobalt.
 - **Lit cobalt bar:** a 4px tab underline, `light-bright` to `light-deep`, 2px round, over the `night-rule` hairline. Switching, its front edge leaves first and the back edge follows `Motion.stretchLag` later (`Motion.medium`, `Motion.easeOut` each way); under reduced motion it jumps. Split's Open/Settled tabs and Analytics's Categories/Places.
 - **Spend line** (`spend-line` #3E7BF0): the daily spending line on Home, 1.5px, over a dotted fill in `light-bright` (70%), with the plan per day as a dashed `ink-muted` rule. Also the running spend line on Analytics.
 
@@ -266,7 +266,7 @@ Night is also the app's default theme, so new screens (settings included) start 
 
 **The Signal Rule.** Teal means positive, seal red means over-limit or error. Neither is decoration, and identity colours (cobalt, tiles, chart) never stand in for them.
 
-**The One Cobalt Rule.** At most one cobalt surface per screen: a card or a field, never both. A screen can have none.
+**The One Cobalt Rule.** At most one cobalt surface per screen, a card. A screen can have none.
 
 **The One White Rule.** Paper white is the only white. No pure #FFFFFF on night screens.
 
@@ -305,8 +305,8 @@ Flat and tonal. No shadows: things lift by sitting on `night-card` over `night-g
 
 ## Shapes
 
-- **14px** on cards, tiles' outer boxes, buttons, the FAB, menu rows and the top corners of fields. Bottom sheets are 14px except **Settings sheets**, which use the sidebar's edge. Category icon tiles use 12px.
-- **24px** on the module sidebar's right corners and on the top corners of Settings sheets.
+- **14px** on cards, tiles' outer boxes, buttons, the FAB, menu rows and the top corners of fields. Category icon tiles use 12px.
+- **24px** on the module sidebar's right corners and on the top corners of every bottom sheet.
 - **Pill** (fully rounded) for the month pill and tool pills only.
 - Fields are open at the top and close on a single underline (1px at rest, 2px focused).
 
@@ -329,9 +329,9 @@ A `night-card` fill (none on login, where the field sits straight on the ground)
 Ink `body-large` title (500 for rows you tap), soft ink `body-small` subtitle, `title-medium` amount on the right, a soft-ink chevron when the row opens something. Divided by `night-rule` hairlines.
 
 ### Sheets
-Bottom sheets on `night-card` with a drag handle, a `headline-small` title, 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
+Bottom sheets take the sidebar's edge: `night-card` fill, 24px top corners, and a 1px rim of `ink` at 16% blended over `night-card` (the same `alphaBlend` as the sidebar) on the left, top and right, none along the bottom. It comes from the theme (`SheetEdge`), so a sheet sets no colour or shape of its own. They have a drag handle, a `headline-small` title and 24px side padding. Buttons stack: the primary full width, a soft text button under it, so labels never get squeezed.
 
-**Settings sheets** (Nickname, How it works) take the sidebar's edge: `night-card` fill, 24px top corners, and a 1px rim of `ink` at 16% blended over `night-card` (the same `alphaBlend` as the sidebar). Fields on them are filled `night-rule`, not `night-card`. Other sheets stay 14px.
+Fields on **Settings sheets** (Nickname, How it works) are filled `night-rule`, not `night-card`.
 
 ### Top bar (night screens)
 No Material app bar. A module's screens open with a menu button (a 36px `night-card` disc with two paper-white lines, in a 48px target) and the module name (`headline-small`, white); Finance Home puts the month pill ("Oct 2026 ▾") on the right, Fitness today's date pill. The button, or a swipe in from the left edge, opens the **module sidebar**: `night-card`, 88% of the width, over a scrim, with a lighter line down its right edge. It holds "viOS", Finance and Fitness (the open one's row filled, its tile in the module colour: azure for Finance, recording red for Fitness), dimmed Coming soon rows that don't tap (Email, Contacts, Vault), then the Settings gear. It slides in; under reduced motion it fades. Inner screens: a back arrow on the left and the pill in the middle.
@@ -344,7 +344,7 @@ One viewed month, shared by Home and Budget; a restart returns to the current mo
 - **Edits:** a past month's budget changes that month only ("September only" on the category sheet). A new entry starts on that month's last day.
 
 ### Finance tabs (shipped Oct 2026)
-A Material navigation bar along the bottom of finance: **Home · Budget · Analytics · Split**. `night-ground` with a 1px `night-rule` line on top; the open tab's icon sits in a `night-rule` pill with a white `label-medium` 700 label, the others soft ink. Each tab keeps its place while another is open; tapping the open tab goes back to its start; system back on any other tab goes Home first. New entry, Entry and the steps of a split open full screen over the bar. The items sit close together in the middle (the bar is at most 336dp wide, `CompactNav`), in Finance and Fitness alike. The menu button and "Finance" (`ModuleTitle`) head Home, Analytics and Split.
+A Material navigation bar along the bottom of finance: **Home · Budget · Analytics · Split**. `night-ground` with a 1px `night-rule` line on top; the open tab's icon sits in a `night-rule` pill with a white `label-medium` 700 label, the others soft ink. Each tab keeps its place while another is open; tapping the open tab goes back to its start; system back on any other tab goes Home first. New entry and the steps of a split open full screen over the bar; Entry is a sheet over whatever opened it. The items sit close together in the middle (the bar is at most 336dp wide, `CompactNav`), in Finance and Fitness alike. The menu button and "Finance" (`ModuleTitle`) head Home, Analytics and Split.
 
 ### Home (finance, shipped Oct 2026)
 Klarna layout on black, top to bottom: the top bar; the **header** (below); then the **spend line** edge to edge: what went to expenses each day this month, scaled so the plan per day sits halfway up, the days still to come left empty on the right. Today drops off the end while nothing is logged yet. Pressing or dragging on it shows that day ("Tue, Nov 3 · $42.10") in `night-note` over a soft-ink rule and an ink dot, until the finger lifts. Screen readers hear "$577.46 spent this month, against $25.00 a day". Then a sideways row of 148px cards ("All transactions" first, then each expense category with a 40px colour tile, a name, a line or two and a 3px bar; over ones first, see Over tiles); after a 1px `night-rule` divider with 17px either side, one card each for Bills, Savings, Debt and Income ("$1,240.00 of $1,600.00 paid", a bar toward the plan); then "Recent".
@@ -357,7 +357,7 @@ Klarna layout on black, top to bottom: the top bar; the **header** (below); then
 - **Group filter:** tapping a group card titles Recent with the group ("Bills · $522.99 paid this month · 1 still due") and lists what's still due first: an outlined tile in the group colour, "Not paid yet" (or "$X of $Y paid"), and "$X due" in soft ink. Paid entries follow. The + then starts on the first one still due.
 - **The +** logs a new entry.
 - **No budget yet:** a `headline-medium` line, a soft explanation and a "Set up budget" button.
-- **Rows open and swipe:** double-tapping a Recent row opens its **Entry** screen (a single tap does nothing, so a stray tap while scrolling never opens one; screen readers open it with their usual activation). Swiping it left uncovers a 96px seal-red tile (14px, ground-coloured trash) and deletes it, with a medium haptic as the drag passes the point of no return. Every delete (swipe or the entry's trash) is instant: the row and the totals change at once, and an ink snackbar says "Deleted $6.75 · Blue Bottle Coffee" with **Undo** for 5 seconds (until dismissed when TalkBack is on). A delete that fails puts the row back and says so. Screen readers get Delete as a custom action on the row.
+- **Rows open and swipe:** tapping a Recent row, or swiping it right, opens its **Entry** sheet. Swiping it left uncovers a 96px seal-red tile (14px, ground-coloured trash) and deletes it, with a medium haptic as the drag passes the point of no return. Every delete (swipe or the entry's trash) is instant: the row and the totals change at once, and an ink snackbar says "Deleted $6.75 · Blue Bottle Coffee" with **Undo** for 5 seconds (until dismissed when TalkBack is on). A delete that fails puts the row back and says so. Screen readers get Delete as a custom action on the row.
 
 ### Budget (shipped Oct 2026)
 It's the Budget tab: the overview has no back button, system back asks about unsaved changes and then goes Home, and a save stays put with an ink snackbar "Budget saved."
@@ -397,8 +397,10 @@ Only for accounts that have it. No button while access loads or fails, with noth
 ### New entry (shipped Oct 2026)
 Family-style: the amount being typed in `display-entry` is the only thing on the screen, over a keypad, with the category, date and note as chips; the category grid swaps in for the keypad. The category card is the screen's cobalt card, its Change pill in `light-deep`.
 
-### Entry (Oct 2026)
-Opened by double-tapping a Home row. A night screen: back arrow left, seal-red trash right (the one red icon, because it deletes). Centred down the page: the category's 56px tile (14px), the location in `body-large` 500 (left out when there is none, so the category never shows twice), the amount in `display-total` white with a pencil to its right that never pushes it off centre (its space is kept while the pencil hides during editing; the amount shrinks rather than truncate), then the category as a pill (`night-rule`, 28px round tile, name, chevron) that opens every category in a sheet. Below, one `night-card` of hairline rows: Date, Location, Note, each with a soft icon, label left and value right (the value moves under the label at large text; empty values read "Add a location" in muted ink). Every change saves as it's made, with "Changes save as you make them" in soft `body-small` at the foot; a save that fails puts the old value back and shows a seal-red error line that opens in `Motion.fast`. An empty amount goes back with "Enter an amount like 18.40, up to $99,999.99." No confirmation for delete: Home's Undo covers it. An entry still on the phone has a centred status line above the foot line: a 13px clock and "Waiting. Sends when you're online." in soft `body-small`, or, if refused, an 18px error icon and "Not sent. Change its category or amount to try again." in seal-red `body-medium`. The line goes if it sends while open. An entry that was on the phone when opened has no Every month row.
+### Entry (a sheet since Jan 2027)
+A bottom sheet over the screen it was opened from (Home, Analytics's entries, Ask's results, Repeating entries), as tall as its content and no taller than the screen; past that it scrolls, and it lifts above the keyboard. The sheet edge and drag handle as on every sheet, sliding up over `Motion.medium` and down over `Motion.fast` (under reduced motion it only fades). Screen readers hear "Entry". Header: the category's 48px tile (12px); the location in `body-large` 600 (wraps; left out when there is none, so the category never shows twice) over the category as a pill (`night-rule`, 24px round tile, name, chevron, 48px target) that opens every category in a sheet; the seal-red trash top right (the one red icon, because it deletes). Where large text would break a word beside the tile, the location and pill move under it, full width. Under it the amount in `display-small` ink, left aligned, with the pencil right after it (its space is kept while the pencil hides during editing; the amount shrinks rather than truncate). Then Date, Location, Note and Every month as `night-rule` hairline rows straight on the sheet, no card, at least 48px: soft icon, label left, value right (the value moves under the label at large text; empty values read "Add a location" in muted ink). Then the wallet line, the phone status and "Changes save as you make them" in soft `body-small`. The category, location and note sheets open over it and return to it.
+
+Every change saves as it's made, and swiping down, tapping outside and system back all save an amount still being typed. A save that fails puts the old value back and shows a seal-red error line that opens in `Motion.fast`; with the sheet already gone, a snackbar on the screen underneath says so. An empty amount goes back with "Enter an amount like 18.40, up to $99,999.99." Closing on an unreadable or over-limit one says the same in a snackbar underneath; an empty one closes quietly. Turning Every month off shows "Stopped repeating. Past entries stay." with Undo inside the sheet for 5 seconds (until closed when TalkBack is on); if the sheet closes first it moves to the screen underneath. The trash closes the sheet and that screen deletes the entry: no confirmation, its Undo covers it. While the trash waits for Every month to save, the sheet answers nothing, swipes included. An entry still on the phone has a centred status line above the foot line: a 13px clock and "Waiting. Sends when you're online." in soft `body-small`, or, if refused, an 18px error icon and "Not sent. Change its category or amount to try again." in seal-red `body-medium`. The line goes if it sends while open. An entry that was on the phone when opened has no Every month row.
 
 ### Split a bill (shipped Oct 2026)
 Bill math only: nothing is saved but the user's own share, if they log it.
@@ -446,12 +448,12 @@ Light status-bar icons on `night-ground`. From the top: a 56px gap, the 88px wor
 A Playfair Display ExtraBold Italic "v" in paper white on flat `night-ground`. The glyph is 0.74 of the visible icon, centred on its box. Android adaptive icon (vector foreground, flat `night-ground` background, the same "v" as the themed-icon monochrome layer) plus legacy PNGs with 22% corners.
 
 ### Motion
-Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger; 16s drift for the lights on cobalt (out and back, ease-in-out, ambient, held still under reduced motion); for a section opening in place (the Icon row), 350ms disclosure the same both ways with a 100ms row stagger, slower than the rest by the owner's choice; for loading skeletons only, 1800ms shimmer (the band crosses at a steady speed in the first 80%, then rests; easing it makes it dash across the middle and read as still) and 1200ms pulse; 8s for a Repeat card's body turning front to back, each side held and the fade 450ms. Routes cross-fade (sheets rise 8%). Under the OS reduced-motion setting, fades stay and all movement is dropped.
+Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering and presses, strong ease-in-out (0.77, 0, 0.175, 1) for movement on screen; 120ms exit, 140ms press, 180ms fast, 250ms medium, 300ms enter, 50ms stagger; 16s drift for the lights on cobalt (out and back, ease-in-out, ambient, held still under reduced motion); for a section opening in place (the Icon row), 350ms disclosure the same both ways with a 100ms row stagger, slower than the rest by the owner's choice; for loading skeletons only, 1800ms shimmer (the band crosses at a steady speed in the first 80%, then rests; easing it makes it dash across the middle and read as still) and 1200ms pulse; 8s for a Repeat card's body turning front to back, each side held and the fade 450ms. Routes cross-fade (full-screen sheets rise 8%; the Entry sheet slides up). Under the OS reduced-motion setting, fades stay and all movement is dropped.
 
 ## Do's and don'ts
 
 ### Do
-- **Do** put every data screen on night: `AppTheme.night()` for Finance (at most one cobalt surface: a card or the field), `AppTheme.fitness()` for Fitness (no cobalt, no blue).
+- **Do** put every data screen on night: `AppTheme.night()` for Finance (at most one cobalt surface, a card), `AppTheme.fitness()` for Fitness (no cobalt, no blue).
 - **Do** give each screen one primary action in paper white; make everything else a pill, row, outlined or text button.
 - **Do** set titles in Playfair Display and every figure in Geist with tabular digits.
 - **Do** use theme text roles, never fixed sizes, and check 320dp at 200% text.
@@ -465,5 +467,5 @@ Shared tokens only (`Motion`): strong ease-out (0.23, 1, 0.32, 1) for entering a
 - **Don't** use teal or seal red for decoration, or identity colours for meaning.
 - **Don't** use cobalt for text, icons or outlines; it's a fill only.
 - **Don't** use pure white; paper white is the one white.
-- **Don't** add another shape beside 14px corners, pills and the sidebar's 24px edge (Settings sheets share it).
+- **Don't** add another shape beside 14px corners, pills and the sidebar's 24px edge (bottom sheets share it).
 - **Don't** set numbers in the serif.

@@ -24,7 +24,6 @@ class SplitItemsScreen extends ConsumerWidget {
   Future<void> _editPlace(BuildContext context, WidgetRef ref) async {
     final place = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _PlaceSheet(place: ref.read(splitProvider).place),
@@ -36,7 +35,6 @@ class SplitItemsScreen extends ConsumerWidget {
     final items = ref.read(splitProvider).items;
     final result = await showModalBottomSheet<_ItemResult>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _ItemSheet(item: at == null ? null : items[at]),
@@ -89,7 +87,6 @@ class SplitItemsScreen extends ConsumerWidget {
     final draft = ref.read(splitProvider);
     final discount = await showModalBottomSheet<Discount>(
       context: context,
-      backgroundColor: NightColors.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => _DiscountSheet(

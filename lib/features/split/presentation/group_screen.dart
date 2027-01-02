@@ -423,7 +423,6 @@ class _ActionRow extends StatelessWidget {
 void _showPerson(BuildContext context, SplitGroup group, String id) {
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: NightColors.card,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (context) {
