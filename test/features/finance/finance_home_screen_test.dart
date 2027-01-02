@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +5,6 @@ import 'package:vi_os/core/theme/app_theme.dart';
 import 'package:vi_os/core/theme/motion.dart';
 import 'package:vi_os/features/finance/data/finance_providers.dart';
 import 'package:vi_os/features/finance/domain/finance_month.dart';
-import 'package:vi_os/features/finance/domain/finance_repository.dart';
 import 'package:vi_os/features/finance/presentation/finance_home_screen.dart';
 
 import '../../../dev/finance_fixtures.dart';
@@ -91,26 +88,23 @@ FinanceMonth _weekMonth(DateTime month, List<(int, int)> entries, int pay) {
 
 final _january = _weekMonth(DateTime(2027), [(1, 500)], 90000);
 
-/// Dec 27 is the Sunday before, so it stays out of the week.
-FinanceMonth _december([List<(int, int)> more = const []]) => _weekMonth(
-  DateTime(2026, 12),
-  [(27, 7000), (28, 1000), (31, 2000), ...more],
-  80000,
-);
-
 class _WeekRepository extends FixtureFinanceRepository {
-  _WeekRepository({this.lastMonth})
-    : super(_january, others: {DateTime(2026, 12): _december()});
-
-  /// Stands in for December's load, to hold or fail it.
-  Future<FinanceMonth> Function()? lastMonth;
+  _WeekRepository([FinanceMonth? january])
+    : super(
+        january ?? _january,
+        others: {
+          DateTime(2026, 12): _weekMonth(DateTime(2026, 12), [
+            (28, 1000),
+            (31, 2000),
+          ], 80000),
+        },
+      );
 
   final loaded = <DateTime>[];
 
   @override
   Future<FinanceMonth> loadMonth(DateTime month) {
     loaded.add(month);
-    if (month.month == 12 && lastMonth != null) return lastMonth!();
     return super.loadMonth(month);
   }
 }
@@ -486,95 +480,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('this week counts the days that fell in last month', (
+  testWidgets('this week leaves out the days that fell in last month', (
     tester,
   ) async {
     final repository = _WeekRepository();
     await _pump(tester, _january, today: _newYear, repo: repository);
-    expect(find.text('This week · −\$35.00 out'), findsOneWidget);
 
-    repository.others[DateTime(2026, 12)] = _december([(29, 400)]);
-    ProviderScope.containerOf(tester.element(find.byType(FinanceHomeScreen)))
-        .invalidate(financeMonthProvider(DateTime(2026, 12)));
-    await tester.pumpAndSettle();
-    expect(find.text('This week · −\$39.00 out'), findsOneWidget);
-  });
-
-  testWidgets('income stays income when last month has no budget', (
-    tester,
-  ) async {
-    final repository = _WeekRepository();
-    // A paycheck dated before the first budget, filed under January's Pay.
-    repository.others[DateTime(2026, 12)] = FinanceMonth(
-      month: DateTime(2026, 12),
-      categories: const [],
-      unplannedIncome: const [
-        Category(
-          id: 'pay-1',
-          name: 'Pay',
-          group: BudgetGroup.income,
-          budgetCents: 0,
-          icon: CategoryIcon.pay,
-        ),
-      ],
-      transactions: [
-        Transaction(
-          id: 'early-pay',
-          categoryId: 'pay-1',
-          amountCents: 300000,
-          date: DateTime(2026, 12, 31),
-        ),
-      ],
-    );
-    await _pump(tester, _january, today: _newYear, repo: repository);
-
-    // Only January's own $5.00 went out.
     expect(find.text('This week · −\$5.00 out'), findsOneWidget);
-  });
-
-  testWidgets('no week total until last month has loaded', (tester) async {
-    final december = Completer<FinanceMonth>();
-    await _pump(
-      tester,
-      _january,
-      today: _newYear,
-      repo: _WeekRepository(lastMonth: () => december.future),
-    );
-    expect(find.text('This week'), findsOneWidget);
-    expect(find.textContaining('This week ·'), findsNothing);
-
-    december.complete(_december());
-    await tester.pumpAndSettle();
-    expect(find.text('This week · −\$35.00 out'), findsOneWidget);
-  });
-
-  testWidgets('no week total when last month fails to load', (tester) async {
-    await _pump(
-      tester,
-      _january,
-      today: _newYear,
-      repo: _WeekRepository(
-        lastMonth: () async => throw const FinanceFailure('Offline.'),
-      ),
-    );
-
-    expect(find.text('This week'), findsOneWidget);
-    expect(find.textContaining('This week ·'), findsNothing);
-    expect(find.text('Recent'), findsOneWidget);
-    expect(find.byTooltip('Add transaction'), findsOneWidget);
-  });
-
-  testWidgets('a week inside the month loads no other month', (tester) async {
-    final repository = _WeekRepository();
-    // Monday, Jan 4.
-    await _pump(
-      tester,
-      _january,
-      today: DateTime(2027, 1, 4),
-      repo: repository,
-    );
-
     expect(repository.loaded.toSet(), {DateTime(2027)});
+  });
+
+  testWidgets('this week is zero when only last month has spending', (
+    tester,
+  ) async {
+    final january = _weekMonth(DateTime(2027), [], 90000);
+    await _pump(
+      tester,
+      january,
+      today: _newYear,
+      repo: _WeekRepository(january),
+    );
+
+    expect(find.text(r'This week · $0.00 out'), findsOneWidget);
   });
 
   testWidgets('a failed load says what happened and retries', (tester) async {

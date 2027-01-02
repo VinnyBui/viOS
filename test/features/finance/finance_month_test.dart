@@ -21,6 +21,24 @@ void main() {
     });
   });
 
+  test('this week starts on the 1st when it began last month', () {
+    // Oct 1, 2026 is a Thursday.
+    final month = FinanceMonth(
+      month: DateTime(2026, 10),
+      categories: const [],
+      transactions: [
+        Transaction(
+          id: 'a',
+          categoryId: 'eat',
+          amountCents: 500,
+          date: DateTime(2026, 10, 1),
+        ),
+      ],
+    );
+    expect(month.outThisWeekCents(DateTime(2026, 10, 2)), 500);
+    expect(month.outThisWeekCents(DateTime(2026, 10, 5)), 0);
+  });
+
   test('mondayOf finds the Monday across months and years', () {
     expect(mondayOf(DateTime(2027, 1, 1, 9)), DateTime(2026, 12, 28));
     expect(mondayOf(DateTime(2027, 1, 4)), DateTime(2027, 1, 4));

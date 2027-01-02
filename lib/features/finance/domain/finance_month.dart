@@ -315,6 +315,8 @@ class FinanceMonth {
     return last ?? newestFirst.firstOrNull;
   }
 
+  /// Starts on the 1st when the week began last month, so Home's figure never
+  /// includes spending its list doesn't show.
   int outThisWeekCents(DateTime today) {
     final monday = mondayOf(today);
     return transactions

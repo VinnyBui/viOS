@@ -157,26 +157,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
       WalletFilter() || null => null,
     };
 
-    // "This week" can start in last month, which loads only then.
-    final monday = mondayOf(today);
-    final earlier =
-        month == DateTime(today.year, today.month) && monday.isBefore(month)
-        ? ref.watchMonth(DateTime(monday.year, monday.month))
-        : null;
-    final earlierFailed =
-        earlier != null &&
-        ref
-            .watch(financeMonthProvider(DateTime(monday.year, monday.month)))
-            .hasError;
-    // Null while it loads or if it failed: a part of the week would read as
-    // the whole of it.
-    final earlierWeekCents = switch (earlier) {
-      null => 0,
-      AsyncValue(:final value?) when !earlierFailed =>
-        value.without(_hidden).outThisWeekCents(today),
-      _ => null,
-    };
-
     final canAdd = data.hasValue && data.requireValue.hasBudget;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -218,7 +198,6 @@ class _FinanceHomeScreenState extends ConsumerState<FinanceHomeScreen> {
                           month: value.without(_hidden),
                           viewed: month,
                           today: today,
-                          earlierWeekCents: earlierWeekCents,
                           filter: filter,
                           onFilter: ref
                               .read(homeFilterProvider.notifier)
@@ -532,7 +511,6 @@ class _MonthBody extends ConsumerWidget {
     required this.month,
     required this.viewed,
     required this.today,
-    required this.earlierWeekCents,
     required this.filter,
     required this.onFilter,
     required this.onOpen,
@@ -543,9 +521,6 @@ class _MonthBody extends ConsumerWidget {
 
   final DateTime viewed;
   final DateTime today;
-
-  /// This week's total from last month; null while it isn't known.
-  final int? earlierWeekCents;
 
   final HomeFilter? filter;
   final ValueChanged<HomeFilter?> onFilter;
@@ -672,12 +647,9 @@ class _MonthBody extends ConsumerWidget {
                         (_, final g?) => groupStatus(month, g, closed: closed),
                         _ when past =>
                           '${formatMoney(-month.outCents)} out $period',
-                        _ => switch (earlierWeekCents) {
-                          final earlier? =>
-                            'This week · '
-                                '${formatMoney(-(month.outThisWeekCents(today) + earlier))} out',
-                          null => 'This week',
-                        },
+                        _ =>
+                          'This week · '
+                              '${formatMoney(-month.outThisWeekCents(today))} out',
                       },
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.inkSoft,

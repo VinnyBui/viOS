@@ -22,8 +22,6 @@ class _Server extends FixtureFinanceRepository {
 
   var offline = false;
 
-  /// Loads of this month fail, the others answer.
-  int? failMonth;
   final refuse = <String>{};
 
   /// Saves, or month loads, wait for these.
@@ -37,9 +35,6 @@ class _Server extends FixtureFinanceRepository {
   Future<FinanceMonth> loadMonth(DateTime month) async {
     await loadGate?.future;
     _connect();
-    if (month.month == failMonth) {
-      throw const FinanceFailure("Couldn't load this month. Try again.");
-    }
     return super.loadMonth(month);
   }
 
@@ -80,31 +75,29 @@ void main() {
   late _Server server;
   late MemoryFitnessStore store;
   late ProviderContainer container;
-  late DateTime today;
 
   setUp(() {
     HomeSettle.played = true;
     server = _Server();
     store = MemoryFitnessStore();
-    today = fixtureToday;
     container = ProviderContainer(
       overrides: [
         serverFinanceRepositoryProvider.overrideWithValue(server),
         financePhoneStoreProvider.overrideWithValue(store),
         fitnessUserIdProvider.overrideWithValue('owner'),
-        todayProvider.overrideWith((ref) => today),
+        todayProvider.overrideWithValue(fixtureToday),
       ],
     );
     addTearDown(container.dispose);
   });
 
-  Future<void> save(String id, {String? place, DateTime? date}) => container
+  Future<void> save(String id, {String? place}) => container
       .read(financeRepositoryProvider)
       .addTransaction(
         id: id,
         categoryId: 'eat',
         amountCents: 1250,
-        date: date ?? today,
+        date: fixtureToday,
         location: place,
       );
 
@@ -141,29 +134,6 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
-
-  testWidgets("This week is hidden when last month's reload failed, with an "
-      'entry waiting in it', (tester) async {
-    // A Friday whose week began in September.
-    today = DateTime(2026, 10, 2);
-    await pump(tester);
-    expect(find.textContaining('This week · '), findsOneWidget);
-    server.gate = Completer();
-    await save('a', date: DateTime(2026, 9, 29));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('This week · '), findsOneWidget);
-    server.failMonth = 9;
-    container.invalidate(financeMonthProvider(DateTime(2026, 9)));
-    await tester.pumpAndSettle();
-    expect(find.text('This week'), findsOneWidget);
-    expect(find.textContaining('This week · '), findsNothing);
-    // Let Riverpod's own retry of the failed month run out.
-    server.failMonth = null;
-    server.gate!.complete();
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pumpAndSettle();
-  });
 
   for (final reduced in [false, true]) {
     testWidgets('50 waiting entries with long names, 320dp, 200% text, '
